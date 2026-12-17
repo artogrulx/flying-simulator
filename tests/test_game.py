@@ -102,6 +102,60 @@ class AirportData(unittest.TestCase):
             self.assertIn(ident, idents)
 
 
+class ChatCopy(unittest.TestCase):
+    """The standalone copy for a messaging app's games/ folder (tools/build.py --chat)."""
+    SERVER = "https://chat-test.onrender.com"
+
+    def setUp(self):
+        self.page = build.render(build.chat_server(self.SERVER + "/"))
+
+    def test_has_the_chat_and_its_server(self):
+        self.assertIn("// ---- 13-chat.js ----", self.page)
+        self.assertIn(f"const SERVER = \"{self.SERVER}\", GROUP = 'FLYING gamer';", self.page)
+        for route in ("/api/login", "/api/sync", "/api/history", "/api/send", "/api/read", "/api/logout", "/healthz"):
+            self.assertIn(route, self.page)
+        site = PAGE.read_text(encoding="utf-8")
+        self.assertNotIn("13-chat.js", site)  # the public site has no chat
+        self.assertNotIn("FLYING gamer", site)
+
+    def test_writes_as_a_game_not_as_the_website(self):
+        self.assertNotIn("X-Chat-Client", self.page)
+        self.assertIn("credentials: 'omit'", self.page)
+
+    def test_three_comes_from_the_render_site_first(self):
+        self.assertNotIn("./vendor/", self.page)  # a saved file has no folder next to it
+        first = self.page.find(build.SITE + "/vendor/three.module.min.js")
+        self.assertGreater(first, 0)
+        for cdn in ("cdn.jsdelivr.net/npm/three@0.160.1/", "unpkg.com/three@0.160.1/"):
+            self.assertGreater(self.page.find(cdn), first, cdn + " must only be a fallback")
+        yaml = (ROOT / "render.yaml").read_text(encoding="utf-8")
+        self.assertRegex(yaml, r"path: /vendor/\*\s+name: Access-Control-Allow-Origin\s+value: \"\*\"")
+
+    def test_only_known_hosts_and_never_github(self):
+        hosts = set(re.findall(r"https?://([a-zA-Z0-9.-]+)", self.page))
+        allowed = ALLOWED_HOSTS | {"flying-simulator.onrender.com", "chat-test.onrender.com"}
+        self.assertTrue(hosts <= allowed, hosts - allowed)
+        for bad in ("github.com", "githubusercontent", "github.io", "jsdelivr.net/gh/"):
+            self.assertNotIn(bad, self.page.lower())
+
+    def test_javascript_parses(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        code = re.search(r'<script type="module">(.*?)</script>', self.page, re.S).group(1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "chat.mjs"
+            path.write_text(code, encoding="utf-8")
+            done = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_refuses_odd_servers(self):
+        for bad in ("http://chat.example.com", "https://github.com", "https://x.github.io", "ftp://a.b", "https://a.b/path", ""):
+            with self.assertRaises(SystemExit, msg=bad):
+                build.chat_server(bad)
+        self.assertEqual(build.chat_server("http://localhost:8080/"), "http://localhost:8080")
+
+
 class NoPrivateData(unittest.TestCase):
     def test_no_emails_or_secrets(self):
         email = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(com|net|org|io|dev|edu|co)\b")

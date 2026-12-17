@@ -1,0 +1,23 @@
+/* ---- group chat (only in the copy made for the messaging app) ---- */
+#chat label.field{display:block;margin:8px 0}
+#chat label.field input{display:block;width:100%;margin-top:4px}
+#chat label.check{display:flex;gap:8px;align-items:center;margin:8px 0}
+input[type=password]{background:#0e1c2e;border:1px solid var(--line);border-radius:8px;padding:.45em .6em}
+#chatStatus{min-height:1.4em}
+#chatStatus.bad,#chatErr{color:#ffd0d0}
+#chatWin{position:fixed;z-index:30;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 3.2em);width:min(340px,calc(100vw - 16px));height:min(46vh,380px);display:flex;flex-direction:column;background:var(--glass);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:var(--ui);user-select:text}
+#chatWin .chead{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)}
+#chatWin .chead small{flex:1;color:var(--dim)}
+#chatWin .chead button{padding:.2em .55em}
+#chatLog{flex:1;overflow-y:auto;padding:6px 8px;overscroll-behavior:contain}
+#chatLog .cm{margin:3px 0;overflow-wrap:anywhere}
+#chatLog .cm b{color:var(--blue)}
+#chatLog .cm.me b{color:var(--accent)}
+#chatLog .ct{color:var(--dim);font-size:.8em}
+#chatErr{font-size:.85em;padding:0 8px}
+#chatErr:empty{display:none}
+#chatSendForm{display:flex;gap:6px;padding:6px 8px;border-top:1px solid var(--line)}
+#chatInput{flex:1;min-width:0}
+#chatBtn,#mChat,#pChat{position:relative}
+#chatBtn.on{border-color:var(--accent);color:var(--accent)}
+.cbadge{position:absolute;top:-6px;right:-6px;min-width:1.5em;padding:0 .3em;border-radius:1em;background:var(--red);color:#fff;font:700 .7em/1.5em system-ui,sans-serif;text-align:center;font-style:normal}

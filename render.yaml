@@ -17,3 +17,7 @@ services:
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
+      # The messaging app's copy of the game runs from a saved file and loads three.js from here.
+      - path: /vendor/*
+        name: Access-Control-Allow-Origin
+        value: "*"

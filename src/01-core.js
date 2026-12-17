@@ -32,7 +32,7 @@ const lowEnd = /CrOS|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigat
 const settings = Object.assign({
   units: 'avia', quality: lowEnd ? 'low' : 'medium', look: 'photo',
   panel: innerWidth < 900 || IS_TOUCH ? 'compact' : 'classic', invert: 'yoke', autorudder: IS_TOUCH ? 'on' : 'off',
-  crashes: 'on', mouse: 'off', tilt: 'off', rate: '1', volume: 0.7,
+  crashes: 'on', mouse: 'off', padLayout: 'triggers', mapStyle: 'hybrid', tilt: 'off', rate: '1', volume: 0.7,
 }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 

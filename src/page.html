@@ -71,7 +71,7 @@
       <button class="mode" data-mode="race"><b>Race</b><span>Race three computer pilots through the gates.</span></button>
     </div>
     <div class="menurow"><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
-    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Airports from OurAirports (public domain).</p>
+    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Airports from OurAirports (public domain).</p>
   </div>
 </div>
 
@@ -134,6 +134,7 @@
       <label class="span2">Sound volume <input type="range" data-set="volume" min="0" max="1" step="0.05"></label>
     </div>
     <h3>Controller</h3>
+    <div class="grid2"><label>Controller layout <select data-set="padLayout"><option value="triggers">R2 / L2 throttle up / down · R1 / L1 rudder</option><option value="bumpers">R1 / L1 throttle up / down · R2 / L2 rudder</option></select></label></div>
     <p id="padStatus" class="fine">No controller yet. Plug one in or pair it, then press any button.</p>
     <div class="row"><button id="hidConnect">Connect controller (HID permission)</button><button id="tiltCenter">Centre phone tilt</button></div>
     <p class="fine">PS5, PS4, Xbox and most other controllers work on their own after you press a button. On a Chromebook or a computer with Chrome, “Connect controller” asks for permission to use the controller directly. That adds the PS light bar and rumble, and helps controllers the browser does not recognise.</p>
@@ -167,8 +168,8 @@
       </table></div>
       <div><h3>Controller (PS5, PS4, Xbox…)</h3><table>
         <tr><td>Left stick</td><td>Pitch and roll</td></tr>
-        <tr><td>L2 / R2 (LT / RT)</td><td>Rudder left / right</td></tr>
-        <tr><td>L1 / R1 (LB / RB)</td><td>Throttle down / up</td></tr>
+        <tr><td>R2 / L2 (RT / LT)</td><td>Throttle up / down: press harder to move it faster. At idle, keep L2 held for reverse thrust (jets)</td></tr>
+        <tr><td>L1 / R1 (LB / RB)</td><td>Rudder left / right, and steer on the ground. Settings can swap these with the triggers</td></tr>
         <tr><td>Right stick · R3</td><td>Look around · reset view</td></tr>
         <tr><td>✕ (A)</td><td>Brakes</td></tr>
         <tr><td>○ (B) · □ (X)</td><td>Flaps down / up</td></tr>
@@ -197,7 +198,7 @@
 
 <div id="mapview" class="overlay" hidden>
   <canvas id="mapcanvas"></canvas>
-  <div id="mapbar"><b id="mapTitle">Map</b><span id="mapInfo"></span><div class="row"><button id="mapZoomIn">＋</button><button id="mapZoomOut">−</button><button id="mapCenter">Centre</button><button id="mapAction" hidden></button><button id="mapClose" class="primary">Close</button></div></div>
+  <div id="mapbar"><b id="mapTitle">Map</b><span id="mapInfo"></span><div class="row"><button id="mapZoomIn">＋</button><button id="mapZoomOut">−</button><button id="mapCenter">Centre</button><button id="mapLayer" title="Map style">🗺 Satellite + labels</button><button id="mapAction" hidden></button><button id="mapClose" class="primary">Close</button></div></div>
 </div>
 
 <div id="result" class="overlay" hidden>

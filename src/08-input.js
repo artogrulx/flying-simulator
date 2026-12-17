@@ -154,8 +154,12 @@ const Input = (() => {
     for (const p of list) {
       const B = i => p.buttons[i] || 0, prev = padPrev.get(p.index) || [], press = i => B(i) > 0.5 && !(prev[i] > 0.5);
       o.a += dz(p.axes[0] || 0); o.e += dz(p.axes[1] || 0);
-      const rud = B(7) - B(6); if (Math.abs(rud) > 0.05) o.r += rud;
-      if (B(5) > 0.5) act('throttleStep', dt * 0.55); if (B(4) > 0.5) act('throttleStep', -dt * 0.55, true);
+      // Triggers (L2/R2, LT/RT) are the throttle and the bumpers (L1/R1, LB/RB) the rudder, as in most flight
+      // games; the "Controller layout" setting swaps them. A trigger moves the throttle faster the harder it is pressed.
+      const trig = settings.padLayout !== 'bumpers', up = trig ? B(7) : B(5), down = trig ? B(6) : B(4);
+      const rud = trig ? B(5) - B(4) : B(7) - B(6); if (Math.abs(rud) > 0.05) o.r += rud;
+      if (up > 0.08) act('throttleStep', dt * 0.7 * (trig ? 0.35 + 0.65 * up : 1));
+      if (down > 0.08) act('throttleStep', -dt * 0.7 * (trig ? 0.35 + 0.65 * down : 1));
       if (B(0) > 0.3) o.brake = Math.max(o.brake, B(0));
       if (press(1)) act('flapsDown'); if (press(2)) act('flapsUp'); if (press(3)) act('gear');
       if (B(12) > 0.5) act('trim', -dt * 0.4); if (B(13) > 0.5) act('trim', dt * 0.4);

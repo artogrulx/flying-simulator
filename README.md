@@ -34,8 +34,9 @@ The keys follow the usual desktop flight-sim layout:
 | C or 1–4 | Views: cockpit, chase, orbit, tower / fly-by |
 | M · I · P or Esc | Map · instruments · pause |
 
-- **Controllers:** PS5, PS4, Xbox and most other controllers work after you press a button (Gamepad API). In Chrome you can also press **Connect controller** in Settings. That uses WebHID permission to read a PlayStation controller directly, and adds the light bar and rumble.
+- **Controllers:** PS5, PS4, Xbox and most other controllers work after you press a button (Gamepad API). **R2 / L2 (RT / LT) move the throttle up / down** (press harder to move it faster; keep L2 held at idle for reverse thrust), L1 / R1 are the rudder, and the left stick flies. Settings → Controller layout can swap the triggers and bumpers. In Chrome you can also press **Connect controller** in Settings. That uses WebHID permission to read a PlayStation controller directly, and adds the light bar and rumble.
 - **Touch:** an on-screen stick, a throttle lever, a flaps lever, and buttons for gear, brakes, trim, rudder and more. **TILT** lets you steer by tilting the phone.
+- **Map (M):** satellite photos with place names, roads and borders, a street map, or photos only (the 🗺 button). It zooms to street level and shows runways, airport names, a scale, your flight trail, your track for the next two minutes, the destination route, and the rings or race planes.
 - **Mouse yoke:** turn it on in Settings, then click the view and move the mouse.
 
 The in-game **Controls** screen has the full list.
@@ -56,6 +57,7 @@ The page is built from the files in `src/`:
 - `page.html`: the page and its menus
 - `style.css`: the look
 - `01-core.js` … `12-ui.js`: the code, in order: maths and settings, airports, terrain streaming, sky and weather, airport scenery, plane models, flight physics, input, autopilot/cameras/sound, instruments, game modes, menus and the main loop
+- `13-chat.js` and `chat.css`: the group chat, only in the messaging-app copy (see below)
 - `pshid.js`: the WebHID controller driver
 - `airports.txt`: the airport and runway data
 
@@ -71,6 +73,21 @@ python3 -m unittest discover tests
 
 Open `public/index.html` through any local web server (for example `python3 -m http.server -d public`) to try it. Add `?debug` to the address to get `window.FS` in the console. For a quick start, add for example `?mode=landing&ap=LOWI&plane=liner&auto=1`.
 
+### A copy for a messaging app
+
+`tools/build.py --chat` makes one standalone page for a messaging app's `games/` folder: the same game plus a
+group chat for its **FLYING gamer** group (sign in from the menu, then Enter or the CHAT button in flight; results
+can be shared to the group). Give it the chat server's address and where to write the page:
+
+```bash
+python3 tools/build.py --chat https://your-chat-server.onrender.com --out ../messaging-app/games/flying-simulator.html
+```
+
+That page runs from a saved file, so it loads three.js from this site on Render (`render.yaml` allows that with a
+CORS header on `/vendor/`), with the public CDNs as a fallback. It never sends the website's `X-Chat-Client` marker,
+so the server treats it as the game, which may write in the group. The password goes only to the chat server and is
+never saved; the game keeps a sign-in token only if the player ticks "Keep me signed in".
+
 To refresh the airport data, download `airports.csv` and `runways.csv` from the OurAirports data page, then run `python3 tools/build_airports.py` (see the top of that file).
 
 ## Where the data comes from
@@ -78,6 +95,7 @@ To refresh the airport data, download `airports.csv` and `runways.csv` from the 
 The player's browser loads map data straight from these public services while flying:
 
 - **Satellite photos:** [Sentinel‑2 cloudless](https://s2maps.eu) by EOX IT Services GmbH. Contains modified Copernicus Sentinel data 2016. Licence: CC BY 4.0.
+- **Map labels and street map** (the in-game map): OpenStreetMap data © OpenStreetMap contributors (ODbL), rendered by EOX IT Services.
 - **Elevation:** AWS Terrain Tiles (Mapzen terrarium format), from public sources including SRTM, GMTED, ETOPO1, USGS NED and others. See the [attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - **Airports and runways:** [OurAirports](https://ourairports.com/data/), public domain. The data is built into the page.
 - **3D engine:** [three.js](https://threejs.org) r160 (MIT licence). It is served from this site (`public/vendor/`), with public CDNs only as a fallback.

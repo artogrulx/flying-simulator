@@ -211,7 +211,7 @@ small.warn{color:#ffb3b3}
       <button class="mode" data-mode="race"><b>Race</b><span>Race three computer pilots through the gates.</span></button>
     </div>
     <div class="menurow"><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
-    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Airports from OurAirports (public domain).</p>
+    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Airports from OurAirports (public domain).</p>
   </div>
 </div>
 
@@ -274,6 +274,7 @@ small.warn{color:#ffb3b3}
       <label class="span2">Sound volume <input type="range" data-set="volume" min="0" max="1" step="0.05"></label>
     </div>
     <h3>Controller</h3>
+    <div class="grid2"><label>Controller layout <select data-set="padLayout"><option value="triggers">R2 / L2 throttle up / down · R1 / L1 rudder</option><option value="bumpers">R1 / L1 throttle up / down · R2 / L2 rudder</option></select></label></div>
     <p id="padStatus" class="fine">No controller yet. Plug one in or pair it, then press any button.</p>
     <div class="row"><button id="hidConnect">Connect controller (HID permission)</button><button id="tiltCenter">Centre phone tilt</button></div>
     <p class="fine">PS5, PS4, Xbox and most other controllers work on their own after you press a button. On a Chromebook or a computer with Chrome, “Connect controller” asks for permission to use the controller directly. That adds the PS light bar and rumble, and helps controllers the browser does not recognise.</p>
@@ -307,8 +308,8 @@ small.warn{color:#ffb3b3}
       </table></div>
       <div><h3>Controller (PS5, PS4, Xbox…)</h3><table>
         <tr><td>Left stick</td><td>Pitch and roll</td></tr>
-        <tr><td>L2 / R2 (LT / RT)</td><td>Rudder left / right</td></tr>
-        <tr><td>L1 / R1 (LB / RB)</td><td>Throttle down / up</td></tr>
+        <tr><td>R2 / L2 (RT / LT)</td><td>Throttle up / down: press harder to move it faster. At idle, keep L2 held for reverse thrust (jets)</td></tr>
+        <tr><td>L1 / R1 (LB / RB)</td><td>Rudder left / right, and steer on the ground. Settings can swap these with the triggers</td></tr>
         <tr><td>Right stick · R3</td><td>Look around · reset view</td></tr>
         <tr><td>✕ (A)</td><td>Brakes</td></tr>
         <tr><td>○ (B) · □ (X)</td><td>Flaps down / up</td></tr>
@@ -337,7 +338,7 @@ small.warn{color:#ffb3b3}
 
 <div id="mapview" class="overlay" hidden>
   <canvas id="mapcanvas"></canvas>
-  <div id="mapbar"><b id="mapTitle">Map</b><span id="mapInfo"></span><div class="row"><button id="mapZoomIn">＋</button><button id="mapZoomOut">−</button><button id="mapCenter">Centre</button><button id="mapAction" hidden></button><button id="mapClose" class="primary">Close</button></div></div>
+  <div id="mapbar"><b id="mapTitle">Map</b><span id="mapInfo"></span><div class="row"><button id="mapZoomIn">＋</button><button id="mapZoomOut">−</button><button id="mapCenter">Centre</button><button id="mapLayer" title="Map style">🗺 Satellite + labels</button><button id="mapAction" hidden></button><button id="mapClose" class="primary">Close</button></div></div>
 </div>
 
 <div id="result" class="overlay" hidden>
@@ -5033,7 +5034,7 @@ const lowEnd = /CrOS|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigat
 const settings = Object.assign({
   units: 'avia', quality: lowEnd ? 'low' : 'medium', look: 'photo',
   panel: innerWidth < 900 || IS_TOUCH ? 'compact' : 'classic', invert: 'yoke', autorudder: IS_TOUCH ? 'on' : 'off',
-  crashes: 'on', mouse: 'off', tilt: 'off', rate: '1', volume: 0.7,
+  crashes: 'on', mouse: 'off', padLayout: 'triggers', mapStyle: 'hybrid', tilt: 'off', rate: '1', volume: 0.7,
 }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 
@@ -6775,8 +6776,12 @@ const Input = (() => {
     for (const p of list) {
       const B = i => p.buttons[i] || 0, prev = padPrev.get(p.index) || [], press = i => B(i) > 0.5 && !(prev[i] > 0.5);
       o.a += dz(p.axes[0] || 0); o.e += dz(p.axes[1] || 0);
-      const rud = B(7) - B(6); if (Math.abs(rud) > 0.05) o.r += rud;
-      if (B(5) > 0.5) act('throttleStep', dt * 0.55); if (B(4) > 0.5) act('throttleStep', -dt * 0.55, true);
+      // Triggers (L2/R2, LT/RT) are the throttle and the bumpers (L1/R1, LB/RB) the rudder, as in most flight
+      // games; the "Controller layout" setting swaps them. A trigger moves the throttle faster the harder it is pressed.
+      const trig = settings.padLayout !== 'bumpers', up = trig ? B(7) : B(5), down = trig ? B(6) : B(4);
+      const rud = trig ? B(5) - B(4) : B(7) - B(6); if (Math.abs(rud) > 0.05) o.r += rud;
+      if (up > 0.08) act('throttleStep', dt * 0.7 * (trig ? 0.35 + 0.65 * up : 1));
+      if (down > 0.08) act('throttleStep', -dt * 0.7 * (trig ? 0.35 + 0.65 * down : 1));
       if (B(0) > 0.3) o.brake = Math.max(o.brake, B(0));
       if (press(1)) act('flapsDown'); if (press(2)) act('flapsUp'); if (press(3)) act('gear');
       if (B(12) > 0.5) act('trim', -dt * 0.4); if (B(13) > 0.5) act('trim', dt * 0.4);
@@ -7907,7 +7912,7 @@ $('hidConnect').onclick = async () => {
 };
 Events.on('pads', names => {
   const had = padNames; padNames = names; if (topOverlay() === 'settings') $('padStatus').textContent = padText();
-  if (names && names !== had && Game.state === 'flying') toast('Controller ready: ' + names, 'good');
+  if (names && names !== had && Game.state === 'flying') toast('Controller ready: ' + names + (settings.padLayout === 'bumpers' ? ' · R1 / L1 throttle' : ' · R2 / L2 throttle'), 'good', 5000);
 });
 Events.on('ap', (on, why) => {
   if (Game.state !== 'flying') return;
@@ -7922,49 +7927,117 @@ $('muteBtn').classList.add('on');
 // ---------- the world map ----------
 const MapView = (() => {
   const cv = $('mapcanvas'), g = cv.getContext('2d');
-  const URL_ = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`;
+  const EOX = 'https://tiles.maps.eox.at/wmts/1.0.0/';
+  // Each layer: where its tiles come from and the deepest zoom it has. Labels (places, roads, borders) are a
+  // see-through layer drawn over the photos.
+  const LAYERS = {
+    sat: { url: (z, x, y) => `${EOX}s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`, max: 15 },
+    map: { url: (z, x, y) => `${EOX}osm_3857/default/g/${z}/${y}/${x}.jpg`, max: 16 },
+    labels: { url: (z, x, y) => `${EOX}overlay_bright_3857/default/g/${z}/${y}/${x}.png`, max: 14 },
+  };
+  const STYLES = [
+    { id: 'hybrid', name: 'Satellite + labels', layers: ['sat', 'labels'], credit: 'Sentinel-2 cloudless by EOX (Copernicus Sentinel data 2016) · Labels © OpenStreetMap contributors, rendering EOX' },
+    { id: 'map', name: 'Street map', layers: ['map'], credit: '© OpenStreetMap contributors, rendering EOX' },
+    { id: 'sat', name: 'Satellite', layers: ['sat'], credit: 'Sentinel-2 cloudless by EOX (Copernicus Sentinel data 2016)' },
+  ];
+  const style = () => STYLES.find(t => t.id === settings.mapStyle) || STYLES[0];
   const cache = new Map();
+  const trail = []; let trailPlane = null, trailAt = 0;
   let W = 0, H = 0, dpr = 1, cx = 128, cy = 128, z = 3, purpose = 'flight', sel = null, running = false, dirty = true, follow = true;
   const wx = lon => Tiles.x(lon, 0) * 256, wy = lat => Tiles.y(lat, 0) * 256;
   const sx = x => (x - cx) * 2 ** z + W / 2, sy = y => (y - cy) * 2 ** z + H / 2;
-  function img(tz, x, y) {
-    const key = tz + '/' + x + '/' + y; let im = cache.get(key);
+  const span = () => 256 * 2 ** z;
+  // the copy of a point nearest the screen centre (the map repeats east and west)
+  const px = lon => { let X = sx(wx(lon)); const S = span(); X = ((X - W / 2) % S + S * 1.5) % S - S / 2 + W / 2; return X; };
+  const py = lat => sy(wy(lat));
+  function img(layer, tz, x, y) {
+    const key = layer + tz + '/' + x + '/' + y; let im = cache.get(key);
     if (!im) {
-      im = new Image(); im.onload = () => { dirty = true; }; im.onerror = () => { im.failed = true; }; im.src = URL_(tz, x, y);
-      cache.set(key, im); if (cache.size > 500) cache.delete(cache.keys().next().value);
+      im = new Image(); im.onload = () => { dirty = true; }; im.onerror = () => { im.failed = true; }; im.src = LAYERS[layer].url(tz, x, y);
+      cache.set(key, im); if (cache.size > 900) cache.delete(cache.keys().next().value);
     } else { cache.delete(key); cache.set(key, im); }
     return im;
   }
   const ready = im => im && im.complete && im.naturalWidth > 0;
   function resize() { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight; cv.width = W * dpr; cv.height = H * dpr; dirty = true; }
+  function drawLayer(layer) {
+    // sharper tiles on high-density screens; past a layer's deepest zoom its last tiles are enlarged
+    const tz = clamp(Math.round(z + (dpr > 1 ? 0.45 : 0)), 1, LAYERS[layer].max), n = 1 << tz, size = 256 * 2 ** (z - tz);
+    const x0 = Math.floor((cx - W / 2 / 2 ** z) / 256 * n), x1 = Math.floor((cx + W / 2 / 2 ** z) / 256 * n);
+    const y0 = Math.max(0, Math.floor((cy - H / 2 / 2 ** z) / 256 * n)), y1 = Math.min(n - 1, Math.floor((cy + H / 2 / 2 ** z) / 256 * n));
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      const X = sx(tx / n * 256), Y = sy(ty / n * 256), xw = ((tx % n) + n) % n;
+      const im = img(layer, tz, xw, ty);
+      if (ready(im)) { g.drawImage(im, X, Y, size + 0.5, size + 0.5); continue; }
+      for (let k = 1; k <= 5 && tz - k >= 1; k++) { // a coarser tile while this one loads
+        const pz = tz - k, ppx = xw >> k, ppy = ty >> k, pi = cache.get(layer + pz + '/' + ppx + '/' + ppy);
+        if (ready(pi)) { const f = 256 >> k; g.drawImage(pi, (xw - (ppx << k)) * f, (ty - (ppy << k)) * f, f, f, X, Y, size + 0.5, size + 0.5); break; }
+      }
+    }
+  }
+  const text = (t, X, Y, color = '#fff', font = '600 11px system-ui, sans-serif') => {
+    g.font = font; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(t, X, Y); g.fillStyle = color; g.fillText(t, X, Y);
+  };
+  const visible = (X, Y, m = 30) => X > -m && X < W + m && Y > -m && Y < H + m;
+  function runways() {
+    const mpp = 40075016.7 * Math.cos(cy2lat() * DEG) / span(); // metres per screen pixel
+    for (const ap of Airports.list) {
+      const X = px(ap.lon), Y = py(ap.lat); if (!visible(X, Y, 400)) continue;
+      for (const rw of ap.runways) {
+        const X1 = X + (px(rw.lon1) - X), Y1 = py(rw.lat1), X2 = X + (px(rw.lon2) - X), Y2 = py(rw.lat2);
+        g.lineCap = 'butt'; g.strokeStyle = 'rgba(30,32,36,.92)'; g.lineWidth = Math.max(3, rw.width / mpp);
+        g.beginPath(); g.moveTo(X1, Y1); g.lineTo(X2, Y2); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1; g.setLineDash([6, 5]);
+        g.beginPath(); g.moveTo(X1, Y1); g.lineTo(X2, Y2); g.stroke(); g.setLineDash([]);
+        if (z >= 13) { // runway numbers at each end
+          const ux = (X2 - X1), uy = (Y2 - Y1), l = Math.hypot(ux, uy) || 1, o = 14;
+          g.textAlign = 'center'; text(rw.id1, X1 - ux / l * o, Y1 - uy / l * o, '#ffe9a8'); text(rw.id2, X2 + ux / l * o, Y2 + uy / l * o, '#ffe9a8'); g.textAlign = 'left';
+        }
+      }
+    }
+  }
+  const cy2lat = () => Tiles.lat(cy / 256, 0);
+  function scaleBar() {
+    const mpp = 40075016.7 * Math.cos(cy2lat() * DEG) / span(), metric = settings.units === 'metric';
+    const unit = metric ? 1000 : 1852, maxLen = Math.min(160, W * 0.3) * mpp / unit;
+    const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(v => v <= maxLen).pop() || 0.1;
+    const len = step * unit / mpp, X = 14, Y = 26;
+    g.fillStyle = 'rgba(8,16,28,.7)'; g.fillRect(X - 6, Y - 18, len + 12 + 60, 28);
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(X, Y - 5); g.lineTo(X, Y); g.lineTo(X + len, Y); g.lineTo(X + len, Y - 5); g.stroke();
+    g.textBaseline = 'alphabetic'; text(`${step} ${metric ? 'km' : 'nm'}`, X + len + 8, Y + 1); g.textBaseline = 'middle';
+  }
   function draw() {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = '#0b1c30'; g.fillRect(0, 0, W, H);
-    const tz = clamp(Math.round(z), 1, 13), n = 1 << tz, size = 256 * 2 ** (z - tz);
-    const x0 = Math.floor((cx - W / 2 / 2 ** z) / 256 * n), x1 = Math.floor((cx + W / 2 / 2 ** z) / 256 * n);
-    const y0 = Math.max(0, Math.floor((cy - H / 2 / 2 ** z) / 256 * n)), y1 = Math.min(n - 1, Math.floor((cy + H / 2 / 2 ** z) / 256 * n));
-    if (!Terrain.status.imgOff) for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      const X = sx(tx / n * 256), Y = sy(ty / n * 256), xw = ((tx % n) + n) % n;
-      const im = img(tz, xw, ty);
-      if (ready(im)) { g.drawImage(im, X, Y, size + 0.5, size + 0.5); continue; }
-      for (let k = 1; k <= 4 && tz - k >= 1; k++) { // a coarser tile while this one loads
-        const pz = tz - k, px = xw >> k, py = ty >> k, pi = cache.get(pz + '/' + px + '/' + py);
-        if (ready(pi)) { const f = 256 >> k; g.drawImage(pi, (xw - (px << k)) * f, (ty - (py << k)) * f, f, f, X, Y, size + 0.5, size + 0.5); break; }
-      }
-    }
-    // airports
-    const showAll = z >= 6.5, labels = z >= 8;
-    g.font = '600 11px system-ui, sans-serif'; g.textBaseline = 'middle';
+    const st = style();
+    if (!Terrain.status.imgOff) for (const layer of st.layers) drawLayer(layer);
+    g.textBaseline = 'middle';
+    if (z >= 10.5) runways();
+    // airports: the big ones first; every airport from zoom 6.5, with names when zoomed in
+    const showAll = z >= 6.5, idents = z >= 8, names = z >= 9.5;
     for (const ap of Airports.list) {
       if (!ap.large && !showAll) continue;
-      let X = sx(wx(ap.lon)); const Y = sy(wy(ap.lat));
-      const span = 256 * 2 ** z; X = ((X % span) + span) % span; if (X > W + 20 && X - span > -20) X -= span;
-      if (X < -20 || X > W + 20 || Y < -20 || Y > H + 20) continue;
-      g.fillStyle = ap.large ? '#ffd23f' : '#9fd3ff'; g.beginPath(); g.arc(X, Y, ap.large ? 3.5 : 2.5, 0, 7); g.fill();
-      if (labels || (ap.large && z >= 5.5)) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText(ap.ident, X + 6, Y + 1); g.fillStyle = '#fff'; g.fillText(ap.ident, X + 5, Y); }
+      const X = px(ap.lon), Y = py(ap.lat); if (!visible(X, Y)) continue;
+      g.fillStyle = ap.large ? '#ffd23f' : '#9fd3ff'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(X, Y, ap.large ? 4 : 3, 0, 7); g.fill(); g.stroke();
+      if (idents || (ap.large && z >= 5.5)) text(ap.ident, X + 7, Y, ap.large ? '#ffe9a8' : '#fff');
+      if (names || (ap.large && z >= 7)) text(ap.name, X + 7, Y + 13, '#dfeaff', '500 10px system-ui, sans-serif');
     }
-    const p = Game.plane, dest = purpose === 'pick' ? null : Game.state === 'flying' ? Game.dest : setup.dest && Airports.byIdent.get(setup.dest);
-    const from = p && Game.state === 'flying' ? { lat: p.d.lat, lon: p.d.lon } : Airports.byIdent.get(setup.airport);
+    // rings or race gates, numbered, the next one brighter
+    const c = Game.state === 'flying' && Game.course;
+    if (c && c.rings) {
+      g.strokeStyle = 'rgba(255,184,77,.6)'; g.lineWidth = 1.5; g.beginPath();
+      c.rings.forEach((r, i) => { const X = px(r.lon), Y = py(r.lat); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
+      c.rings.forEach((r, i) => {
+        const X = px(r.lon), Y = py(r.lat), next = i === Game.ringIdx, done = i < Game.ringIdx;
+        g.fillStyle = done ? 'rgba(120,120,120,.8)' : next ? '#ffb84d' : 'rgba(255,184,77,.55)';
+        g.beginPath(); g.arc(X, Y, next ? 8 : 6, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
+        g.textAlign = 'center'; text(String(i + 1), X, Y, next ? '#000' : '#fff', '700 9px system-ui, sans-serif'); g.textAlign = 'left';
+      });
+    }
+    const p = Game.plane, flying = p && Game.state === 'flying';
+    const dest = purpose === 'pick' ? null : Game.state === 'flying' ? Game.dest : setup.dest && Airports.byIdent.get(setup.dest);
+    const from = flying ? { lat: p.d.lat, lon: p.d.lon } : Airports.byIdent.get(setup.airport);
     if (dest && from) { // route line along the great circle
       const dd = Geo.dist(from.lat, from.lon, dest.lat, dest.lon), b = Geo.bearing(from.lat, from.lon, dest.lat, dest.lon);
       g.strokeStyle = '#ff5ad1'; g.lineWidth = 2.5; g.setLineDash([8, 6]); g.beginPath();
@@ -7975,17 +8048,53 @@ const MapView = (() => {
       }
       g.stroke(); g.setLineDash([]);
     }
-    if (p && Game.state === 'flying') {
-      const X = sx(wx(p.d.lon)), Y = sy(wy(p.d.lat));
+    if (flying) {
+      // where the plane has been, and where it will be in two minutes on its present track
+      if (trail.length > 1) {
+        g.strokeStyle = 'rgba(89,184,255,.9)'; g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath();
+        let lastX = null;
+        for (const q of trail) { const X = px(q.lon), Y = py(q.lat); if (lastX === null || Math.abs(X - lastX) > W / 2) g.moveTo(X, Y); else g.lineTo(X, Y); lastX = X; }
+        g.lineTo(px(p.d.lon), py(p.d.lat)); g.stroke();
+      }
+      if (p.d.gs > 5) {
+        const q = Geo.dest(p.d.lat, p.d.lon, p.d.track ?? p.d.hdg, p.d.gs * 120);
+        g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; g.setLineDash([3, 4]);
+        g.beginPath(); g.moveTo(px(p.d.lon), py(p.d.lat)); g.lineTo(px(p.d.lon) + (px(q.lon) - px(p.d.lon)), py(q.lat)); g.stroke(); g.setLineDash([]);
+      }
+      for (const a of Game.ai || []) { // race opponents
+        const q = Frame.toGeo(a.root.position), X = px(q.lon), Y = py(q.lat);
+        g.fillStyle = { Red: '#ff5d5d', Teal: '#33d6c4', Purple: '#b07cff' }[a.name] || '#fff';
+        g.beginPath(); g.arc(X, Y, 5, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
+        text(a.name, X + 8, Y, '#fff', '600 10px system-ui, sans-serif');
+      }
+      const X = px(p.d.lon), Y = py(p.d.lat);
       g.save(); g.translate(X, Y); g.rotate(p.d.hdg * DEG);
       g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
+      // flight data, top right
+      const lines = [fmtAlt(p.d.alt), fmtSpeed(p.d.gs) + ' ground speed', 'Track ' + pad3(p.d.track ?? p.d.hdg) + '°'];
+      g.textAlign = 'right'; lines.forEach((t, i) => text(t, W - 14, 22 + i * 16, '#fff', '600 12px system-ui, sans-serif')); g.textAlign = 'left';
     }
     if (sel) {
-      const X = sx(wx(sel.lon)), Y = sy(wy(sel.lat));
+      const X = px(sel.lon), Y = py(sel.lat);
       g.strokeStyle = '#3ddc74'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, 11, 0, 7); g.stroke();
     }
-    if (z < 3) { g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '12px system-ui'; g.fillText('Zoom in to see more airports', 12, H - 18); }
+    scaleBar();
+    // the map's sources, under the scale (one line per source on narrow screens)
+    g.font = '10px system-ui, sans-serif';
+    const credit = g.measureText(st.credit).width > W - 30 ? st.credit.split(' · ') : [st.credit];
+    credit.forEach((t, i) => text(t, 10, 50 + i * 13, 'rgba(255,255,255,.85)', '10px system-ui, sans-serif'));
+    if (z < 3) text('Zoom in to see more airports', 12, H - 40, 'rgba(255,255,255,.8)', '12px system-ui');
+  }
+  function record(now) {
+    const p = Game.plane;
+    if (!p || Game.state !== 'flying') return;
+    if (p !== trailPlane) { trail.length = 0; trailPlane = p; } // a new flight
+    if (now - trailAt < 1000) return;
+    trailAt = now;
+    const last = trail[trail.length - 1];
+    if (!last || Geo.dist(last.lat, last.lon, p.d.lat, p.d.lon) > 25) trail.push({ lat: p.d.lat, lon: p.d.lon });
+    if (trail.length > 4000) trail.splice(0, 2000, ...trail.slice(0, 2000).filter((_, i) => i % 2 === 0));
   }
   function loop() {
     if (!running) return;
@@ -7999,10 +8108,11 @@ const MapView = (() => {
     else $('mapInfo').textContent = purpose === 'pick' ? 'Tap an airport to start there.' : 'Tap an airport to fly there.';
     const a = $('mapAction'); a.hidden = !sel;
     if (sel) a.textContent = purpose === 'pick' ? `Start at ${sel.ident}` : `Fly to ${sel.ident}`;
+    $('mapLayer').textContent = '🗺 ' + style().name;
   }
   // pan, zoom and pick
   const pts = new Map(); let pinch = 0, moved = 0;
-  const zoomAt = (dz, X, Y) => { const ox = cx + (X - W / 2) / 2 ** z, oy = cy + (Y - H / 2) / 2 ** z; z = clamp(z + dz, 1, 14); cx = ox - (X - W / 2) / 2 ** z; cy = oy - (Y - H / 2) / 2 ** z; dirty = true; };
+  const zoomAt = (dz, X, Y) => { const ox = cx + (X - W / 2) / 2 ** z, oy = cy + (Y - H / 2) / 2 ** z; z = clamp(z + dz, 1, 17); cx = ox - (X - W / 2) / 2 ** z; cy = oy - (Y - H / 2) / 2 ** z; dirty = true; };
   cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); moved = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
   cv.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return;
@@ -8015,13 +8125,14 @@ const MapView = (() => {
     if (!wasOne || moved > 8) return;
     const r = cv.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top;
     let best = null, bd = 22;
-    for (const ap of Airports.list) { if (!ap.large && z < 6.5) continue; const d = Math.hypot(sx(wx(ap.lon)) - X, sy(wy(ap.lat)) - Y); if (d < bd) { bd = d; best = ap; } }
+    for (const ap of Airports.list) { if (!ap.large && z < 6.5) continue; const d = Math.hypot(px(ap.lon) - X, py(ap.lat) - Y); if (d < bd) { bd = d; best = ap; } }
     sel = best; info(); dirty = true;
   });
   cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; });
   cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(-Math.sign(e.deltaY) * 0.5, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   $('mapZoomIn').onclick = () => zoomAt(1, W / 2, H / 2);
   $('mapZoomOut').onclick = () => zoomAt(-1, W / 2, H / 2);
+  $('mapLayer').onclick = () => { const i = STYLES.indexOf(style()); settings.mapStyle = STYLES[(i + 1) % STYLES.length].id; saveSettings(); info(); dirty = true; };
   $('mapCenter').onclick = () => { follow = true; const c = Game.state === 'flying' && Game.plane ? Game.plane.d : Airports.byIdent.get(setup.airport); if (c) { cx = wx(c.lon); cy = wy(c.lat); } dirty = true; };
   $('mapClose').onclick = backOverlay;
   $('mapAction').onclick = () => {
@@ -8031,18 +8142,23 @@ const MapView = (() => {
     else { setup.dest = sel.ident; renderDest(); }
     backOverlay();
   };
+  addEventListener('keydown', e => { // + and − zoom while the map is open
+    if (!running || e.target instanceof HTMLInputElement) return;
+    if (e.key === '+' || e.key === '=') zoomAt(1, W / 2, H / 2); else if (e.key === '-' || e.key === '_') zoomAt(-1, W / 2, H / 2);
+  });
   addEventListener('resize', () => { if (running) resize(); });
   return {
     open(why) {
       purpose = why; sel = null; follow = true;
       const flying = Game.state === 'flying' && Game.plane;
       const c = flying ? Game.plane.d : Airports.byIdent.get(setup.airport);
-      cx = wx(c.lon); cy = wy(c.lat); z = flying ? 8 : 4;
+      cx = wx(c.lon); cy = wy(c.lat); z = flying ? 10 : 4;
       $('mapTitle').textContent = why === 'pick' ? 'Choose an airport' : 'Map';
       openOverlay('mapview');
     },
     start() { if (running) return; running = true; resize(); info(); dirty = true; loop(); },
     stop() { running = false; },
+    record,
   };
 })();
 function openMap(why) { if (Game.state === 'flying') MapView.open(why); }
@@ -8141,6 +8257,7 @@ function frame(now) {
         Game.update(dt);
       }
     }
+    MapView.record(now);
   } else if (Game.state === 'loading' && p) {
     Game.loadT += dt;
     World.follow(p.pos); p.sense(); p.readouts(0);
