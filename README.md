@@ -1,1 +1,89 @@
-# flying-simulator
+# Flying Simulator
+
+A flight simulator that runs in the browser, on the real Earth. You can take off from any of about 4,500 real airports and fly over real mountains, coasts and cities. The ground is built from real elevation data and covered with cloud-free satellite photos.
+
+It is one web page with nothing to install. It runs on a school Chromebook, on a computer, and on phones and tablets.
+
+## What you can do
+
+- **Free flight:** start on the runway, on final approach or in the air. You can pick a destination, then fly there yourself or let the autopilot's NAV mode follow the route.
+- **Rings:** fly through a course of rings laid out over the real terrain, against the clock. The game keeps your best time for each airport and plane.
+- **Landing challenge:** start on final approach and land. You get a score out of 100 for softness, centre line, touchdown point and keeping the wings level.
+- **Race:** race three computer pilots through ten gates after a 3‑2‑1 countdown.
+
+There are four planes: a trainer, an aerobatic plane, a business jet and an airliner. Each has its own flight model, instruments, flaps and speeds. The two jets add retractable gear, spoilers and reverse thrust.
+
+You can set the time of day (the sun is placed for the real place and date), the weather (clear, clouds, overcast, rain, thunderstorm, fog) and the wind. You can also change these during a flight from the pause menu.
+
+## Controls
+
+The keys follow the usual desktop flight-sim layout:
+
+| Key | Action |
+| --- | --- |
+| ↑ ↓ / W S | Pitch (like a yoke: ↓ pulls the nose up; can be inverted in Settings) |
+| ← → / A D | Roll |
+| Q E | Rudder, and nose-wheel steering on the ground |
+| F1 F2 F3 F4, or − and = | Throttle: idle, less, more, full. Hold − at idle for reverse thrust (jets) |
+| F5 F6 F7 F8, or [ and ] | Flaps |
+| G | Landing gear |
+| B or . | Brakes (hold). Shift+B or Ctrl+. for the parking brake |
+| / | Spoilers |
+| T Y | Elevator trim |
+| Z | Autopilot (H heading, U altitude, N route to the destination) |
+| C or 1–4 | Views: cockpit, chase, orbit, tower / fly-by |
+| M · I · P or Esc | Map · instruments · pause |
+
+- **Controllers:** PS5, PS4, Xbox and most other controllers work after you press a button (Gamepad API). In Chrome you can also press **Connect controller** in Settings. That uses WebHID permission to read a PlayStation controller directly, and adds the light bar and rumble.
+- **Touch:** an on-screen stick, a throttle lever, a flaps lever, and buttons for gear, brakes, trim, rudder and more. **TILT** lets you steer by tilting the phone.
+- **Mouse yoke:** turn it on in Settings, then click the view and move the mouse.
+
+The in-game **Controls** screen has the full list.
+
+## Put it online with Render
+
+The site is static: everything it serves is in `public/`.
+
+1. In Render, choose **New → Blueprint** and connect this repository. Render reads `render.yaml` and creates a static site called `flying-simulator`.
+2. Or choose **New → Static Site** yourself: pick this repository, leave the build command empty (or `echo ok`), and set the publish directory to `public`.
+
+Every push to `main` then redeploys the site.
+
+## Working on it
+
+The page is built from the files in `src/`:
+
+- `page.html`: the page and its menus
+- `style.css`: the look
+- `01-core.js` … `12-ui.js`: the code, in order: maths and settings, airports, terrain streaming, sky and weather, airport scenery, plane models, flight physics, input, autopilot/cameras/sound, instruments, game modes, menus and the main loop
+- `pshid.js`: the WebHID controller driver
+- `airports.txt`: the airport and runway data
+
+After changing anything in `src/`, rebuild and run the checks:
+
+```bash
+python3 tools/build.py
+```
+
+```bash
+python3 -m unittest discover tests
+```
+
+Open `public/index.html` through any local web server (for example `python3 -m http.server -d public`) to try it. Add `?debug` to the address to get `window.FS` in the console. For a quick start, add for example `?mode=landing&ap=LOWI&plane=liner&auto=1`.
+
+To refresh the airport data, download `airports.csv` and `runways.csv` from the OurAirports data page, then run `python3 tools/build_airports.py` (see the top of that file).
+
+## Where the data comes from
+
+The player's browser loads map data straight from these public services while flying:
+
+- **Satellite photos:** [Sentinel‑2 cloudless](https://s2maps.eu) by EOX IT Services GmbH. Contains modified Copernicus Sentinel data 2016. Licence: CC BY 4.0.
+- **Elevation:** AWS Terrain Tiles (Mapzen terrarium format), from public sources including SRTM, GMTED, ETOPO1, USGS NED and others. See the [attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+- **Airports and runways:** [OurAirports](https://ourairports.com/data/), public domain. The data is built into the page.
+- **3D engine:** [three.js](https://threejs.org) r160 (MIT licence). It is served from this site (`public/vendor/`), with public CDNs only as a fallback.
+
+If those map services can't be reached, the game falls back to made-up hills and a painted look, so you can still fly.
+
+## Privacy
+
+There are no accounts, no ads and no tracking. Settings, your last setup and your best times are kept in the browser's local storage on your device.

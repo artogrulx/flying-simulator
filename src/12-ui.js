@@ -1,0 +1,474 @@
+// ===== Menus, flight setup, world map, settings and the main loop =====
+const OVERLAYS = ['loading', 'menu', 'setup', 'pause', 'settings', 'help', 'mapview', 'result'];
+const stack = [];
+const topOverlay = () => stack[stack.length - 1];
+function syncOverlays() {
+  const top = topOverlay(), flying = Game.state === 'flying';
+  for (const id of OVERLAYS) $(id).hidden = id !== top;
+  $('hud').hidden = !flying;
+  Game.paused = flying && !!top;
+  Input.active = flying && !top;
+  if (top === 'mapview') MapView.start(); else MapView.stop();
+  if (top === 'settings') refreshSettings();
+  if (top && document.pointerLockElement) document.exitPointerLock?.();
+}
+function showOnly(id) { stack.length = 0; if (id) stack.push(id); syncOverlays(); }
+function openOverlay(id) { if (topOverlay() !== id) stack.push(id); syncOverlays(); }
+function closeOverlays() { stack.length = 0; syncOverlays(); }
+function backOverlay() {
+  const top = topOverlay();
+  if (!top || top === 'loading' || top === 'menu') return;
+  if (top === 'setup') return showOnly('menu');
+  if (top === 'result' && (!Game.plane || Game.plane.crashed || $('resFly').hidden)) return;
+  stack.pop(); syncOverlays();
+}
+function setLoad(text, frac) { $('loadText').textContent = text; $('loadBar').style.width = Math.round(clamp(frac, 0, 1) * 100) + '%'; }
+function toast(msg, kind = '', ms = 3500) {
+  const box = $('toasts');
+  for (const el of box.children) if (el.textContent === msg) { clearTimeout(el._t); el._t = setTimeout(() => el.remove(), ms); return; }
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg; box.append(el);
+  while (box.children.length > 3) box.firstElementChild.remove();
+  el._t = setTimeout(() => el.remove(), ms);
+}
+let bigTimer = 0;
+function bigMsg(text, ms = 800) { const el = $('bigmsg'); el.textContent = text; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(bigTimer); bigTimer = setTimeout(() => { el.hidden = true; }, ms); }
+function showResult(title, html, opt = {}) {
+  $('resTitle').textContent = title; $('resBody').innerHTML = html;
+  $('resRetry').hidden = !opt.retry; $('resFly').hidden = !opt.fly;
+  openOverlay('result');
+}
+function openPause() {
+  $('pTime').value = Env.time; $('pTimeVal').textContent = fmtClock(Env.time);
+  $('pWx').value = Env.weather; $('pWind').value = Env.windName;
+  openOverlay('pause');
+}
+function toMenu() {
+  if (Game.plane) { attract.lat = Game.plane.d.lat; attract.lon = Game.plane.d.lon; attract.ground = Game.plane.d.groundH; attract.set = 'here'; }
+  Game.clear(); Game.state = 'menu'; AP.on = false; Terrain.loading = false;
+  PadHID.light(0, 0, 60);
+  showOnly('menu');
+}
+
+// ---------- actions from every input ----------
+function padStart() {
+  const top = topOverlay();
+  if (top === 'menu') openSetup(setup.mode || 'free');
+  else if (top === 'setup') $('setupGo').click();
+  else if (top === 'pause') $('pResume').click();
+  else if (top === 'result') (!$('resRetry').hidden ? $('resRetry') : !$('resFly').hidden ? $('resFly') : $('resMenu')).click();
+  else if (top === 'help' || top === 'settings' || top === 'mapview') backOverlay();
+}
+Input.onAction = (name, arg) => {
+  const top = topOverlay();
+  if (top) {
+    if (name === 'pause' && top === 'pause') return closeOverlays();
+    if (name === 'map' && top === 'mapview') return backOverlay();
+    if (name === 'back') return backOverlay();
+    if (name === 'padStart') return padStart();
+    return;
+  }
+  Game.action(name, arg);
+};
+
+// ---------- main menu ----------
+for (const b of document.querySelectorAll('#menu .mode')) b.addEventListener('click', () => { Sound.init(); openSetup(b.dataset.mode); });
+$('mSettings').onclick = () => openOverlay('settings');
+$('mHelp').onclick = () => openOverlay('help');
+$('helpClose').onclick = backOverlay;
+
+// ---------- flight setup ----------
+const MODE_TITLES = { free: 'Free flight', rings: 'Rings', landing: 'Landing challenge', race: 'Race' };
+const MIN_RWY = { trainer: 350, aero: 350, bizjet: 1100, liner: 1800 };
+const setup = Object.assign({ plane: 'trainer', airport: 'KSFO', runway: '', start: 'runway', dest: '', time: 13, weather: 'few', wind: 'light', mode: 'free' }, store.get('setup', {}));
+const fmtLen = m => settings.units === 'metric' ? `${Math.round(m).toLocaleString()} m` : `${Math.round(m * FT).toLocaleString()} ft`;
+const pad3 = n => String(Math.round(wrap360(n)) % 360).padStart(3, '0');
+const apLine = ap => `<b>${ap.ident}</b> ${esc(ap.name)} <small>${esc(ap.city ? ap.city + ', ' : '')}${esc(ap.cc)}</small>`;
+
+function openSetup(mode) {
+  setup.mode = mode;
+  $('setupTitle').textContent = MODE_TITLES[mode];
+  $('startWrap').hidden = mode !== 'free'; $('destSec').hidden = mode !== 'free';
+  $('apSearch').value = ''; $('apResults').innerHTML = ''; $('destSearch').value = ''; $('destResults').innerHTML = '';
+  renderPlanes(); chooseAirport(setup.airport); renderDest();
+  $('startSel').value = setup.start; $('timeSel').value = setup.time; $('timeVal').textContent = fmtClock(setup.time);
+  $('wxSel').value = setup.weather; $('windSel').value = setup.wind;
+  showOnly('setup');
+  $('setup').querySelector('.sheet').scrollTop = 0;
+}
+function renderPlanes() {
+  $('planeCards').innerHTML = PLANES.map(p => `<button class="card${p.id === setup.plane ? ' sel' : ''}" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.kind)}</span><small>${esc(p.desc)}</small></button>`).join('');
+}
+$('planeCards').addEventListener('click', e => { const b = e.target.closest('.card'); if (!b) return; setup.plane = b.dataset.id; renderPlanes(); chooseAirport(setup.airport); });
+function chooseAirport(ident) {
+  const ap = Airports.byIdent.get(ident) || Airports.byIdent.get('KSFO') || Airports.list[0];
+  setup.airport = ap.ident;
+  const ends = Airports.ends(ap), longest = Math.max(...ap.runways.map(r => r.len));
+  const short = longest < (MIN_RWY[setup.plane] || 0);
+  $('apChosen').innerHTML = `${apLine(ap)}<br><small>Elevation ${fmtAlt(ap.elev)} · ${ap.runways.length} runway${ap.runways.length > 1 ? 's' : ''}</small>${short ? `<br><small class="warn">The runways here are short for this plane. Take-off may be hard.</small>` : ''}`;
+  $('rwySel').innerHTML = ends.map(e => `<option value="${esc(e.id)}">${esc(e.id)} · ${fmtLen(e.rw.len)} · heading ${pad3(e.hdg)}°${e.rw.surface === 'G' ? ' · grass' : ''}</option>`).join('');
+  if (!ends.some(e => e.id === setup.runway)) { let best = ends[0]; for (const e of ends) if (e.rw.len > best.rw.len + 1) best = e; setup.runway = best.id; }
+  $('rwySel').value = setup.runway;
+  renderDest();
+}
+function listResults(box, aps, fromAp) {
+  box.innerHTML = aps.map(ap => `<button data-id="${ap.ident}">${apLine(ap)}${fromAp ? ` <small>· ${fmtDist(Geo.dist(fromAp.lat, fromAp.lon, ap.lat, ap.lon))}</small>` : ''}</button>`).join('') || (fromAp !== undefined ? '<small>No airport found. Try a city or a code.</small>' : '');
+}
+$('apSearch').addEventListener('input', () => { const q = $('apSearch').value; listResults($('apResults'), q.trim() ? Airports.search(q, 8) : []); if (q.trim() && !$('apResults').children.length) $('apResults').innerHTML = '<small>No airport found. Try a city or a code.</small>'; });
+$('apResults').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; chooseAirport(b.dataset.id); $('apSearch').value = ''; $('apResults').innerHTML = ''; });
+$('apFeatured').innerHTML = Airports.FEATURED.map(id => { const ap = Airports.byIdent.get(id); return `<button data-id="${id}" title="${esc(ap.name)}">${id} <small>${esc(ap.city || ap.name)}</small></button>`; }).join('');
+$('apFeatured').addEventListener('click', e => { const b = e.target.closest('button'); if (b) chooseAirport(b.dataset.id); });
+$('apRandom').onclick = () => {
+  const need = MIN_RWY[setup.plane] || 0, pool = Airports.list.filter(a => a.runways.some(r => r.len >= need) && (a.large || Math.random() < 0.3));
+  chooseAirport(pool[Math.floor(Math.random() * pool.length)].ident);
+};
+$('apMapBtn').onclick = () => MapView.open('pick');
+$('rwySel').onchange = () => { setup.runway = $('rwySel').value; };
+function renderDest() {
+  const dest = setup.dest && Airports.byIdent.get(setup.dest), from = Airports.byIdent.get(setup.airport);
+  if (!dest) { $('destChosen').innerHTML = '<small>No destination: fly anywhere you like.</small>'; return; }
+  const dd = from ? Geo.dist(from.lat, from.lon, dest.lat, dest.lon) : 0, plane = PLANES.find(p => p.id === setup.plane);
+  const hours = dd / (Math.min(plane.vcruise, plane.vno * 1.25) / KT) / 3600;
+  $('destChosen').innerHTML = `→ ${apLine(dest)}<br><small>${fmtDist(dd)} · about ${hours < 1 ? Math.max(1, Math.round(hours * 60)) + ' min' : hours.toFixed(1) + ' h'} at cruise speed${hours > 1.5 ? '. Tip: raise the simulation speed in Settings.' : ''}</small>`;
+}
+$('destSearch').addEventListener('input', () => { const q = $('destSearch').value; listResults($('destResults'), q.trim() ? Airports.search(q, 8) : [], q.trim() ? Airports.byIdent.get(setup.airport) : undefined); });
+$('destResults').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setup.dest = b.dataset.id; $('destSearch').value = ''; $('destResults').innerHTML = ''; renderDest(); });
+$('destClear').onclick = () => { setup.dest = ''; renderDest(); };
+$('timeSel').addEventListener('input', () => { setup.time = +$('timeSel').value; $('timeVal').textContent = fmtClock(setup.time); });
+$('setupBack').onclick = () => showOnly('menu');
+$('setupGo').onclick = () => {
+  setup.runway = $('rwySel').value; setup.start = $('startSel').value; setup.weather = $('wxSel').value; setup.wind = $('windSel').value;
+  store.set('setup', setup);
+  Sound.init();
+  if (settings.tilt === 'on' && !Input.tilt.on) Input.setTilt(true);
+  Game.start({ ...setup, dest: setup.mode === 'free' ? setup.dest : '' }).catch(err => { console.error(err); toMenu(); alert('Could not start the flight: ' + err.message); });
+};
+$('loadSkip').onclick = () => { if (Game.state === 'loading') Game.begin(); };
+
+// ---------- pause ----------
+$('pWx').innerHTML = $('wxSel').innerHTML; $('pWind').innerHTML = $('windSel').innerHTML;
+$('pResume').onclick = closeOverlays;
+$('pRestart').onclick = () => Game.restart();
+$('pSettings').onclick = () => openOverlay('settings');
+$('pHelp').onclick = () => openOverlay('help');
+$('pMenu').onclick = toMenu;
+$('pTime').addEventListener('input', () => { Env.time = +$('pTime').value; $('pTimeVal').textContent = fmtClock(Env.time); });
+$('pWx').onchange = $('pWind').onchange = () => setWeather($('pWx').value, $('pWind').value);
+
+// ---------- result ----------
+$('resRetry').onclick = () => Game.restart();
+$('resFly').onclick = () => closeOverlays();
+$('resMenu').onclick = toMenu;
+
+// ---------- settings ----------
+function refreshSettings() {
+  for (const el of document.querySelectorAll('[data-set]')) el.value = settings[el.dataset.set];
+  $('padStatus').textContent = padText();
+}
+let padNames = '';
+const padText = () => padNames ? 'Connected: ' + padNames + (PadHID.connected ? ' · ' + PadHID.message : '') : PadHID.connected ? PadHID.message : 'No controller yet. Plug one in or pair it, then press any button.';
+for (const el of document.querySelectorAll('[data-set]')) {
+  const k = el.dataset.set;
+  el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
+    settings[k] = el.type === 'range' ? +el.value : el.value; saveSettings();
+    if (k === 'quality') { applyQuality(); dynScale = 1; }
+    if (k === 'look') Terrain.relook();
+    if (k === 'panel') Panel.relayout();
+    if (k === 'tilt') Input.setTilt(settings.tilt === 'on').then(on => { el.value = on ? 'on' : 'off'; if (settings.tilt === 'on' && !on) alert('Tilt steering is not available on this device.'); });
+    if (k === 'units' && topOverlay() === 'setup') chooseAirport(setup.airport);
+  });
+}
+$('setClose').onclick = backOverlay;
+$('tiltCenter').onclick = () => { Input.center(); toast('Tilt centred'); };
+$('hidConnect').onclick = async () => {
+  if (!PadHID.supported) { $('padStatus').textContent = PadHID.message; return; }
+  await PadHID.connect(); $('padStatus').textContent = padText();
+  if (PadHID.connected) { PadHID.light(0, 120, 255); PadHID.rumble(200, 0.3, 0.6); }
+};
+Events.on('pads', names => {
+  const had = padNames; padNames = names; if (topOverlay() === 'settings') $('padStatus').textContent = padText();
+  if (names && names !== had && Game.state === 'flying') toast('Controller ready: ' + names, 'good');
+});
+Events.on('ap', (on, why) => {
+  if (Game.state !== 'flying') return;
+  if (on) $('apbar').classList.remove('closed');
+  if (on) toast('Autopilot on' + (AP.navMode ? ': flying to ' + (Game.dest ? Game.dest.ident : 'the route') : ': holding heading and height'), 'good');
+  else { Sound.apOff(); toast(why || 'Autopilot off', why ? 'warn' : ''); }
+});
+Events.on('view', name => { if (Game.state === 'flying') toast('View: ' + name); });
+Events.on('terrainOffline', what => toast(what === 'heights' ? 'Could not load the real mountains. Using made-up hills.' : 'Could not load the satellite photos. Using the painted look.', 'warn', 6000));
+$('muteBtn').classList.add('on');
+
+// ---------- the world map ----------
+const MapView = (() => {
+  const cv = $('mapcanvas'), g = cv.getContext('2d');
+  const URL_ = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`;
+  const cache = new Map();
+  let W = 0, H = 0, dpr = 1, cx = 128, cy = 128, z = 3, purpose = 'flight', sel = null, running = false, dirty = true, follow = true;
+  const wx = lon => Tiles.x(lon, 0) * 256, wy = lat => Tiles.y(lat, 0) * 256;
+  const sx = x => (x - cx) * 2 ** z + W / 2, sy = y => (y - cy) * 2 ** z + H / 2;
+  function img(tz, x, y) {
+    const key = tz + '/' + x + '/' + y; let im = cache.get(key);
+    if (!im) {
+      im = new Image(); im.onload = () => { dirty = true; }; im.onerror = () => { im.failed = true; }; im.src = URL_(tz, x, y);
+      cache.set(key, im); if (cache.size > 500) cache.delete(cache.keys().next().value);
+    } else { cache.delete(key); cache.set(key, im); }
+    return im;
+  }
+  const ready = im => im && im.complete && im.naturalWidth > 0;
+  function resize() { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight; cv.width = W * dpr; cv.height = H * dpr; dirty = true; }
+  function draw() {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = '#0b1c30'; g.fillRect(0, 0, W, H);
+    const tz = clamp(Math.round(z), 1, 13), n = 1 << tz, size = 256 * 2 ** (z - tz);
+    const x0 = Math.floor((cx - W / 2 / 2 ** z) / 256 * n), x1 = Math.floor((cx + W / 2 / 2 ** z) / 256 * n);
+    const y0 = Math.max(0, Math.floor((cy - H / 2 / 2 ** z) / 256 * n)), y1 = Math.min(n - 1, Math.floor((cy + H / 2 / 2 ** z) / 256 * n));
+    if (!Terrain.status.imgOff) for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      const X = sx(tx / n * 256), Y = sy(ty / n * 256), xw = ((tx % n) + n) % n;
+      const im = img(tz, xw, ty);
+      if (ready(im)) { g.drawImage(im, X, Y, size + 0.5, size + 0.5); continue; }
+      for (let k = 1; k <= 4 && tz - k >= 1; k++) { // a coarser tile while this one loads
+        const pz = tz - k, px = xw >> k, py = ty >> k, pi = cache.get(pz + '/' + px + '/' + py);
+        if (ready(pi)) { const f = 256 >> k; g.drawImage(pi, (xw - (px << k)) * f, (ty - (py << k)) * f, f, f, X, Y, size + 0.5, size + 0.5); break; }
+      }
+    }
+    // airports
+    const showAll = z >= 6.5, labels = z >= 8;
+    g.font = '600 11px system-ui, sans-serif'; g.textBaseline = 'middle';
+    for (const ap of Airports.list) {
+      if (!ap.large && !showAll) continue;
+      let X = sx(wx(ap.lon)); const Y = sy(wy(ap.lat));
+      const span = 256 * 2 ** z; X = ((X % span) + span) % span; if (X > W + 20 && X - span > -20) X -= span;
+      if (X < -20 || X > W + 20 || Y < -20 || Y > H + 20) continue;
+      g.fillStyle = ap.large ? '#ffd23f' : '#9fd3ff'; g.beginPath(); g.arc(X, Y, ap.large ? 3.5 : 2.5, 0, 7); g.fill();
+      if (labels || (ap.large && z >= 5.5)) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText(ap.ident, X + 6, Y + 1); g.fillStyle = '#fff'; g.fillText(ap.ident, X + 5, Y); }
+    }
+    const p = Game.plane, dest = purpose === 'pick' ? null : Game.state === 'flying' ? Game.dest : setup.dest && Airports.byIdent.get(setup.dest);
+    const from = p && Game.state === 'flying' ? { lat: p.d.lat, lon: p.d.lon } : Airports.byIdent.get(setup.airport);
+    if (dest && from) { // route line along the great circle
+      const dd = Geo.dist(from.lat, from.lon, dest.lat, dest.lon), b = Geo.bearing(from.lat, from.lon, dest.lat, dest.lon);
+      g.strokeStyle = '#ff5ad1'; g.lineWidth = 2.5; g.setLineDash([8, 6]); g.beginPath();
+      let lastX = null;
+      for (let i = 0; i <= 64; i++) {
+        const q = i ? Geo.dest(from.lat, from.lon, b, dd * i / 64) : from, X = sx(wx(q.lon)), Y = sy(wy(q.lat));
+        if (lastX === null || Math.abs(X - lastX) > W) g.moveTo(X, Y); else g.lineTo(X, Y); lastX = X;
+      }
+      g.stroke(); g.setLineDash([]);
+    }
+    if (p && Game.state === 'flying') {
+      const X = sx(wx(p.d.lon)), Y = sy(wy(p.d.lat));
+      g.save(); g.translate(X, Y); g.rotate(p.d.hdg * DEG);
+      g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
+    }
+    if (sel) {
+      const X = sx(wx(sel.lon)), Y = sy(wy(sel.lat));
+      g.strokeStyle = '#3ddc74'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, 11, 0, 7); g.stroke();
+    }
+    if (z < 3) { g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '12px system-ui'; g.fillText('Zoom in to see more airports', 12, H - 18); }
+  }
+  function loop() {
+    if (!running) return;
+    requestAnimationFrame(loop);
+    if (follow && Game.plane && Game.state === 'flying' && purpose === 'flight') { cx = wx(Game.plane.d.lon); cy = wy(Game.plane.d.lat); }
+    if (dirty || purpose === 'flight') { dirty = false; draw(); }
+  }
+  function info() {
+    const from = Game.state === 'flying' && Game.plane ? { lat: Game.plane.d.lat, lon: Game.plane.d.lon } : Airports.byIdent.get(setup.airport);
+    if (sel) $('mapInfo').innerHTML = `${apLine(sel)}${purpose !== 'pick' && from ? ` · ${fmtDist(Geo.dist(from.lat, from.lon, sel.lat, sel.lon))}, heading ${pad3(Geo.bearing(from.lat, from.lon, sel.lat, sel.lon))}°` : ''}`;
+    else $('mapInfo').textContent = purpose === 'pick' ? 'Tap an airport to start there.' : 'Tap an airport to fly there.';
+    const a = $('mapAction'); a.hidden = !sel;
+    if (sel) a.textContent = purpose === 'pick' ? `Start at ${sel.ident}` : `Fly to ${sel.ident}`;
+  }
+  // pan, zoom and pick
+  const pts = new Map(); let pinch = 0, moved = 0;
+  const zoomAt = (dz, X, Y) => { const ox = cx + (X - W / 2) / 2 ** z, oy = cy + (Y - H / 2) / 2 ** z; z = clamp(z + dz, 1, 14); cx = ox - (X - W / 2) / 2 ** z; cy = oy - (Y - H / 2) / 2 ** z; dirty = true; };
+  cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); moved = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomAt(Math.log2(d / pinch), (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d; return; }
+    cx -= dx / 2 ** z; cy = clamp(cy - dy / 2 ** z, 0, 256); follow = false; dirty = true;
+  });
+  cv.addEventListener('pointerup', e => {
+    const wasOne = pts.size === 1; pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
+    if (!wasOne || moved > 8) return;
+    const r = cv.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top;
+    let best = null, bd = 22;
+    for (const ap of Airports.list) { if (!ap.large && z < 6.5) continue; const d = Math.hypot(sx(wx(ap.lon)) - X, sy(wy(ap.lat)) - Y); if (d < bd) { bd = d; best = ap; } }
+    sel = best; info(); dirty = true;
+  });
+  cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(-Math.sign(e.deltaY) * 0.5, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  $('mapZoomIn').onclick = () => zoomAt(1, W / 2, H / 2);
+  $('mapZoomOut').onclick = () => zoomAt(-1, W / 2, H / 2);
+  $('mapCenter').onclick = () => { follow = true; const c = Game.state === 'flying' && Game.plane ? Game.plane.d : Airports.byIdent.get(setup.airport); if (c) { cx = wx(c.lon); cy = wy(c.lat); } dirty = true; };
+  $('mapClose').onclick = backOverlay;
+  $('mapAction').onclick = () => {
+    if (!sel) return;
+    if (purpose === 'pick') { chooseAirport(sel.ident); backOverlay(); return; }
+    if (Game.state === 'flying') { Game.dest = sel; toast(`Destination: ${sel.ident}. Turn on the autopilot (Z) and press NAV to fly there.`, 'good', 6000); }
+    else { setup.dest = sel.ident; renderDest(); }
+    backOverlay();
+  };
+  addEventListener('resize', () => { if (running) resize(); });
+  return {
+    open(why) {
+      purpose = why; sel = null; follow = true;
+      const flying = Game.state === 'flying' && Game.plane;
+      const c = flying ? Game.plane.d : Airports.byIdent.get(setup.airport);
+      cx = wx(c.lon); cy = wy(c.lat); z = flying ? 8 : 4;
+      $('mapTitle').textContent = why === 'pick' ? 'Choose an airport' : 'Map';
+      openOverlay('mapview');
+    },
+    start() { if (running) return; running = true; resize(); info(); dirty = true; loop(); },
+    stop() { running = false; },
+  };
+})();
+function openMap(why) { if (Game.state === 'flying') MapView.open(why); }
+
+// ---------- the cockpit controls on screen ----------
+const hud = {
+  thrFill: $('thrLever').querySelector('.fill'), thrHandle: $('thrLever').querySelector('.handle'),
+  flapHandle: $('flapLever').querySelector('.handle'), notches: $('flapLever').querySelector('.notches'), plane: null,
+};
+function setOn(id, on) { $(id).classList.toggle('on', !!on); }
+function updateHud(p) {
+  const d = p.def;
+  if (hud.plane !== d) {
+    hud.plane = d; const n = d.flaps.length;
+    hud.notches.innerHTML = d.flapNames.map((nm, i) => { const y = (i / (n - 1)) * 100; return `<i style="top:${y}%"></i><em style="top:${y}%">${nm}</em>`; }).join('');
+    $('splBtn').hidden = !d.hasSpoilers;
+  }
+  const thr = p.thr;
+  hud.thrFill.style.height = `calc(${thr * 100}% - 6px)`; hud.thrHandle.style.bottom = thr * 100 + '%';
+  hud.thrFill.style.background = p.reverse ? 'linear-gradient(#ff6b6b,#8a1010)' : '';
+  $('thrVal').textContent = p.reverse ? 'REV' : Math.round(thr * 100) + '%';
+  const n = d.flaps.length; hud.flapHandle.style.bottom = (1 - p.flapIdx / (n - 1)) * 100 + '%';
+  $('flapVal').textContent = d.flapNames[p.flapIdx];
+  const gb = $('gearBtn'); gb.classList.toggle('down', p.gear > 0.98); gb.classList.toggle('moving', p.gear > 0.02 && p.gear < 0.98);
+  $('gearVal').textContent = !d.gearRetract ? 'FIXED' : p.gear > 0.98 ? 'DOWN' : p.gear < 0.02 ? 'UP' : 'MOVING';
+  setOn('parkBtn', p.park); setOn('splBtn', p.spoilerCmd || p.spoiler > 0.5); setOn('engBtn', p.engineOn); setOn('lightBtn', p.lights);
+  setOn('apBtn', AP.on); setOn('hdgBtn', AP.on && AP.hdgMode); setOn('altBtn', AP.on && AP.altMode); setOn('vsBtn', AP.on && AP.vsMode); setOn('spdBtn', AP.spdMode); setOn('navBtn', AP.on && AP.navMode);
+  const m = settings.units === 'metric';
+  $('hdgVal').textContent = pad3(AP.on ? AP.hdg : p.d.hdg);
+  $('altVal').textContent = m ? Math.round(AP.on ? AP.alt : p.d.alt) : Math.round((AP.on ? AP.alt : p.d.alt) * FT / 10) * 10;
+  $('vsVal').textContent = m ? (AP.vsMode ? AP.vs : p.d.vs).toFixed(1) : Math.round((AP.vsMode ? AP.vs : p.d.vs) * FPM / 10) * 10;
+  $('spdVal').textContent = AP.spdMode ? (m ? Math.round(AP.spd / KT * 3.6) : AP.spd) : (m ? Math.round(p.d.ias * 3.6) : Math.round(p.d.ias * KT));
+  $('modeInfo').textContent = modeText(p);
+}
+function modeText(p) {
+  const G_ = Game, c = G_.course;
+  if (G_.mode === 'rings' && c) return G_.ringIdx >= c.rings.length ? `Rings done · ${fmtTime(G_.finishT)}` : `Ring ${G_.ringIdx + 1} of ${c.rings.length} · ${fmtTime(G_.runT)}`;
+  if (G_.mode === 'race' && c) {
+    if (G_.countdown > 0) return 'Get ready…';
+    if (G_.ringIdx >= c.rings.length) return `Finished · ${fmtTime(G_.finishT)}`;
+    return `Gate ${G_.ringIdx + 1} of ${c.rings.length} · ${['1st', '2nd', '3rd', '4th'][G_.place() - 1]} · ${fmtTime(G_.runT)}`;
+  }
+  if (G_.mode === 'landing') {
+    if (G_.land && G_.land.done) return 'Landing done';
+    if (G_.land) return 'Brake to a stop';
+    const thr = Airports.threshold(G_.end);
+    return `Runway ${G_.end.id} · ${fmtDist(Geo.dist(p.d.lat, p.d.lon, thr.lat, thr.lon))}`;
+  }
+  if (G_.dest) {
+    const dd = Geo.dist(p.d.lat, p.d.lon, G_.dest.lat, G_.dest.lon), ete = p.d.gs > 20 ? dd / p.d.gs : 0;
+    return `${G_.dest.ident} · ${fmtDist(dd)}${ete ? ' · ' + (ete > 3600 ? (ete / 3600).toFixed(1) + ' h' : Math.ceil(ete / 60) + ' min') : ''}${+settings.rate > 1 ? ' · ' + settings.rate + '×' : ''}`;
+  }
+  return `${fmtClock(Env.time)}${+settings.rate > 1 ? ' · ' + settings.rate + '×' : ''}`;
+}
+
+// ---------- the menu background: a slow flight around a famous airport ----------
+const attract = { lat: 0, lon: 0, ground: 0, a: 0, set: false };
+function runAttract(dt) {
+  if (!attract.set) {
+    const pick = ['LOWI', 'NZQN', 'KSFO', 'LPMA', 'TNCM', 'VHHH', 'KLAS', 'LSZH'].filter(id => Airports.byIdent.has(id));
+    const ap = Airports.byIdent.get(pick[Math.floor(Math.random() * pick.length)]) || Airports.list[0];
+    attract.lat = ap.lat; attract.lon = ap.lon; attract.ground = ap.elev; attract.set = true;
+    Env.baseElev = ap.elev; Env.time = 15.5; setWeather('few', 'light');
+  }
+  if (attract.set === 'here' || Geo.dist(Frame.lat, Frame.lon, attract.lat, attract.lon) > 4000) { attract.set = true; World.setOrigin(attract.lat, attract.lon); }
+  attract.a += dt * 0.025;
+  const C = Frame.fromGeo(attract.lat, attract.lon, attract.ground + 150, new THREE.Vector3());
+  camera.position.set(C.x + Math.sin(attract.a) * 2600, C.y + 750, C.z + Math.cos(attract.a) * 2600);
+  const g = Frame.toGeo(camera.position), gh = Terrain.heightAt(g.lat, g.lon).h;
+  if (g.h < gh + 250) camera.position.y += gh + 250 - g.h;
+  camera.up.set(0, 1, 0); camera.lookAt(C);
+  if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
+}
+
+// ---------- the main loop ----------
+let last = performance.now(), hudT = 0, perfT = 0, perfN = 0, dynScale = 1, viewShift = 0;
+const camGeo = { lat: 0, lon: 0, h: 0 };
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, Math.max(0.0005, (now - last) / 1000)); last = now;
+  const t = now / 1000, p = Game.plane, top = topOverlay();
+  if (!Input.active) Input.pollMenus(dt);
+  if (Game.state === 'flying' && p) {
+    if (!top) {
+      const inp = Input.update(dt, p);
+      p.brake = inp.brake;
+      // faster simulation speeds run several normal steps, so the autopilot stays smooth
+      const k = clamp(Math.round(+settings.rate || 1), 1, 8);
+      for (let i = 0; i < k && Game.plane === p && Game.state === 'flying'; i++) {
+        const ctl = { e: inp.e, a: inp.a, r: inp.r };
+        const ap = AP.update(dt, p, Game.dest, inp.user);
+        if (ap) { ctl.e = ap.e; ctl.a = ap.a; if (ap.thr != null) p.thr = ap.thr; }
+        if (settings.autorudder === 'on' && !inp.manualRudder) ctl.r = p.onGround ? ctl.a : clamp((p.beta || 0) * 5 + ctl.a * 0.15, -0.8, 0.8);
+        if (Game.countdown <= 0) p.simulate(dt, ctl);
+        World.follow(p.pos);
+        Game.update(dt);
+      }
+    }
+  } else if (Game.state === 'loading' && p) {
+    Game.loadT += dt;
+    World.follow(p.pos); p.sense(); p.readouts(0);
+    const ready = Terrain.readyAround(p.d.lat, p.d.lon, 13) && AirportScene.active.size > 0;
+    setLoad(`Loading the ground around ${Game.ap.ident}…`, 0.2 + 0.78 * Math.min(1, Game.loadT / 15));
+    $('loadSkip').hidden = Game.loadT < 5;
+    if ((ready && Game.loadT > 0.8) || Game.loadT > 25) Game.begin();
+  }
+  const inFlight = p && (Game.state === 'flying' || Game.state === 'loading');
+  if (inFlight) {
+    if (!p.crashed) p.sync(dt);
+    Cam.update(dt, p);
+    if (p.crashed) p.root.visible = false;
+  } else if (Game.state === 'menu') runAttract(dt);
+  // centre the 3D view in the space above the instruments
+  const shift = inFlight && Game.state === 'flying' ? Math.round(clamp((innerHeight - Panel.top) * 0.42, 0, innerHeight * 0.22)) : 0;
+  if (shift !== viewShift || (shift && camera.view && camera.view.fullHeight !== innerHeight)) {
+    viewShift = shift;
+    if (shift) camera.setViewOffset(innerWidth, innerHeight, 0, shift, innerWidth, innerHeight); else camera.clearViewOffset();
+  }
+  Frame.toGeo(camera.position, camGeo);
+  Terrain.update(camera.position, t);
+  AirportScene.update(t, camera.position, camGeo);
+  updateEnv(Game.state === 'flying' && top ? 0 : dt * (Game.state === 'flying' ? +settings.rate || 1 : 1), camGeo.h, Terrain.heightAt(camGeo.lat, camGeo.lon).h);
+  earth.matrixWorldNeedsUpdate = true;
+  renderer.render(scene, camera);
+  Panel.draw(Game.state === 'flying' ? p : null, Game);
+  Sound.update(Game.state === 'flying' ? p : null, !!top);
+  hudT += dt; if (hudT > 0.1 && Game.state === 'flying' && p) { hudT = 0; updateHud(p); }
+  // keep the frame rate up on slow machines by drawing fewer pixels
+  perfT += dt; perfN++;
+  if (perfT > 2) {
+    const avg = perfT / perfN; perfT = perfN = 0; let s = dynScale;
+    if (avg > 1 / 24 && s > 0.5) s *= 0.85; else if (avg < 1 / 50 && s < 1) s = Math.min(1, s * 1.1);
+    if (s !== dynScale) { dynScale = s; renderer.setPixelRatio(pixelScale * dynScale); renderer.setSize(innerWidth, innerHeight, false); }
+  }
+}
+Events.on('resize', () => { if (dynScale !== 1) { renderer.setPixelRatio(pixelScale * dynScale); renderer.setSize(innerWidth, innerHeight, false); } });
+
+// ---------- start ----------
+document.addEventListener('visibilitychange', () => { if (document.hidden && Game.state === 'flying' && !topOverlay()) openPause(); });
+if (settings.tilt === 'on' && IS_TOUCH) Input.setTilt(true);
+setLoad('Ready', 1);
+const quick = params.get('mode');
+if (quick && MODE_TITLES[quick]) {
+  // e.g. ?mode=free&ap=KSFO&plane=trainer&start=runway  (handy links and tests)
+  Object.assign(setup, { mode: quick, airport: params.get('ap') || setup.airport, plane: params.get('plane') || setup.plane, start: params.get('start') || setup.start, runway: params.get('rwy') || '', dest: params.get('dest') || '', weather: params.get('wx') || setup.weather, wind: params.get('wind') || setup.wind, time: +(params.get('time') ?? setup.time) });
+  openSetup(quick);
+  if (params.has('auto')) $('setupGo').click();
+} else showOnly('menu');
+requestAnimationFrame(frame);
+if (DEBUG) window.FS = { Game, AP, Cam, Terrain, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };

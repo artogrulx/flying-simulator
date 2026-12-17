@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1726">
+<meta name="description" content="Fly anywhere on the real Earth: real terrain, satellite photos and thousands of real airports. Free flight, rings, landing challenge and races.">
+<title>Flying Simulator</title>
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="ov"></canvas>
+
+<div id="hud" hidden>
+  <div id="topbar"><div id="modeInfo"></div><div id="toasts"></div></div>
+  <div id="quick">
+    <button data-act="view" title="Change view (C)">VIEW</button>
+    <button data-act="map" title="Map (M)">MAP</button>
+    <button data-act="tilt" class="touchonly" id="tiltBtn" title="Steer by tilting the phone">TILT</button>
+    <button data-act="panel" title="Instruments (I)">GAUGES</button>
+    <button data-act="mute" id="muteBtn" title="Sound">SOUND</button>
+    <button data-act="pause" title="Pause (P or Esc)">❚❚</button>
+  </div>
+  <div id="apbar" class="closed">
+    <button data-act="apToggle" class="aptoggle">AUTOPILOT</button>
+    <div class="apbody">
+      <button data-act="ap" id="apBtn" class="ann">AP</button>
+      <div class="apgrp"><button data-act="hdg" class="ann" id="hdgBtn">HDG</button><button data-act="hdg-" class="rep">−</button><b id="hdgVal">000</b><button data-act="hdg+" class="rep">+</button></div>
+      <div class="apgrp"><button data-act="alt" class="ann" id="altBtn">ALT</button><button data-act="alt-" class="rep">−</button><b id="altVal">0</b><button data-act="alt+" class="rep">+</button></div>
+      <div class="apgrp"><button data-act="vs" class="ann" id="vsBtn">VS</button><button data-act="vs-" class="rep">−</button><b id="vsVal">0</b><button data-act="vs+" class="rep">+</button></div>
+      <div class="apgrp"><button data-act="spd" class="ann" id="spdBtn">A/THR</button><button data-act="spd-" class="rep">−</button><b id="spdVal">0</b><button data-act="spd+" class="rep">+</button></div>
+      <button data-act="nav" class="ann" id="navBtn">NAV</button>
+    </div>
+  </div>
+  <div id="ctrlpad">
+    <div class="lever" id="thrLever"><div class="track"><div class="fill"></div><div class="handle"></div></div><label>THR<b id="thrVal">0%</b></label></div>
+    <div class="lever flaps" id="flapLever"><div class="track"><div class="notches"></div><div class="handle"></div></div><label>FLAPS<b id="flapVal">UP</b></label></div>
+    <div class="side">
+      <button id="gearBtn" data-act="gear" class="gear"><span>GEAR</span><span class="lights"><i></i><i></i><i></i></span><b id="gearVal">DOWN</b></button>
+      <div class="btns">
+        <button data-act="brake" class="hold" id="brakeBtn">BRAKES</button>
+        <button data-act="park" id="parkBtn">PARK BRK</button>
+        <button data-act="spoilers" id="splBtn">SPOILERS</button>
+        <button data-act="trimUp" class="rep">TRIM ▲</button>
+        <button data-act="trimDn" class="rep">TRIM ▼</button>
+        <button data-act="engine" id="engBtn">ENGINE</button>
+        <button data-act="lights" id="lightBtn">LIGHTS</button>
+        <button data-act="rudL" class="hold touchonly">◀ RUDDER</button>
+        <button data-act="rudR" class="hold touchonly">RUDDER ▶</button>
+      </div>
+    </div>
+  </div>
+  <div id="stick" class="touchonly"><div class="knob"></div><span>PITCH / ROLL</span></div>
+  <div id="credits">Imagery: Sentinel‑2 cloudless by EOX (Copernicus Sentinel data 2016) · Terrain: AWS Terrain Tiles · Airports: OurAirports</div>
+</div>
+
+<div id="bigmsg" hidden></div>
+
+<div id="loading" class="overlay"><div class="box"><div class="spinner"></div><div id="loadText">Loading the 3D engine…</div><div class="bar"><i id="loadBar"></i></div><button id="loadSkip" hidden>Start now</button></div></div>
+
+<div id="menu" class="overlay" hidden>
+  <div class="menuwrap">
+    <header class="brand"><div class="logo">✈</div><h1>FLYING<br><span>SIMULATOR</span></h1><p>The real Earth: real mountains, oceans and cities from space photos, and 4,000+ real airports.</p></header>
+    <div class="modes">
+      <button class="mode" data-mode="free"><b>Free flight</b><span>Take off anywhere on Earth. Pick a destination and fly there, or just explore.</span></button>
+      <button class="mode" data-mode="rings"><b>Rings</b><span>Fly through the rings in order, as fast as you can.</span></button>
+      <button class="mode" data-mode="landing"><b>Landing challenge</b><span>Start on final approach. Land softly, on the centre line, in the touchdown zone.</span></button>
+      <button class="mode" data-mode="race"><b>Race</b><span>Race three computer pilots through the gates.</span></button>
+    </div>
+    <div class="menurow"><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
+    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Airports from OurAirports (public domain).</p>
+  </div>
+</div>
+
+<div id="setup" class="overlay" hidden>
+  <div class="sheet">
+    <h2 id="setupTitle">Free flight</h2>
+    <section><h3>Aircraft</h3><div id="planeCards" class="cards"></div></section>
+    <section><h3>Airport</h3>
+      <div class="row"><input id="apSearch" type="search" autocomplete="off" placeholder="Search: airport, city, country or code (KSFO, London…)"><button id="apMapBtn">World map</button><button id="apRandom">Random</button></div>
+      <div id="apResults" class="list"></div>
+      <div id="apFeatured" class="chips"></div>
+      <div id="apChosen" class="chosen"></div>
+      <div class="row"><label>Runway <select id="rwySel"></select></label><label id="startWrap">Start <select id="startSel"><option value="runway">On the runway</option><option value="approach">On approach</option><option value="air">In the air</option></select></label></div>
+    </section>
+    <section id="destSec"><h3>Destination <small>(optional)</small></h3>
+      <div class="row"><input id="destSearch" type="search" autocomplete="off" placeholder="Fly to… (airport, city or code)"><button id="destClear">None</button></div>
+      <div id="destResults" class="list"></div>
+      <div id="destChosen" class="chosen"></div>
+    </section>
+    <section><h3>Time and weather</h3>
+      <div class="row"><label class="grow">Time of day <input type="range" id="timeSel" min="0" max="24" step="0.25" value="13"> <b id="timeVal">13:00</b></label></div>
+      <div class="row">
+        <label>Weather <select id="wxSel"><option value="clear">Clear</option><option value="few">Few clouds</option><option value="scattered">Scattered clouds</option><option value="overcast">Overcast</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="fog">Fog</option></select></label>
+        <label>Wind <select id="windSel"><option value="calm">Calm</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="strong">Strong</option><option value="gusty">Strong and gusty</option></select></label>
+      </div>
+    </section>
+    <div class="actions"><button id="setupBack">← Back</button><button id="setupGo" class="primary">FLY ✈</button></div>
+  </div>
+</div>
+
+<div id="pause" class="overlay" hidden>
+  <div class="sheet small">
+    <h2>Paused</h2>
+    <div class="stack">
+      <button id="pResume" class="primary">Resume</button>
+      <button id="pRestart">Restart this flight</button>
+      <button id="pSettings">Settings</button>
+      <button id="pHelp">Controls</button>
+      <button id="pMenu">Main menu</button>
+    </div>
+    <div class="row"><label>Time of day <input type="range" id="pTime" min="0" max="24" step="0.25"> <b id="pTimeVal"></b></label></div>
+    <div class="row"><label>Weather <select id="pWx"></select></label><label>Wind <select id="pWind"></select></label></div>
+  </div>
+</div>
+
+<div id="settings" class="overlay" hidden>
+  <div class="sheet">
+    <h2>Settings</h2>
+    <div class="grid2">
+      <label>Units <select data-set="units"><option value="avia">Aviation (knots, feet)</option><option value="metric">Metric (km/h, metres)</option></select></label>
+      <label>Graphics <select data-set="quality"><option value="low">Low (fast)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+      <label>Ground look <select data-set="look"><option value="photo">Satellite photos</option><option value="painted">Painted (colours by height)</option></select></label>
+      <label>Instruments <select data-set="panel"><option value="classic">Classic gauges</option><option value="compact">Compact display</option><option value="off">Hidden</option></select></label>
+      <label>Pitch <select data-set="invert"><option value="yoke">Like a yoke: up arrow = nose down</option><option value="inverted">Inverted: up arrow = nose up</option></select></label>
+      <label>Auto-rudder <select data-set="autorudder"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Crashes <select data-set="crashes"><option value="on">On</option><option value="off">Off (bounce instead)</option></select></label>
+      <label>Mouse yoke <select data-set="mouse"><option value="off">Off</option><option value="on">On: click the view, then move the mouse</option></select></label>
+      <label>Phone tilt steering <select data-set="tilt"><option value="off">Off</option><option value="on">On</option></select></label>
+      <label>Simulation speed <select data-set="rate"><option value="1">1× (real time)</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+      <label class="span2">Sound volume <input type="range" data-set="volume" min="0" max="1" step="0.05"></label>
+    </div>
+    <h3>Controller</h3>
+    <p id="padStatus" class="fine">No controller yet. Plug one in or pair it, then press any button.</p>
+    <div class="row"><button id="hidConnect">Connect controller (HID permission)</button><button id="tiltCenter">Centre phone tilt</button></div>
+    <p class="fine">PS5, PS4, Xbox and most other controllers work on their own after you press a button. On a Chromebook or a computer with Chrome, “Connect controller” asks for permission to use the controller directly. That adds the PS light bar and rumble, and helps controllers the browser does not recognise.</p>
+    <div class="actions"><button id="setClose" class="primary">Done</button></div>
+  </div>
+</div>
+
+<div id="help" class="overlay" hidden>
+  <div class="sheet wide">
+    <h2>Controls</h2>
+    <div class="helpgrid">
+      <div><h3>Keyboard</h3><table>
+        <tr><td>↑ ↓ or W S</td><td>Pitch: push (nose down) / pull (nose up)</td></tr>
+        <tr><td>← → or A D</td><td>Roll left / right</td></tr>
+        <tr><td>Q E (Numpad 0 / Enter)</td><td>Rudder left / right, and steer on the ground</td></tr>
+        <tr><td>F1 · F2 · F3 · F4</td><td>Throttle: idle · less · more · full</td></tr>
+        <tr><td>− and =</td><td>Throttle less / more (Chromebook friendly). At idle, keep − held for reverse thrust (jets)</td></tr>
+        <tr><td>F5 · F6 · F7 · F8</td><td>Flaps: up · up one step · down one step · full</td></tr>
+        <tr><td>[ and ]</td><td>Flaps up / down one step</td></tr>
+        <tr><td>G</td><td>Landing gear up / down</td></tr>
+        <tr><td>B or . (period)</td><td>Brakes (hold)</td></tr>
+        <tr><td>Shift + B or Ctrl + .</td><td>Parking brake</td></tr>
+        <tr><td>/</td><td>Spoilers / air brakes</td></tr>
+        <tr><td>T and Y (Numpad 7 / 1)</td><td>Elevator trim: nose down / nose up</td></tr>
+        <tr><td>Z</td><td>Autopilot on / off (H heading, U altitude hold, N follow route)</td></tr>
+        <tr><td>Shift + E</td><td>Engine start / stop</td></tr>
+        <tr><td>L</td><td>Lights</td></tr>
+        <tr><td>C, or 1 2 3 4</td><td>Views: cockpit, chase, orbit, tower / fly-by</td></tr>
+        <tr><td>Mouse drag · wheel</td><td>Look around · zoom</td></tr>
+        <tr><td>M · I · P or Esc</td><td>Map · instruments · pause</td></tr>
+      </table></div>
+      <div><h3>Controller (PS5, PS4, Xbox…)</h3><table>
+        <tr><td>Left stick</td><td>Pitch and roll</td></tr>
+        <tr><td>L2 / R2 (LT / RT)</td><td>Rudder left / right</td></tr>
+        <tr><td>L1 / R1 (LB / RB)</td><td>Throttle down / up</td></tr>
+        <tr><td>Right stick · R3</td><td>Look around · reset view</td></tr>
+        <tr><td>✕ (A)</td><td>Brakes</td></tr>
+        <tr><td>○ (B) · □ (X)</td><td>Flaps down / up</td></tr>
+        <tr><td>△ (Y)</td><td>Landing gear</td></tr>
+        <tr><td>D-pad ↑ ↓</td><td>Trim nose down / up</td></tr>
+        <tr><td>D-pad ← →</td><td>Change view</td></tr>
+        <tr><td>L3</td><td>Autopilot</td></tr>
+        <tr><td>Options (Menu) · Create (View)</td><td>Pause · map</td></tr>
+      </table>
+      <h3>Touch</h3><table>
+        <tr><td>Stick (bottom left)</td><td>Pitch and roll. Or press TILT to steer by tilting the phone</td></tr>
+        <tr><td>THR lever</td><td>Throttle. Slide up for more</td></tr>
+        <tr><td>FLAPS lever, GEAR, BRAKES</td><td>Tap or slide</td></tr>
+        <tr><td>Drag on the sky</td><td>Look around</td></tr>
+      </table></div>
+      <div><h3>Flying tips</h3>
+        <p><b>Take off:</b> full throttle (F4 or hold =). At the rotate speed shown in the bottom left, pull back gently. Raise the gear (G) once you are climbing.</p>
+        <p><b>Land:</b> line up with the runway early. Lower the flaps step by step as you slow down, and lower the gear. The four lights to the left of the runway (PAPI) show two white and two red when you are on the right slope. Close to the ground, idle the throttle and raise the nose a little. Then brake.</p>
+        <p><b>Stall:</b> fly too slow and the wing stops lifting. A horn sounds. Push the nose down and add power.</p>
+        <p><b>Autopilot:</b> press Z. It holds your heading and height. Change them with the + and − buttons. NAV flies to your destination.</p>
+      </div>
+    </div>
+    <div class="actions"><button id="helpClose" class="primary">Got it</button></div>
+  </div>
+</div>
+
+<div id="mapview" class="overlay" hidden>
+  <canvas id="mapcanvas"></canvas>
+  <div id="mapbar"><b id="mapTitle">Map</b><span id="mapInfo"></span><div class="row"><button id="mapZoomIn">＋</button><button id="mapZoomOut">−</button><button id="mapCenter">Centre</button><button id="mapAction" hidden></button><button id="mapClose" class="primary">Close</button></div></div>
+</div>
+
+<div id="result" class="overlay" hidden>
+  <div class="sheet small">
+    <h2 id="resTitle">Result</h2>
+    <div id="resBody"></div>
+    <div class="stack"><button id="resRetry" class="primary">Try again</button><button id="resFly">Keep flying</button><button id="resMenu">Main menu</button></div>
+  </div>
+</div>
+
+<script type="text/plain" id="airportData">
+/*AIRPORTS*/
+</script>
+<script>
+/*PSHID*/
+</script>
+<script type="module">
+/*MAIN*/
+</script>
+</body>
+</html>

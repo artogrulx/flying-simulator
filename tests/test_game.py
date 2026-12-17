@@ -1,0 +1,119 @@
+"""Checks for the built page. Run from the repository root:  python3 -m unittest discover tests"""
+import hashlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import build  # noqa: E402
+
+PAGE = ROOT / "public" / "index.html"
+VENDOR = ROOT / "public" / "vendor" / "three.module.min.js"
+# sha256 of build/three.module.min.js from the npm package three@0.160.1
+THREE_SHA256 = "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6"
+ALLOWED_HOSTS = {"cdn.jsdelivr.net", "unpkg.com", "s3.amazonaws.com", "tiles.maps.eox.at"}
+MODULES = ["01-core.js", "02-airports.js", "03-terrain.js", "04-scene.js", "05-airports3d.js", "06-aircraft.js",
+           "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js"]
+
+
+def text_files():
+    for folder in ("src", "public", "tools", "tests"):
+        for path in (ROOT / folder).rglob("*"):
+            if path.is_file() and path.suffix in {".js", ".html", ".css", ".py", ".txt", ".md", ".yaml"} and path != VENDOR:
+                yield path
+    for name in ("README.md", "render.yaml"):
+        yield ROOT / name
+
+
+class BuiltPage(unittest.TestCase):
+    def setUp(self):
+        self.page = PAGE.read_text(encoding="utf-8")
+
+    def test_built_page_is_up_to_date(self):
+        self.assertEqual(build.render(), self.page, "public/index.html is stale: run python3 tools/build.py")
+
+    def test_every_module_is_in_the_page(self):
+        self.assertEqual(build.PARTS, MODULES)
+        for name in MODULES:
+            self.assertIn(f"// ---- {name} ----", self.page)
+
+    def test_three_comes_from_this_site_first(self):
+        self.assertEqual(hashlib.sha256(VENDOR.read_bytes()).hexdigest(), THREE_SHA256)
+        first = self.page.find("./vendor/three.module.min.js")
+        self.assertGreater(first, 0)
+        for cdn in ("cdn.jsdelivr.net/npm/three@0.160.1/", "unpkg.com/three@0.160.1/"):
+            self.assertGreater(self.page.find(cdn), first, cdn + " must only be a fallback")
+
+    def test_only_known_hosts(self):
+        hosts = set(re.findall(r"https?://([a-zA-Z0-9.-]+)", self.page))
+        self.assertTrue(hosts <= ALLOWED_HOSTS, hosts - ALLOWED_HOSTS)
+
+    def test_never_fetches_from_github(self):
+        for path in [PAGE]:
+            low = path.read_text(encoding="utf-8").lower()
+            for bad in ("github.com", "githubusercontent", "github.io", "jsdelivr.net/gh/"):
+                self.assertNotIn(bad, low, f"{path.name} mentions {bad}")
+
+    def test_javascript_parses(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        scripts = {
+            "main.mjs": re.search(r'<script type="module">(.*?)</script>', self.page, re.S).group(1),
+            "pshid.js": re.search(r"<script>(.*?)</script>", self.page, re.S).group(1),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, code in scripts.items():
+                path = Path(tmp) / name
+                path.write_text(code, encoding="utf-8")
+                done = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_page_has_every_screen(self):
+        for element in ("view", "ov", "hud", "loading", "menu", "setup", "pause", "settings", "help", "mapview", "result", "bigmsg", "airportData"):
+            self.assertIn(f'id="{element}"', self.page)
+        for mode in ("free", "rings", "landing", "race"):
+            self.assertIn(f'data-mode="{mode}"', self.page)
+
+
+class AirportData(unittest.TestCase):
+    def test_airports_parse(self):
+        lines = (ROOT / "src" / "airports.txt").read_text(encoding="utf-8").strip().split("\n")
+        self.assertGreater(len(lines), 4000)
+        idents, runways = set(), 0
+        for line in lines:
+            f = line.split(";")
+            self.assertEqual(len(f), 9, line[:60])
+            lat, lon = float(f[4]), float(f[5])
+            self.assertTrue(-90 <= lat <= 90 and -180 <= lon <= 180, f[0])
+            self.assertIn(f[7], ("L", "M"))
+            for rw in f[8].split("|"):
+                g = rw.split(",")
+                self.assertEqual(len(g), 10, f[0])
+                runways += 1
+            idents.add(f[0])
+        self.assertGreater(runways, 6000)
+        for ident in ("KSFO", "EGLL", "LOWI", "NZQN", "VQPR", "RJTT"):
+            self.assertIn(ident, idents)
+
+
+class NoPrivateData(unittest.TestCase):
+    def test_no_emails_or_secrets(self):
+        email = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(com|net|org|io|dev|edu|co)\b")
+        secret = re.compile(r"(api[_-]?key|secret[_-]?key|password|passwd|access[_-]?token)\s*[:=]\s*['\"][^'\"]{6,}", re.I)
+        for path in text_files():
+            if not path.exists():
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            if path.name != "test_game.py":
+                self.assertIsNone(email.search(text), f"email address in {path}")
+            self.assertIsNone(secret.search(text), f"possible secret in {path}")
+
+
+if __name__ == "__main__":
+    unittest.main()
