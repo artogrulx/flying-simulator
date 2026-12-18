@@ -2,18 +2,57 @@
 // Heights: AWS Terrain Tiles (terrarium PNG). Photos: Sentinel-2 cloudless by EOX. Both allow use from web pages.
 // If either cannot be reached (school filter, offline), the game paints the ground itself or makes up the land.
 const Terrain = (() => {
-  const N = 32, ROOT_Z = 6, DEM_MAX_Z = 12, IMG_MAX_Z = 14;
+  // Photos stop at zoom 14 (Sentinel-2 is 10 m data); finer tiles reuse their zoom-14 photo with finer heights.
+  const N = 32, ROOT_Z = 6, DEM_MAX_Z = 14, IMG_MAX_Z = 14, DETAIL_Z = 18;
   const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
   const IMG_URL = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`;
   const group = new THREE.Group(); group.name = 'terrain';
   const tiles = new Map(), dems = new Map();
   const status = { demOff: params.has('offline'), imgOff: params.has('offline'), demFail: 0, imgFail: 0, demOk: 0, imgOk: 0, built: 0 };
-  let frame = 0, now = 0, maxZ = 14, splitK = 1.7, buildBudget = 4;
+  let frame = 0, now = 0, maxZ = 16, splitK = 1.95, buildBudget = 4, keepTiles = 480;
   const camE = [0, 0, 0];
   const decodeCanvas = document.createElement('canvas'); decodeCanvas.width = decodeCanvas.height = 256;
   const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
-  const paintedMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   let anisotropy = 4;
+
+  // ---- fine grain on the ground close up: a repeating noise pattern that fades out with distance ----
+  const detail = { value: 1 };
+  const detailTex = (() => {
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+    const cx = c.getContext('2d'), im = cx.createImageData(S, S);
+    const hash = (i, j, o) => { let h = (i * 374761393 + j * 668265263 + o * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const sm = u => u * u * (3 - 2 * u);
+    const val = new Float32Array(S * S); let lo = 1e9, hi = -1e9;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      let v = 0, amp = 1;
+      for (let o = 0; o < 5; o++) { // periodic, so the pattern repeats without seams
+        const per = 4 << o, fx = x / S * per, fy = y / S * per, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), w = sm(fy - j);
+        const a = hash(i % per, j % per, o), b = hash((i + 1) % per, j % per, o), c2 = hash(i % per, (j + 1) % per, o), d = hash((i + 1) % per, (j + 1) % per, o);
+        v += amp * lerp(lerp(a, b, u), lerp(c2, d, u), w); amp *= 0.6;
+      }
+      val[y * S + x] = v; lo = Math.min(lo, v); hi = Math.max(hi, v);
+    }
+    for (let k = 0; k < S * S; k++) { const g = Math.round((val[k] - lo) / (hi - lo) * 255); im.data[k * 4] = im.data[k * 4 + 1] = im.data[k * 4 + 2] = g; im.data[k * 4 + 3] = 255; }
+    cx.putImageData(im, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+  function withDetail(mat) {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.detailMap = { value: detailTex }; sh.uniforms.detailK = detail;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 duv;\nvarying vec2 vDuv;\nvarying float vDDist;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n  vDuv = duv; vDDist = -mvPosition.z;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nuniform float detailK;\nvarying vec2 vDuv;\nvarying float vDDist;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+  { float f = (1.0 - smoothstep(600.0, 4500.0, vDDist)) * detailK;
+    if (f > 0.004) diffuseColor.rgb *= mix(1.0, 0.7 + texture2D(detailMap, vDuv).r * 0.6, f); }`);
+    };
+    mat.customProgramCacheKey = () => 'terrain-detail';
+    return mat;
+  }
+  const paintedMat = withDetail(new THREE.MeshLambertMaterial({ vertexColors: true }));
 
   // ---- a small download queue: nearest first, a few at a time ----
   const jobs = new Map(); let running = 0;
@@ -175,7 +214,11 @@ const Terrain = (() => {
     const B = Geo.basis(t.clat, t.clon), C = t.cE;
     const skirt = Math.max(25, t.size / N * 0.35);
     const nv = V * V + 4 * V;
-    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), duv = new Float32Array(nv * 2);
+    // a tile finer than the photos uses its part of the zoom-14 photo
+    const dzI = Math.max(0, t.z - IMG_MAX_Z), sc = 1 / (1 << dzI), ax = t.x - ((t.x >> dzI) << dzI), ay = t.y - ((t.y >> dzI) << dzI);
+    // the grain pattern repeats once per zoom-18 tile, the same on every tile, so it has no seams
+    const ds = 2 ** (DETAIL_Z - t.z), dox = (t.x * ds) % 4096, doy = (t.y * ds) % 4096;
     const P = [0, 0, 0];
     const put = (k, lat, lon, h) => {
       Geo.ecef(lat, lon, h, P);
@@ -186,7 +229,8 @@ const Terrain = (() => {
     };
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const k = j * V + i; put(k, lats[j], lons[i], H[k]);
-      uv[k * 2] = i / N; uv[k * 2 + 1] = 1 - j / N;
+      uv[k * 2] = (ax + i / N) * sc; uv[k * 2 + 1] = 1 - (ay + j / N) * sc;
+      duv[k * 2] = dox + i / N * ds; duv[k * 2 + 1] = doy + j / N * ds;
     }
     // normals from neighbours
     const p = (i, j) => { i = clamp(i, 0, N); j = clamp(j, 0, N); return (j * V + i) * 3; };
@@ -213,7 +257,7 @@ const Terrain = (() => {
       for (const k of e) {
         const i = k % V, j = (k / V) | 0;
         put(sk, lats[j], lons[i], H[k] - skirt);
-        uv[sk * 2] = uv[k * 2]; uv[sk * 2 + 1] = uv[k * 2 + 1];
+        uv[sk * 2] = uv[k * 2]; uv[sk * 2 + 1] = uv[k * 2 + 1]; duv[sk * 2] = duv[k * 2]; duv[sk * 2 + 1] = duv[k * 2 + 1];
         for (let c = 0; c < 3; c++) { col[sk * 3 + c] = col[k * 3 + c]; nor[sk * 3 + c] = nor[k * 3 + c]; }
         sk++;
       }
@@ -232,6 +276,7 @@ const Terrain = (() => {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('duv', new THREE.BufferAttribute(duv, 2));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(idx);
     geo.computeBoundingSphere();
@@ -243,13 +288,17 @@ const Terrain = (() => {
     applyLook(t);
     status.built++;
   }
+  const photoOf = t => { while (t && t.z > IMG_MAX_Z) t = t.parent; return t; };
   function applyLook(t) {
     if (!t.mesh) return;
-    if (settings.look === 'photo' && t.tex) {
-      if (!t.mat) t.mat = new THREE.MeshLambertMaterial({ map: t.tex });
-      t.mesh.material = t.mat;
+    const src = photoOf(t);
+    if (settings.look === 'photo' && src && src.tex) {
+      if (!src.mat) src.mat = withDetail(new THREE.MeshLambertMaterial({ map: src.tex }));
+      t.mesh.material = src.mat;
     } else t.mesh.material = paintedMat;
   }
+  // a photo that arrives late also dresses the finer tiles that share it
+  function relookTree(t) { applyLook(t); if (t.children) for (const k of t.children) if (k.z > IMG_MAX_Z) relookTree(k); }
   function requestImg(t, prio) {
     if (t.img !== 'new' || settings.look !== 'photo' || status.imgOff || t.z > IMG_MAX_Z) return;
     want('i' + t.key, prio, () => new Promise(resolve => {
@@ -264,7 +313,7 @@ const Terrain = (() => {
         const tex = new THREE.Texture(img);
         tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anisotropy;
         tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.needsUpdate = true;
-        t.tex = tex; t.img = 'ok'; status.imgOk++; status.imgFail = 0; applyLook(t); resolve();
+        t.tex = tex; t.img = 'ok'; status.imgOk++; status.imgFail = 0; relookTree(t); resolve();
       };
       img.onerror = fail;
       img.src = IMG_URL(t.z, t.x, t.y);
@@ -300,14 +349,14 @@ const Terrain = (() => {
 
   let lastEvict = 0;
   function evict() {
-    if (tiles.size < 420) return;
+    if (tiles.size < keepTiles * 1.2) return;
     const old = [];
     for (const t of tiles.values()) {
       if (!t.children || t.z < ROOT_Z) continue;
       if (t.children.every(k => !k.children && now - k.used > 8 && k.shown < frame - 2)) old.push(t);
     }
     old.sort((a, b) => Math.max(...a.children.map(k => k.used)) - Math.max(...b.children.map(k => k.used)));
-    for (const t of old.slice(0, Math.max(0, tiles.size - 360) / 4 + 1)) {
+    for (const t of old.slice(0, Math.max(0, tiles.size - keepTiles) / 4 + 1)) {
       for (const k of t.children) {
         k.dead = true;
         if (k.mesh) { group.remove(k.mesh); k.mesh.geometry.dispose(); }
@@ -318,6 +367,129 @@ const Terrain = (() => {
     }
     for (const [key, d] of dems) if (now - d.used > 40 && d.state !== 'loading') dems.delete(key);
   }
+
+  // ---- 3D trees and buildings near the plane ----
+  // Placed where the zoom-14 photo shows forest (dark green) or town (grey with fine detail), on the real heights,
+  // kept clear of runways. The photo is the only source, so they are a likeness, not a survey.
+  const Scenery = (() => {
+    const root = new THREE.Group(); root.name = 'scenery';
+    const cells = new Map();
+    const read = document.createElement('canvas'); read.width = read.height = 256;
+    const rctx = read.getContext('2d', { willReadFrequently: true });
+    const conifer = new THREE.ConeGeometry(0.5, 1, 6, 1, true); conifer.translate(0, 0.5, 0);
+    const broadleaf = new THREE.OctahedronGeometry(0.5, 0); broadleaf.scale(1, 0.75, 1); broadleaf.translate(0, 0.62, 0);
+    const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); box.setIndex([...box.index.array.slice(0, 18), ...box.index.array.slice(24)]); box.clearGroups(); // no floor: never seen
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    let radius = 2000, density = 0.8, cap = 20000, budgetAt = 0;
+    const G = 64; // blocks across a photo: about 30 m each
+    function quality(q) {
+      const r = q === 'low' ? 1200 : q === 'high' ? 3200 : 2000, d = q === 'low' ? 0.5 : q === 'high' ? 1.1 : 0.8;
+      cap = q === 'low' ? 7000 : q === 'high' ? 45000 : 18000; // most objects drawn at once
+      if (r !== radius || d !== density) { radius = r; density = d; clear(); }
+    }
+    function clear() { for (const c of cells.values()) drop(c); cells.clear(); }
+    function drop(c) { for (const m of c.meshes || []) { root.remove(m); m.dispose(); } c.meshes = null; }
+    // the most detailed heights already here for this photo tile; zoom 13 is asked for
+    function heights(t) {
+      const d = dem(13, t.x >> 1, t.y >> 1);
+      if (d.state === 'ok') return d;
+      if (d.state === 'new') requestDem(d, 0);
+      if (d.state !== 'fail') return null;
+      for (let k = 12; k >= 8; k--) { const p = dems.get(k + '/' + (t.x >> (14 - k)) + '/' + (t.y >> (14 - k))); if (p && p.state === 'ok') return p; }
+      return status.demOff ? 'fake' : null;
+    }
+    function build(t, d) {
+      let px;
+      try { rctx.drawImage(t.tex.image, 0, 0, 256, 256); px = rctx.getImageData(0, 0, 256, 256).data; } catch { return []; }
+      const rnd = (() => { let a = (t.x * 73856093) ^ (t.y * 19349663); return () => { a = Math.imul(a ^ (a >>> 15), 2246822519) ^ Math.imul(a ^ (a >>> 13), 3266489917); return ((a ^= a >>> 16) >>> 0) / 4294967296; }; })();
+      const hAt = (lat, lon) => d === 'fake' ? fakeHeight(lat, lon) : sampleDem(d, lat, lon);
+      const rws = Airports.runwaysNear(t.clat, t.clon, t.size + 3000);
+      const nearRunway = (lat, lon) => rws.some(rw => { const q = Airports.local(rw, lat, lon); return Math.abs(q.along) < rw.len / 2 + 900 && Math.abs(q.cross) < rw.width / 2 + 220; });
+      const B = Geo.basis(t.clat, t.clon), C = t.cE, P = [0, 0, 0];
+      const trees = [], houses = [];
+      const cold = Math.abs(t.clat) > 52;
+      for (let by = 0; by < G; by++) for (let bx = 0; bx < G; bx++) {
+        let r = 0, g = 0, b = 0, l2 = 0;
+        for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) {
+          const o = ((by * 4 + yy) * 256 + bx * 4 + xx) * 4, R = px[o], Gg = px[o + 1], Bb = px[o + 2];
+          r += R; g += Gg; b += Bb; const l = (R + Gg + Bb) / 3; l2 += l * l;
+        }
+        r /= 16; g /= 16; b /= 16;
+        const lum = (r + g + b) / 3, spread = Math.sqrt(Math.max(0, l2 / 16 - lum * lum)), sat = Math.max(r, g, b) - Math.min(r, g, b);
+        if (b > g + 4 && b > r) continue; // water
+        const forest = lum < 86 && g >= r * 0.97 && g >= b * 1.03;
+        const town = !forest && sat < 30 && lum > 92 && lum < 210 && spread > 13;
+        if (!forest && !town) continue;
+        const n = forest ? (lum < 66 ? 2 : 1) : 1;
+        for (let q = 0; q < n; q++) {
+          if (rnd() > density * (forest ? 0.9 : 0.55)) continue;
+          const lon = lerp(t.lon0, t.lon1, (bx + rnd()) / G), lat = Tiles.lat(t.y + (by + rnd()) / G, t.z);
+          const h = hAt(lat, lon);
+          if (h <= 0.5 || nearRunway(lat, lon)) continue;
+          if (town) { // no houses on cliffs or high mountains (grey rock looks like town from space)
+            const e = 25 / Airports.M_PER_DEG, sl = Math.abs(hAt(lat, lon + e / Math.cos(lat * DEG)) - h) + Math.abs(hAt(lat + e, lon) - h);
+            if (sl > 6 || h > 2200) continue;
+          }
+          Geo.ecef(lat, lon, h - (forest ? 1.5 : 0.8), P);
+          const dx = P[0] - C[0], dy = P[1] - C[1], dz = P[2] - C[2];
+          const item = { x: B.e[0] * dx + B.e[1] * dy + B.e[2] * dz, y: B.u[0] * dx + B.u[1] * dy + B.u[2] * dz, z: B.s[0] * dx + B.s[1] * dy + B.s[2] * dz, r, g, b, k: rnd() };
+          if (forest) { item.pine = cold || h > 1100 ? rnd() < 0.85 : rnd() < 0.35; trees.push(item); } else houses.push(item);
+        }
+      }
+      for (const list of [trees, houses]) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+      const meshes = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v = new THREE.Vector3(), sv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+      const make = (geo, list, shape) => {
+        if (!list.length) return;
+        const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+        list.forEach((it, i) => {
+          shape(it, sv, col);
+          q4.setFromAxisAngle(up, it.k * Math.PI * 2);
+          m4.compose(v.set(it.x, it.y, it.z), q4, sv); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col);
+        });
+        mesh.matrixAutoUpdate = false; geoMatrix(t.clat, t.clon, 0, 0, mesh.matrix);
+        mesh.computeBoundingSphere(); mesh.full = list.length; meshes.push(mesh); root.add(mesh);
+      };
+      const leaf = (it, s, c, tall, wide) => { const h = tall * (0.7 + it.k * 0.6); s.set(h * wide, h, h * wide); c.setRGB(clamp(it.r / 255 * 1.45, 0, 1), clamp(it.g / 255 * 1.45, 0, 1), clamp(it.b / 255 * 1.4, 0, 1), THREE.SRGBColorSpace); };
+      make(conifer, trees.filter(i => i.pine), (it, s, c) => leaf(it, s, c, 17, 0.42));
+      make(broadleaf, trees.filter(i => !i.pine), (it, s, c) => leaf(it, s, c, 13, 0.85));
+      make(box, houses, (it, s, c) => {
+        const tall = it.r + it.g + it.b > 480 ? 18 : 8; // brighter, denser grey: bigger buildings
+        s.set(9 + it.k * 14, tall * (0.6 + ((it.k * 7.3) % 1) * 0.9), 9 + ((it.k * 3.7) % 1) * 12);
+        const gr = 0.55 + ((it.k * 5.1) % 1) * 0.35;
+        c.setRGB(lerp(it.r / 255 * 1.3, gr, 0.6), lerp(it.g / 255 * 1.3, gr * 0.97, 0.6), lerp(it.b / 255 * 1.3, gr * 0.92, 0.6), THREE.SRGBColorSpace);
+      });
+      return meshes;
+    }
+    function update(lat, lon, agl) {
+      const on = settings.scenery !== 'off' && settings.look === 'photo' && agl < 1000;
+      root.visible = on;
+      if (!on) return;
+      const z = IMG_MAX_Z, fx = Tiles.x(lon, z), fy = Tiles.y(lat, z), size = 2 * Math.PI * R_EARTH * Math.cos(lat * DEG) / (1 << z);
+      const reach = Math.ceil(radius / size + 0.5);
+      for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+        const x = Math.floor(fx) + dx, y = Math.floor(fy) + dy, key = z + '/' + x + '/' + y;
+        const gx = Math.max(0, Math.abs(fx - (x + 0.5)) - 0.5) * size, gy = Math.max(0, Math.abs(fy - (y + 0.5)) - 0.5) * size;
+        if (Math.hypot(gx, gy) > radius) continue;
+        const t = tiles.get(key);
+        if (!t || t.dead || t.img !== 'ok' || !t.tex || cells.has(key) || now - budgetAt < 0.12) continue;
+        const d = heights(t); if (!d) continue;
+        budgetAt = now;
+        cells.set(key, { t, meshes: build(t, d) });
+      }
+      // fewer objects further away and higher up, where they are small on screen; never more than the cap
+      const high = clamp(1 - (agl - 200) / 800, 0.1, 1);
+      let want = 0;
+      for (const [key, c] of cells) {
+        const d = Math.hypot(c.t.x + 0.5 - fx, c.t.y + 0.5 - fy) * size;
+        if (c.t.dead || d > radius * 1.6 + size) { drop(c); cells.delete(key); continue; }
+        c.f = high * (d < 700 ? 1 : clamp(1 - 0.7 * (d - 700) / Math.max(1, radius - 700), 0, 1));
+        for (const m of c.meshes) want += m.full * c.f;
+      }
+      const k = want > cap ? cap / want : 1;
+      for (const c of cells.values()) for (const m of c.meshes) { m.count = Math.round(m.full * c.f * k); m.visible = m.count > 0; }
+    }
+    return { root, update, quality, clear, cells, get drawn() { let n = 0; for (const c of cells.values()) for (const m of c.meshes) n += m.visible ? m.count : 0; return n; } };
+  })();
 
   function update(camLocal, time) {
     now = time; frame++; buildBudget = Terrain.loading ? 24 : 5;
@@ -331,7 +503,9 @@ const Terrain = (() => {
     }
     pump();
     if (time - lastEvict > 2) { lastEvict = time; evict(); }
+    Scenery.update(g.lat, g.lon, g.h - heightAt(g.lat, g.lon, groundTmp).h);
   }
+  const groundTmp = { h: 0, water: false, z: 0 };
 
   // ground height where the plane is: from the tile drawn there, so wheels meet the ground you see
   function heightAt(lat, lon, out = { h: 0, water: false, z: 0 }) {
@@ -383,14 +557,18 @@ const Terrain = (() => {
     return false;
   }
   function setQuality(q) {
-    maxZ = 14;
-    splitK = q === 'low' ? 1.25 : q === 'high' ? 2.3 : 1.7;
-    anisotropy = q === 'low' ? 1 : q === 'high' ? 8 : 4;
+    // finer tiles nearer the plane and further out on better settings
+    maxZ = q === 'low' ? 15 : 16;
+    splitK = q === 'low' ? 1.3 : q === 'high' ? 2.4 : 1.8;
+    anisotropy = q === 'low' ? 2 : q === 'high' ? 8 : 4;
+    keepTiles = q === 'low' ? 360 : q === 'high' ? 600 : 480;
+    detail.value = q === 'low' ? 0 : 1; // the grain costs drawing time: not on low
+    Scenery.quality(q);
   }
   function relook() { for (const t of tiles.values()) { applyLook(t); } }
   function reset() {
     for (const t of tiles.values()) { t.dead = true; if (t.mesh) { group.remove(t.mesh); t.mesh.geometry.dispose(); } t.mat?.dispose(); t.tex?.dispose(); }
-    tiles.clear(); jobs.clear();
+    tiles.clear(); jobs.clear(); Scenery.clear();
   }
   // rebuild tiles near new or changed runways (they are flattened into the ground)
   function refreshNear(lat, lon, radius) {
@@ -401,5 +579,5 @@ const Terrain = (() => {
       if (rw !== t.rws) { group.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh = null; t.H = null; }
     }
   }
-  return { group, update, heightAt, heightSoon, readyAround, setQuality, relook, reset, refreshNear, status, tiles, loading: false, get frame() { return frame; } };
+  return { group, scenery: Scenery.root, update, heightAt, heightSoon, readyAround, setQuality, relook, reset, refreshNear, status, tiles, loading: false, get frame() { return frame; } };
 })();

@@ -13,6 +13,8 @@ It is one web page with nothing to install. It runs on a school Chromebook, on a
 
 There are four planes: a trainer, an aerobatic plane, a business jet and an airliner. Each has its own flight model, instruments, flaps and speeds. The two jets add retractable gear, spoilers and reverse thrust.
 
+**The ground** is the real Earth: satellite photos on real heights. Near the plane the terrain gets finer (down to about 20 m between height points), a fine grain keeps it from looking flat up close, and 3D trees and buildings stand where the photos show forest and towns (below about 1,000 m, kept clear of runways). They are placed from the photo colours, so they are a likeness, not a survey. **Settings → Graphics** sets how far the detail reaches: *Low* is the fastest (made for Chromebooks), *High* the most detailed. **3D trees and buildings** can be turned off.
+
 You can set the time of day (the sun is placed for the real place and date), the weather (clear, clouds, overcast, rain, thunderstorm, fog) and the wind. You can also change these during a flight from the pause menu.
 
 ## Controls

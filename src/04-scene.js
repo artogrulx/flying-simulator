@@ -8,7 +8,7 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.15, 1
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 const earth = new THREE.Group(); earth.name = 'earth'; earth.matrixAutoUpdate = false;
-scene.add(earth); earth.add(Terrain.group);
+scene.add(earth); earth.add(Terrain.group, Terrain.scenery);
 let pixelScale = 1;
 function applyQuality() {
   const q = settings.quality;
