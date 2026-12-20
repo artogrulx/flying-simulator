@@ -172,6 +172,7 @@ for (const el of document.querySelectorAll('[data-set]')) {
     settings[k] = el.type === 'range' ? +el.value : el.value; saveSettings();
     if (k === 'quality') { applyQuality(); dynScale = 1; }
     if (k === 'look') Terrain.relook();
+    if (k === 'mapGround') OSM.restyle();
     if (k === 'panel') Panel.relayout();
     if (k === 'tilt') Input.setTilt(settings.tilt === 'on').then(on => { el.value = on ? 'on' : 'off'; if (settings.tilt === 'on' && !on) alert('Tilt steering is not available on this device.'); });
     if (k === 'units' && topOverlay() === 'setup') chooseAirport(setup.airport);
@@ -583,4 +584,4 @@ if (quick && MODE_TITLES[quick]) {
   if (params.has('auto')) $('setupGo').click();
 } else showOnly('menu');
 requestAnimationFrame(frame);
-if (DEBUG) window.FS = { Game, AP, Cam, Terrain, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
+if (DEBUG) window.FS = { Game, AP, Cam, Terrain, OSM, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };

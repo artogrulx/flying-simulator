@@ -13,7 +13,19 @@ It is one web page with nothing to install. It runs on a school Chromebook, on a
 
 There are four planes: a trainer, an aerobatic plane, a business jet and an airliner. Each has its own flight model, instruments, flaps and speeds. The two jets add retractable gear, spoilers and reverse thrust.
 
-**The ground** is the real Earth: satellite photos on real heights. Near the plane the terrain gets finer (down to about 20 m between height points), a fine grain keeps it from looking flat up close, and 3D trees and buildings stand where the photos show forest and towns (below about 1,000 m, kept clear of runways). They are placed from the photo colours, so they are a likeness, not a survey. **Settings → Graphics** sets how far the detail reaches: *Low* is the fastest (made for Chromebooks), *High* the most detailed. **3D trees and buildings** can be turned off.
+**The ground** is the real Earth: satellite photos on real heights. Near the plane the terrain gets finer (down to about 20 m between height points), and a fine grain keeps it from looking flat up close.
+
+**The ground matches the map**, like a globe app. The OpenStreetMap data is laid onto the 3D world:
+
+- Roads are drawn sharp onto the photos in map colours: motorways orange, main roads yellow, smaller roads white. Railways, airport taxiways (with their yellow centre lines) and aprons are drawn too.
+- Country borders are yellow and state borders lilac.
+- Place names float over the ground: countries and states from high up, cities and towns far out, villages and districts close by.
+- Real 3D buildings stand where the map has them, at their mapped heights. Their roofs take their colour from the photo.
+- Trees grow in the map's forests, kept off roads, water and buildings.
+
+Where the map has no buildings or forests, the game falls back to guessing them from the photo colours.
+
+**Settings → Graphics** sets how far the detail reaches: *Low* is the fastest (made for Chromebooks), *High* the most detailed. **3D buildings and trees** and **Roads and place names** can each be turned off.
 
 You can set the time of day (the sun is placed for the real place and date), the weather (clear, clouds, overcast, rain, thunderstorm, fog) and the wind. You can also change these during a flight from the pause menu.
 
@@ -58,7 +70,7 @@ The page is built from the files in `src/`:
 
 - `page.html`: the page and its menus
 - `style.css`: the look
-- `01-core.js` … `12-ui.js`: the code, in order: maths and settings, airports, terrain streaming, sky and weather, airport scenery, plane models, flight physics, input, autopilot/cameras/sound, instruments, game modes, menus and the main loop
+- `01-core.js` … `12-ui.js`: the code, in order: maths and settings, airports, terrain streaming, the map on the ground (`03b-osm.js`), sky and weather, airport scenery, plane models, flight physics, input, autopilot/cameras/sound, instruments, game modes, menus and the main loop
 - `13-chat.js` and `chat.css`: the group chat, only in the messaging-app copy (see below)
 - `pshid.js`: the WebHID controller driver
 - `airports.txt`: the airport and runway data
@@ -98,6 +110,7 @@ The player's browser loads map data straight from these public services while fl
 
 - **Satellite photos:** [Sentinel‑2 cloudless](https://s2maps.eu) by EOX IT Services GmbH. Contains modified Copernicus Sentinel data 2016. Licence: CC BY 4.0.
 - **Map labels and street map** (the in-game map): OpenStreetMap data © OpenStreetMap contributors (ODbL), rendered by EOX IT Services.
+- **Roads, borders, 3D buildings, forests and place names on the ground:** OpenStreetMap data © OpenStreetMap contributors (ODbL), as vector tiles from [OpenFreeMap](https://openfreemap.org) in the [OpenMapTiles](https://openmaptiles.org) layout. The game asks `tiles.openfreemap.org/planet` for the current tile address each time it starts.
 - **Elevation:** AWS Terrain Tiles (Mapzen terrarium format), from public sources including SRTM, GMTED, ETOPO1, USGS NED and others. See the [attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - **Airports and runways:** [OurAirports](https://ourairports.com/data/), public domain. The data is built into the page.
 - **3D engine:** [three.js](https://threejs.org) r160 (MIT licence). It is served from this site (`public/vendor/`), with public CDNs only as a fallback.

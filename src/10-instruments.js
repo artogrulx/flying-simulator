@@ -251,6 +251,7 @@ const Panel = (() => {
     draw(p, game) {
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
       if (!p) return;
+      OSM.drawLabels(g, W, H, p); // place names, under the instruments
       if (!layout) computeLayout();
       const L = layout;
       let warnY = H * 0.3;

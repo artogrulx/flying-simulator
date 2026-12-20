@@ -299,6 +299,14 @@ const Terrain = (() => {
   }
   // a photo that arrives late also dresses the finer tiles that share it
   function relookTree(t) { applyLook(t); if (t.children) for (const k of t.children) if (k.z > IMG_MAX_Z) relookTree(k); }
+  // swap a photo tile's picture (the photo with roads drawn on it, or back to the plain photo)
+  function setTex(t, tex) {
+    if (t.dead || t.tex === tex) return;
+    if (t.tex && t.tex !== t.photoTex) t.tex.dispose();
+    if (tex !== t.photoTex) t.photoTex?.dispose(); // frees the drawing memory; the photo can be sent again
+    t.tex = tex; t.mat?.dispose(); t.mat = null; relookTree(t);
+  }
+  const freeTile = k => { k.mat?.dispose(); k.tex?.dispose(); k.photoTex?.dispose(); };
   function requestImg(t, prio) {
     if (t.img !== 'new' || settings.look !== 'photo' || status.imgOff || t.z > IMG_MAX_Z) return;
     want('i' + t.key, prio, () => new Promise(resolve => {
@@ -313,7 +321,7 @@ const Terrain = (() => {
         const tex = new THREE.Texture(img);
         tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anisotropy;
         tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.needsUpdate = true;
-        t.tex = tex; t.img = 'ok'; status.imgOk++; status.imgFail = 0; relookTree(t); resolve();
+        t.tex = t.photoTex = tex; t.photoImg = img; t.img = 'ok'; status.imgOk++; status.imgFail = 0; relookTree(t); resolve();
       };
       img.onerror = fail;
       img.src = IMG_URL(t.z, t.x, t.y);
@@ -333,7 +341,10 @@ const Terrain = (() => {
     const C = t.cE, k = (R_EARTH + t.avgH) / R_EARTH;
     return Math.hypot(camE[0] - C[0] * k, camE[1] - C[1] * k, camE[2] - C[2] * k);
   }
-  function show(t) { t.shown = frame; t.mesh.visible = true; }
+  function show(t, d) {
+    t.shown = frame; t.mesh.visible = true;
+    if (settings.look === 'photo') { const s = photoOf(t); if (s && s.photoImg) OSM.dress(s, d); }
+  }
   function visit(t) {
     const d = dist(t);
     prepare(t, d);
@@ -344,7 +355,7 @@ const Terrain = (() => {
       for (const k of ks) { const dk = dist(k); prepare(k, dk); if (!k.ready) all = false; }
       if (all) { for (const k of ks) visit(k); return; }
     }
-    show(t);
+    show(t, d);
   }
 
   let lastEvict = 0;
@@ -360,7 +371,7 @@ const Terrain = (() => {
       for (const k of t.children) {
         k.dead = true;
         if (k.mesh) { group.remove(k.mesh); k.mesh.geometry.dispose(); }
-        k.mat?.dispose(); k.tex?.dispose();
+        freeTile(k);
         tiles.delete(k.key);
       }
       t.children = null;
@@ -369,8 +380,9 @@ const Terrain = (() => {
   }
 
   // ---- 3D trees and buildings near the plane ----
-  // Placed where the zoom-14 photo shows forest (dark green) or town (grey with fine detail), on the real heights,
-  // kept clear of runways. The photo is the only source, so they are a likeness, not a survey.
+  // Trees go in the forests of the map (OpenStreetMap), or where the zoom-14 photo shows forest (dark green) if the
+  // map has none there. Where the map has no buildings, small houses go where the photo shows town (grey with fine
+  // detail). All on the real heights, kept clear of runways, roads, water and the map's own 3D buildings.
   const Scenery = (() => {
     const root = new THREE.Group(); root.name = 'scenery';
     const cells = new Map();
@@ -398,9 +410,11 @@ const Terrain = (() => {
       for (let k = 12; k >= 8; k--) { const p = dems.get(k + '/' + (t.x >> (14 - k)) + '/' + (t.y >> (14 - k))); if (p && p.state === 'ok') return p; }
       return status.demOff ? 'fake' : null;
     }
-    function build(t, d) {
+    function build(t, d, o) {
       let px;
-      try { rctx.drawImage(t.tex.image, 0, 0, 256, 256); px = rctx.getImageData(0, 0, 256, 256).data; } catch { return []; }
+      try { rctx.drawImage(t.photoImg, 0, 0, 256, 256); px = rctx.getImageData(0, 0, 256, 256).data; } catch { return []; }
+      const bits = o && o.bits, useWood = !!(o && o.wood), noHouses = !!(o && o.buildings);
+      const at = (u, v) => bits ? bits[Math.min(255, v * 256 | 0) * 256 + Math.min(255, u * 256 | 0)] : 0; // 1 wood, 2 kept clear
       const rnd = (() => { let a = (t.x * 73856093) ^ (t.y * 19349663); return () => { a = Math.imul(a ^ (a >>> 15), 2246822519) ^ Math.imul(a ^ (a >>> 13), 3266489917); return ((a ^= a >>> 16) >>> 0) / 4294967296; }; })();
       const hAt = (lat, lon) => d === 'fake' ? fakeHeight(lat, lon) : sampleDem(d, lat, lon);
       const rws = Airports.runwaysNear(t.clat, t.clon, t.size + 3000);
@@ -416,14 +430,17 @@ const Terrain = (() => {
         }
         r /= 16; g /= 16; b /= 16;
         const lum = (r + g + b) / 3, spread = Math.sqrt(Math.max(0, l2 / 16 - lum * lum)), sat = Math.max(r, g, b) - Math.min(r, g, b);
-        if (b > g + 4 && b > r) continue; // water
-        const forest = lum < 86 && g >= r * 0.97 && g >= b * 1.03;
-        const town = !forest && sat < 30 && lum > 92 && lum < 210 && spread > 13;
+        const water = b > g + 4 && b > r;
+        const green = !water && lum < 86 && g >= r * 0.97 && g >= b * 1.03;
+        const forest = useWood || green; // with map forests, each point is checked against the map below
+        const town = !forest && !noHouses && !water && sat < 30 && lum > 92 && lum < 210 && spread > 13;
         if (!forest && !town) continue;
-        const n = forest ? (lum < 66 ? 2 : 1) : 1;
+        const n = forest ? (useWood ? (lum < 90 ? 2 : 1) : lum < 66 ? 2 : 1) : 1;
         for (let q = 0; q < n; q++) {
           if (rnd() > density * (forest ? 0.9 : 0.55)) continue;
-          const lon = lerp(t.lon0, t.lon1, (bx + rnd()) / G), lat = Tiles.lat(t.y + (by + rnd()) / G, t.z);
+          const u = (bx + rnd()) / G, v = (by + rnd()) / G, m = at(u, v);
+          if (m & 2 || (useWood && forest && !(m & 1))) continue;
+          const lon = lerp(t.lon0, t.lon1, u), lat = Tiles.lat(t.y + v, t.z);
           const h = hAt(lat, lon);
           if (h <= 0.5 || nearRunway(lat, lon)) continue;
           if (town) { // no houses on cliffs or high mountains (grey rock looks like town from space)
@@ -433,6 +450,7 @@ const Terrain = (() => {
           Geo.ecef(lat, lon, h - (forest ? 1.5 : 0.8), P);
           const dx = P[0] - C[0], dy = P[1] - C[1], dz = P[2] - C[2];
           const item = { x: B.e[0] * dx + B.e[1] * dy + B.e[2] * dz, y: B.u[0] * dx + B.u[1] * dy + B.u[2] * dz, z: B.s[0] * dx + B.s[1] * dy + B.s[2] * dz, r, g, b, k: rnd() };
+          if (forest && !green) { item.r = lerp(r, 46, 0.7); item.g = lerp(g, 66, 0.7); item.b = lerp(b, 38, 0.7); } // a mapped forest where the photo is not green
           if (forest) { item.pine = cold || h > 1100 ? rnd() < 0.85 : rnd() < 0.35; trees.push(item); } else houses.push(item);
         }
       }
@@ -471,10 +489,13 @@ const Terrain = (() => {
         const gx = Math.max(0, Math.abs(fx - (x + 0.5)) - 0.5) * size, gy = Math.max(0, Math.abs(fy - (y + 0.5)) - 0.5) * size;
         if (Math.hypot(gx, gy) > radius) continue;
         const t = tiles.get(key);
-        if (!t || t.dead || t.img !== 'ok' || !t.tex || cells.has(key) || now - budgetAt < 0.12) continue;
+        const c0 = cells.get(key);
+        if (c0 && !c0.osm && OSM.has(x, y)) { drop(c0); cells.delete(key); } // the map came late: place again
+        if (!t || t.dead || t.img !== 'ok' || !t.photoImg || cells.has(key) || now - budgetAt < 0.12) continue;
+        const o = OSM.forScenery(t); if (o === undefined) continue; // still loading the map
         const d = heights(t); if (!d) continue;
         budgetAt = now;
-        cells.set(key, { t, meshes: build(t, d) });
+        cells.set(key, { t, osm: !!o, meshes: build(t, d, o) });
       }
       // fewer objects further away and higher up, where they are small on screen; never more than the cap
       const high = clamp(1 - (agl - 200) / 800, 0.1, 1);
@@ -491,6 +512,25 @@ const Terrain = (() => {
     return { root, update, quality, clear, cells, get drawn() { let n = 0; for (const c of cells.values()) for (const m of c.meshes) n += m.visible ? m.count : 0; return n; } };
   })();
 
+  // ground height on a zoom-14 tile for the map's 3D buildings: the finest heights, flattened at airports like the ground
+  function groundFor(x, y) {
+    let d = dem(14, x, y);
+    if (d.state === 'new') requestDem(d, 0);
+    if (d.state !== 'ok') {
+      if (d.state !== 'fail' && !status.demOff) return null;
+      d = null;
+      for (let k = 13; k >= 8 && !d; k--) { const p = dem(k, x >> (14 - k), y >> (14 - k)); if (p.state === 'ok') d = p; else if (p.state === 'new' && !status.demOff) { requestDem(p, 0); return null; } else if (p.state === 'loading') return null; }
+    }
+    const lat = Tiles.lat(y + 0.5, 14), lon = Tiles.lon(x + 0.5, 14);
+    const rws = Airports.runwaysNear(lat, lon, 2 * Math.PI * R_EARTH * Math.cos(lat * DEG) / (1 << 14) + 3000);
+    return (la, lo) => {
+      const raw = d ? sampleDem(d, la, lo) : fakeHeight(la, lo);
+      let h = raw, w = raw <= 0.5;
+      if (rws.length) { const f = flatten(rws, la, lo, raw); h = f[0]; if (!f[1]) w = false; }
+      return w ? 0 : Math.max(h, 0.5);
+    };
+  }
+
   function update(camLocal, time) {
     now = time; frame++; buildBudget = Terrain.loading ? 24 : 5;
     Frame.toEcef(camLocal, camE);
@@ -503,7 +543,9 @@ const Terrain = (() => {
     }
     pump();
     if (time - lastEvict > 2) { lastEvict = time; evict(); }
-    Scenery.update(g.lat, g.lon, g.h - heightAt(g.lat, g.lon, groundTmp).h);
+    const agl = g.h - heightAt(g.lat, g.lon, groundTmp).h;
+    Scenery.update(g.lat, g.lon, agl);
+    OSM.update(g.lat, g.lon, agl, camE, time);
   }
   const groundTmp = { h: 0, water: false, z: 0 };
 
@@ -563,12 +605,12 @@ const Terrain = (() => {
     anisotropy = q === 'low' ? 2 : q === 'high' ? 8 : 4;
     keepTiles = q === 'low' ? 360 : q === 'high' ? 600 : 480;
     detail.value = q === 'low' ? 0 : 1; // the grain costs drawing time: not on low
-    Scenery.quality(q);
+    Scenery.quality(q); OSM.quality(q);
   }
   function relook() { for (const t of tiles.values()) { applyLook(t); } }
   function reset() {
-    for (const t of tiles.values()) { t.dead = true; if (t.mesh) { group.remove(t.mesh); t.mesh.geometry.dispose(); } t.mat?.dispose(); t.tex?.dispose(); }
-    tiles.clear(); jobs.clear(); Scenery.clear();
+    for (const t of tiles.values()) { t.dead = true; if (t.mesh) { group.remove(t.mesh); t.mesh.geometry.dispose(); } freeTile(t); }
+    tiles.clear(); jobs.clear(); Scenery.clear(); OSM.reset();
   }
   // rebuild tiles near new or changed runways (they are flattened into the ground)
   function refreshNear(lat, lon, radius) {
@@ -579,5 +621,7 @@ const Terrain = (() => {
       if (rw !== t.rws) { group.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh = null; t.H = null; }
     }
   }
-  return { group, scenery: Scenery.root, update, heightAt, heightSoon, readyAround, setQuality, relook, reset, refreshNear, status, tiles, loading: false, get frame() { return frame; } };
+  // what the map layer (03b-osm.js) needs from here
+  const osm = { setTex, groundFor, anisotropy: () => anisotropy, IMG_MAX_Z };
+  return { group, scenery: Scenery.root, osm, update, heightAt, heightSoon, readyAround, setQuality, relook, reset, refreshNear, status, tiles, loading: false, get frame() { return frame; } };
 })();

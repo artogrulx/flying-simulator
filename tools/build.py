@@ -21,7 +21,7 @@ SRC = ROOT / "src"
 OUT = ROOT / "public" / "index.html"
 SITE = "https://flying-simulator.onrender.com"
 PARTS = [
-    "01-core.js", "02-airports.js", "03-terrain.js", "04-scene.js", "05-airports3d.js", "06-aircraft.js",
+    "01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "06-aircraft.js",
     "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js",
 ]
 CHAT_PARTS = ["13-chat.js"]

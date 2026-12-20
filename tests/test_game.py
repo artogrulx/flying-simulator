@@ -16,8 +16,9 @@ PAGE = ROOT / "public" / "index.html"
 VENDOR = ROOT / "public" / "vendor" / "three.module.min.js"
 # sha256 of build/three.module.min.js from the npm package three@0.160.1
 THREE_SHA256 = "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6"
-ALLOWED_HOSTS = {"cdn.jsdelivr.net", "unpkg.com", "s3.amazonaws.com", "tiles.maps.eox.at"}
-MODULES = ["01-core.js", "02-airports.js", "03-terrain.js", "04-scene.js", "05-airports3d.js", "06-aircraft.js",
+ALLOWED_HOSTS = {"cdn.jsdelivr.net", "unpkg.com", "s3.amazonaws.com", "tiles.maps.eox.at",
+                 "tiles.openfreemap.org"}
+MODULES = ["01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "06-aircraft.js",
            "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js"]
 
 

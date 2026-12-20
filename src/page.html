@@ -54,7 +54,7 @@
     </div>
   </div>
   <div id="stick" class="touchonly"><div class="knob"></div><span>PITCH / ROLL</span></div>
-  <div id="credits">Imagery: Sentinel‑2 cloudless by EOX (Copernicus Sentinel data 2016) · Terrain: AWS Terrain Tiles · Airports: OurAirports</div>
+  <div id="credits">Imagery: Sentinel‑2 cloudless by EOX (Copernicus Sentinel data 2016) · Terrain: AWS Terrain Tiles · Roads, buildings, names: © OpenStreetMap contributors, OpenFreeMap, OpenMapTiles · Airports: OurAirports</div>
 </div>
 
 <div id="bigmsg" hidden></div>
@@ -71,7 +71,7 @@
       <button class="mode" data-mode="race"><b>Race</b><span>Race three computer pilots through the gates.</span></button>
     </div>
     <div class="menurow"><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
-    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Airports from OurAirports (public domain).</p>
+    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Roads, 3D buildings, forests and place names on the ground © OpenStreetMap contributors, from OpenFreeMap (OpenMapTiles schema) · Airports from OurAirports (public domain).</p>
   </div>
 </div>
 
@@ -123,7 +123,8 @@
     <div class="grid2">
       <label>Units <select data-set="units"><option value="avia">Aviation (knots, feet)</option><option value="metric">Metric (km/h, metres)</option></select></label>
       <label>Graphics <select data-set="quality"><option value="low">Low (fast)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-      <label>3D trees and buildings <select data-set="scenery"><option value="on">On</option><option value="off">Off (faster)</option></select></label>
+      <label>3D buildings and trees <select data-set="scenery"><option value="on">On</option><option value="off">Off (faster)</option></select></label>
+      <label>Roads and place names <select data-set="mapGround"><option value="on">On, like the map</option><option value="off">Off (photos only)</option></select></label>
       <label>Ground look <select data-set="look"><option value="photo">Satellite photos</option><option value="painted">Painted (colours by height)</option></select></label>
       <label>Instruments <select data-set="panel"><option value="classic">Classic gauges</option><option value="compact">Compact display</option><option value="off">Hidden</option></select></label>
       <label>Pitch <select data-set="invert"><option value="yoke">Like a yoke: up arrow = nose down</option><option value="inverted">Inverted: up arrow = nose up</option></select></label>
