@@ -299,10 +299,53 @@ const OSM = (() => {
 
   // ---- real 3D buildings: the map's outlines raised to their mapped heights ----
   const root = new THREE.Group(); root.name = 'map buildings';
+  // walls get windows (a grid of floors and bays drawn by the graphics card, lit at night); roofs stay plain
+  const lightsOn = { value: 0 };
   const bMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  bMat.onBeforeCompile = sh => {
+    sh.uniforms.lightsOn = lightsOn;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 fac;\nvarying vec4 vFac;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFac = fac;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float lightsOn;
+varying vec4 vFac;
+float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// windows from a to b in each cell, averaged over the pixel's footprint w: sharp near, stripes further, a tint far away
+float wInt(float x, float a, float b) { float fl = floor(x); return fl * (b - a) + clamp(x - fl, a, b) - a; }
+float wPulse(float x, float w, float a, float b) { return (wInt(x + 0.5 * w, a, b) - wInt(x - 0.5 * w, a, b)) / w; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float winLit = 0.0; vec3 winLight = vec3(1.0, 0.74, 0.42);
+  if (vFac.z > 0.5) {
+    float st = vFac.z; // 1 house, 2 flats, 3 offices and towers, 4 sheds and factories
+    vec2 cell = st < 1.5 ? vec2(3.6, 2.9) : st < 2.5 ? vec2(3.2, 3.0) : st < 3.5 ? vec2(3.0, 3.7) : vec2(7.5, 5.5);
+    vec4 box = st < 1.5 ? vec4(0.28, 0.32, 0.72, 0.78) : st < 2.5 ? vec4(0.2, 0.26, 0.8, 0.82) : st < 3.5 ? vec4(0.06, 0.14, 0.94, 0.9) : vec4(0.12, 0.64, 0.88, 0.84);
+    vec2 c = vFac.xy / cell, f = fract(c), id = floor(c), w = fwidth(c) + 1e-4;
+    float m = wPulse(c.x, w.x, box.x, box.z) * wPulse(c.y, w.y, box.y, box.w) * step(0.0, c.y);
+    float near = 1.0 - smoothstep(0.25, 0.6, max(w.x, w.y)); // single windows told apart
+    float r = wHash(id + vFac.w);
+    bool tower = st > 2.5 && st < 3.5;
+    vec3 g0 = tower ? vec3(0.09, 0.13, 0.18) : vec3(0.05, 0.065, 0.085), g1 = tower ? vec3(0.26, 0.34, 0.43) : vec3(0.2, 0.25, 0.31);
+    vec3 glass = mix(g0, g1, r * (tower ? 0.35 : 0.6) * near + 0.15);
+    diffuseColor.rgb = mix(diffuseColor.rgb, glass, m * 0.92);
+    float on = step(0.7, wHash(id * 1.37 + vFac.w + 3.1)), warm = wHash(id + vFac.w * 1.7);
+    winLight = mix(vec3(0.72, 0.78, 1.0), vec3(1.0, 0.72, 0.4), step(0.3, warm)) * (0.55 + 0.45 * warm);
+    winLit = m * mix(0.12, on, smoothstep(0.1, 0.9, near)) * lightsOn * 0.6;
+  }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight * winLit;');
+  };
+  bMat.customProgramCacheKey = () => 'map-buildings';
   const bCells = new Map();
   let bJob = null, bRadius = 2800, bBudget = 450e3;
-  const WALLS = [0xe9e4dc, 0xddd6cb, 0xd4cdc2, 0xefe9df, 0xc9c2b6, 0xe2d9cc, 0xd9d4cf, 0xbfb8ae].map(h => new THREE.Color(h));
+  const C3 = list => list.map(h => new THREE.Color(h));
+  const PAL = { // wall colours for each kind of building
+    1: C3([0xf2ede2, 0xe9e1cf, 0xf1e6c8, 0xe6e8e3, 0xdcd3c3, 0xefe2d2, 0xd8cfc0, 0xe8d8bd]),
+    2: C3([0xe4ddd0, 0xd6cfc4, 0xcdbfae, 0xb9a48e, 0x9e6f58, 0xd9d4cc, 0xc4c0b8, 0xa8826a]),
+    3: C3([0xc9ccd0, 0xb8bec6, 0xd5d6d6, 0xa9b2bc, 0xe0dfda, 0x9aa4ae]),
+    4: C3([0xd9dadb, 0xc9cbcc, 0xb4b9bd, 0xe3e1dc, 0x9ea6ad, 0xc7c2b5]),
+  };
+  const TILES = C3([0x8e4b36, 0x9c5a3c, 0x7a3f2e]), SLATES = C3([0x4a4d52, 0x5b5653, 0x6b4a3a]);
   const tagColour = (v, out) => {
     if (typeof v !== 'string') return null;
     if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) return out.setStyle(v);
@@ -335,16 +378,62 @@ const OSM = (() => {
     if (!t || !t.photoImg) return null;
     try { mg.globalCompositeOperation = 'copy'; mg.drawImage(t.photoImg, 0, 0, 256, 256); mg.globalCompositeOperation = 'source-over'; return mg.getImageData(0, 0, 256, 256).data; } catch { return null; }
   }
+  // the smallest rectangle around a ring (for house roofs): corners, long and short sides
+  function rectOf(L, m) {
+    let best = null;
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m, ex = L[j * 3] - L[i * 3], ez = L[j * 3 + 2] - L[i * 3 + 2], el = Math.hypot(ex, ez);
+      if (el < 0.5) continue;
+      const ax = ex / el, az = ez / el;
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (let k = 0; k < m; k++) { const x = L[k * 3], z = L[k * 3 + 2], pa = x * ax + z * az, pb = -x * az + z * ax; a0 = Math.min(a0, pa); a1 = Math.max(a1, pa); b0 = Math.min(b0, pb); b1 = Math.max(b1, pb); }
+      const ar = (a1 - a0) * (b1 - b0);
+      if (!best || ar < best.ar) best = { ar, ax, az, a0, a1, b0, b1 };
+    }
+    if (!best) return null;
+    let { ax, az, a0, a1, b0, b1 } = best;
+    if (b1 - b0 > a1 - a0) { [ax, az] = [-az, ax]; [a0, a1, b0, b1] = [b0, b1, -a1, -a0]; } // long side first
+    const P = (pa, pb) => [pa * ax - pb * az, pa * az + pb * ax];
+    return { ar: best.ar, len: a1 - a0, wid: b1 - b0, ca: (a0 + a1) / 2, cb: (b0 + b1) / 2, P, corners: [P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1)] };
+  }
   // built a slice at a time so a big city does not stall the flight
   function* makeBuildings(e, hAt, photo) {
     const z = 14, lon0 = Tiles.lon(e.x, z), lon1 = Tiles.lon(e.x + 1, z), clat = Tiles.lat(e.y + 0.5, z), clon = (lon0 + lon1) / 2;
     const B = Geo.basis(clat, clon), C = Geo.ecef(clat, clon, 0), P = [0, 0, 0];
-    const pos = [], col = [], idx = [], wall = new THREE.Color(), roof = new THREE.Color(), tmp = new THREE.Color();
+    const pos = [], col = [], fac = [], idx = [], wall = new THREE.Color(), roof = new THREE.Color(), tmp = new THREE.Color();
     let nv = 0, t0 = performance.now();
+    const vert = (x, y, zz, c, k, u, v, st, sd) => { pos.push(x, y, zz); col.push(c.r * k, c.g * k, c.b * k); fac.push(u, v, st, sd); return nv++; };
+    // a triangle facing away from a point inside the building
+    const face = (p, q, r, c, cx, cy, cz) => {
+      const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const out = nx * ((p[0] + q[0] + r[0]) / 3 - cx) + ny * ((p[1] + q[1] + r[1]) / 3 - cy) + nz * ((p[2] + q[2] + r[2]) / 3 - cz) >= 0;
+      const a = vert(p[0], p[1], p[2], c, 1, 0, 0, 0, 0), b = vert(q[0], q[1], q[2], c, 1, 0, 0, 0, 0), d = vert(r[0], r[1], r[2], c, 1, 0, 0, 0, 0);
+      if (out) idx.push(a, b, d); else idx.push(a, d, b);
+    };
+    // walls along a ring, windows counted from the ground; none along a cut at the tile edge
+    const walls = (L, r, m, outer, bottom, top, g0, st, sd) => {
+      let A = 0;
+      for (let i = 0; i < m; i++) { const j = (i + 1) % m; A += L[i * 3] * L[j * 3 + 2] - L[j * 3] * L[i * 3 + 2]; }
+      const out = (A > 0) === outer, base = nv;
+      let u = 0;
+      for (let i = 0; i <= m; i++) {
+        const k = i % m, x = L[k * 3], y = L[k * 3 + 1], zz = L[k * 3 + 2];
+        if (i) u += Math.hypot(x - L[(i - 1) * 3], zz - L[(i - 1) * 3 + 2]);
+        vert(x, y + bottom, zz, wall, 0.62, u, bottom - g0, st, sd); vert(x, y + top, zz, wall, 1, u, top - g0, st, sd);
+      }
+      for (let i = 0; i < m; i++) {
+        const j = (i + 1) % m;
+        if (r) { const ua = r[i * 2], va = r[i * 2 + 1], ub = r[j * 2], vb = r[j * 2 + 1]; if ((ua === ub && (ua <= 0 || ua >= 1)) || (va === vb && (va <= 0 || va >= 1))) continue; }
+        const a0 = base + i * 2, a1 = a0 + 1, b0 = a0 + 2, b1 = a0 + 3;
+        if (out) idx.push(a0, b1, b0, a0, a1, b1); else idx.push(a0, b0, b1, a0, b1, a1);
+      }
+    };
     for (let bi = 0; bi < e.buildings.length; bi++) {
       if (performance.now() - t0 > 5) { yield; t0 = performance.now(); }
       const b = e.buildings[bi], outer = clip(b.rings[0]);
       if (!outer) continue;
+      const whole = outer.length === b.rings[0].length && b.rings.length === 1;
       const rs = [outer];
       for (let i = 1; i < b.rings.length; i++) { const h = clip(b.rings[i]); if (h) rs.push(h); }
       let gmin = Infinity, gmax = -Infinity, cu = 0, cv = 0;
@@ -359,47 +448,52 @@ const OSM = (() => {
         }
         return L;
       });
+      const L0 = loc[0], m0 = outer.length / 2;
+      let area = 0;
+      for (let i = 0; i < m0; i++) { const j = (i + 1) % m0; area += L0[i * 3] * L0[j * 3 + 2] - L0[j * 3] * L0[i * 3 + 2]; }
+      area = Math.abs(area / 2);
       const h = Math.max(2.5, b.h), lifted = b.mh > 0;
+      // what kind of building: 1 house, 2 flats, 3 offices and towers, 4 sheds and factories
+      const kind = h > 40 || (h > 24 && area > 1200) ? 3 : area > 2500 && h <= 16 ? 4 : area < 260 && h <= 13 ? 1 : 2;
+      const sd = hash2(e.x * 977 + bi, e.y * 131 - bi), pal = PAL[kind], seed = sd * 97;
+      wall.copy(pal[(sd * pal.length) | 0]);
+      if (tagColour(b.col, tmp)) wall.lerp(tmp, 0.5);
+      const pu = clamp((cu / m0 * 256) | 0, 0, 254), pv = clamp((cv / m0 * 256) | 0, 0, 254);
+      let pr = 0, pg = 0, pb = 0;
+      if (photo) for (const o of [0, 1, 256, 257]) { const k = ((pv * 256 + pu) + o) * 4; pr += photo[k] / 1020; pg += photo[k + 1] / 1020; pb += photo[k + 2] / 1020; }
+      // a house: a pitched roof over its rectangle, hipped or gabled, in tiles or slates
+      const rect = kind === 1 && !lifted && whole && m0 <= 8 ? rectOf(L0, m0) : null;
+      if (rect && area / rect.ar > 0.8 && rect.wid > 3) {
+        const roofH = clamp(rect.wid * 0.42, 1.6, 4.5), wallH = Math.max(2.8, h - roofH * 0.6);
+        const bottom = gmin - 3, top = Math.max(gmin + wallH, gmax + 1.2), ridge = top + roofH;
+        const y0 = L0[1], cs = rect.corners, Lr = new Float64Array(12);
+        cs.forEach((c, i) => { Lr[i * 3] = c[0]; Lr[i * 3 + 1] = y0; Lr[i * 3 + 2] = c[1]; });
+        walls(Lr, null, 4, true, bottom, top, gmin, 1, seed);
+        const set = (photo ? pr > pg * 1.08 : sd > 0.5) ? TILES : SLATES;
+        roof.copy(set[(((sd * 7.3) % 1) * set.length) | 0]);
+        if (photo) roof.lerp(tmp.setRGB(Math.min(1, pr * 1.1), Math.min(1, pg * 1.1), Math.min(1, pb * 1.1), THREE.SRGBColorSpace), 0.3);
+        const hip = ((sd * 13.1) % 1) < 0.5, inset = hip ? rect.wid / 2 : 0;
+        const ra = rect.P(rect.ca - rect.len / 2 + inset, rect.cb), rb = rect.P(rect.ca + rect.len / 2 - inset, rect.cb);
+        const R0 = [ra[0], y0 + ridge, ra[1]], R1 = [rb[0], y0 + ridge, rb[1]];
+        const mid = rect.P(rect.ca, rect.cb), cx = mid[0], cy = y0 + top, cz = mid[1];
+        const [c0, c1, c2, c3] = cs.map(c => [c[0], y0 + top, c[1]]);
+        face(c0, c1, R1, roof, cx, cy, cz); face(c0, R1, R0, roof, cx, cy, cz);
+        face(c2, c3, R0, roof, cx, cy, cz); face(c2, R0, R1, roof, cx, cy, cz);
+        face(c1, c2, R1, hip ? roof : wall, cx, cy, cz); face(c3, c0, R0, hip ? roof : wall, cx, cy, cz);
+        continue;
+      }
       const bottom = lifted ? gmin + b.mh : gmin - 3, top = lifted ? gmin + h : Math.max(gmin + h, gmax + 1.5);
       if (top - bottom < 1) continue;
-      wall.copy(WALLS[(hash2(e.x * 977 + bi, e.y * 131 - bi) * WALLS.length) | 0]);
-      if (tagColour(b.col, tmp)) wall.lerp(tmp, 0.55);
-      const m0 = outer.length / 2, pu = clamp((cu / m0 * 256) | 0, 0, 254), pv = clamp((cv / m0 * 256) | 0, 0, 254);
-      if (photo) {
-        let r = 0, g = 0, bl = 0;
-        for (const o of [0, 1, 256, 257]) { const k = ((pv * 256 + pu) + o) * 4; r += photo[k]; g += photo[k + 1]; bl += photo[k + 2]; }
-        roof.setRGB(Math.min(1, r / 1020 * 1.12), Math.min(1, g / 1020 * 1.12), Math.min(1, bl / 1020 * 1.12), THREE.SRGBColorSpace).lerp(wall, 0.25);
-      } else roof.copy(wall).multiplyScalar(0.8);
-      // walls, facing out (outer rings) or into the courtyard (holes); no wall along a cut at the tile edge
-      for (let ri = 0; ri < rs.length; ri++) {
-        const r = rs[ri], L = loc[ri], m = r.length / 2;
-        let A = 0;
-        for (let i = 0; i < m; i++) { const j = (i + 1) % m; A += L[i * 3] * L[j * 3 + 2] - L[j * 3] * L[i * 3 + 2]; }
-        const out = (A > 0) === (ri === 0), base = nv;
-        for (let i = 0; i < m; i++) {
-          const x = L[i * 3], y = L[i * 3 + 1], zz = L[i * 3 + 2];
-          pos.push(x, y + bottom, zz, x, y + top, zz);
-          col.push(wall.r * 0.62, wall.g * 0.62, wall.b * 0.62, wall.r, wall.g, wall.b);
-        }
-        nv += m * 2;
-        for (let i = 0; i < m; i++) {
-          const j = (i + 1) % m, ua = r[i * 2], va = r[i * 2 + 1], ub = r[j * 2], vb = r[j * 2 + 1];
-          if ((ua === ub && (ua <= 0 || ua >= 1)) || (va === vb && (va <= 0 || va >= 1))) continue;
-          const a0 = base + i * 2, a1 = a0 + 1, b0 = base + j * 2, b1 = b0 + 1;
-          if (out) idx.push(a0, b1, b0, a0, a1, b1); else idx.push(a0, b0, b1, a0, b1, a1);
-        }
-      }
-      // the roof
-      const contour = [], holes = [];
+      if (photo) roof.setRGB(Math.min(1, pr * 1.12), Math.min(1, pg * 1.12), Math.min(1, pb * 1.12), THREE.SRGBColorSpace).lerp(wall, kind === 3 ? 0.45 : 0.25);
+      else roof.copy(wall).multiplyScalar(0.8);
+      for (let ri = 0; ri < rs.length; ri++) walls(loc[ri], rs[ri], rs[ri].length / 2, ri === 0, bottom, top, gmin, kind, seed);
+      // the flat roof
+      const contour = [], holes = [], rb = nv;
       rs.forEach((r, ri) => {
         const L = loc[ri], m = r.length / 2, list = ri ? [] : contour;
-        for (let i = 0; i < m; i++) {
-          list.push(new THREE.Vector2(L[i * 3], -L[i * 3 + 2]));
-          pos.push(L[i * 3], L[i * 3 + 1] + top, L[i * 3 + 2]); col.push(roof.r, roof.g, roof.b);
-        }
+        for (let i = 0; i < m; i++) { list.push(new THREE.Vector2(L[i * 3], -L[i * 3 + 2])); vert(L[i * 3], L[i * 3 + 1] + top, L[i * 3 + 2], roof, 1, 0, 0, 0, 0); }
         if (ri) holes.push(list);
       });
-      const rb = nv; nv += contour.length + holes.reduce((s, l) => s + l.length, 0);
       let faces = [];
       try { faces = THREE.ShapeUtils.triangulateShape(contour, holes); } catch { faces = []; }
       const all = holes.length ? contour.concat(...holes) : contour;
@@ -414,6 +508,7 @@ const OSM = (() => {
     const c8 = new Uint8Array(col.length);
     for (let i = 0; i < col.length; i++) c8[i] = Math.min(255, Math.round(col[i] * 255));
     geo.setAttribute('color', new THREE.BufferAttribute(c8, 3, true));
+    geo.setAttribute('fac', new THREE.Float32BufferAttribute(fac, 4));
     geo.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, bMat);
@@ -478,7 +573,7 @@ const OSM = (() => {
   const camE = [0, 0, 0], v3 = new THREE.Vector3(), hTmp = { h: 0, water: false, z: 0 };
   let camAgl = 0, camH = 0;
   function drawLabels(g, W, H, plane) {
-    if (!roadsOn() || !places.size) return;
+    if (!roadsOn() || !places.size || Real3D.shown) return;
     const R = R_EARTH, dc = Math.sqrt(Math.max(0, (R + camH) ** 2 - R * R)), cand = [];
     for (const p of places.values()) {
       const r = p.rule;
@@ -528,13 +623,14 @@ const OSM = (() => {
     now = time; camAgl = agl; camE[0] = cE[0]; camE[1] = cE[1]; camE[2] = cE[2];
     camH = Math.hypot(cE[0], cE[1], cE[2]) - R_EARTH;
     if (src.state === 'off' && src.retry && now > src.retry) { src.retry = 0; src.fail = 0; src.state = src.url ? 'ok' : 'new'; }
-    if (src.state === 'off' || (!roadsOn() && settings.scenery === 'off')) { root.visible = false; frameNo++; return; }
+    if (src.state === 'off' || (!roadsOn() && settings.scenery === 'off') || Real3D.shown) { root.visible = false; frameNo++; return; }
     if (src.state === 'new') info();
     if (roadsOn()) { // names of cities and towns around: the zoom-8 tiles nearest the plane
       const n = 1 << 8, fx = Tiles.x(lon, 8), fy = Tiles.y(lat, 8), x0 = Math.round(fx) - 1, y0 = Math.round(fy) - 1;
       for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const y = y0 + dy; if (y >= 0 && y < n) ask(8, ((x0 + dx) % n + n) % n, y, 20000); }
     }
     dressNext();
+    lightsOn.value = smooth(3, -7, Env.sunEl); // windows light up at dusk
     updateBuildings(lat, lon, agl);
     pump();
     decodeOne();

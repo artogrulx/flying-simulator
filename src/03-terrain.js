@@ -479,7 +479,7 @@ const Terrain = (() => {
       return meshes;
     }
     function update(lat, lon, agl) {
-      const on = settings.scenery !== 'off' && settings.look === 'photo' && agl < 1000;
+      const on = settings.scenery !== 'off' && settings.look === 'photo' && agl < 1000 && !Real3D.shown;
       root.visible = on;
       if (!on) return;
       const z = IMG_MAX_Z, fx = Tiles.x(lon, z), fy = Tiles.y(lat, z), size = 2 * Math.PI * R_EARTH * Math.cos(lat * DEG) / (1 << z);

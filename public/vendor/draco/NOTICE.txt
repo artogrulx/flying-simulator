@@ -1,0 +1,3 @@
+Draco 3D mesh decoder (draco_wasm_wrapper.js, draco_decoder.wasm), copied from three.js 0.160.1
+(examples/jsm/libs/draco). Draco is made by Google and is licensed under the Apache License 2.0;
+the full licence text is in ../tiles3d-LICENSE.txt. Used only for Google's 3D tiles, which are Draco-compressed.

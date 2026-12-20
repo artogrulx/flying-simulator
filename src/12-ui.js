@@ -173,6 +173,7 @@ for (const el of document.querySelectorAll('[data-set]')) {
     if (k === 'quality') { applyQuality(); dynScale = 1; }
     if (k === 'look') Terrain.relook();
     if (k === 'mapGround') OSM.restyle();
+    if (k === 'real3d' || k === 'gkey') Real3D.restart();
     if (k === 'panel') Panel.relayout();
     if (k === 'tilt') Input.setTilt(settings.tilt === 'on').then(on => { el.value = on ? 'on' : 'off'; if (settings.tilt === 'on' && !on) alert('Tilt steering is not available on this device.'); });
     if (k === 'units' && topOverlay() === 'setup') chooseAirport(setup.airport);
@@ -555,6 +556,7 @@ function frame(now) {
   }
   Frame.toGeo(camera.position, camGeo);
   Terrain.update(camera.position, t);
+  Real3D.update(t, camera.position);
   AirportScene.update(t, camera.position, camGeo);
   updateEnv(Game.state === 'flying' && top ? 0 : dt * (Game.state === 'flying' ? +settings.rate || 1 : 1), camGeo.h, Terrain.heightAt(camGeo.lat, camGeo.lon).h);
   earth.matrixWorldNeedsUpdate = true;
@@ -584,4 +586,4 @@ if (quick && MODE_TITLES[quick]) {
   if (params.has('auto')) $('setupGo').click();
 } else showOnly('menu');
 requestAnimationFrame(frame);
-if (DEBUG) window.FS = { Game, AP, Cam, Terrain, OSM, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
+if (DEBUG) window.FS = { Game, AP, Cam, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };

@@ -133,6 +133,9 @@
       <label>Mouse yoke <select data-set="mouse"><option value="off">Off</option><option value="on">On: click the view, then move the mouse</option></select></label>
       <label>Phone tilt steering <select data-set="tilt"><option value="off">Off</option><option value="on">On</option></select></label>
       <label>Simulation speed <select data-set="rate"><option value="1">1× (real time)</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+      <label>Real 3D cities <select data-set="real3d"><option value="off">Off</option><option value="on">On: Google Photorealistic 3D</option></select></label>
+      <label>Google Maps API key <input type="password" data-set="gkey" autocomplete="off" spellcheck="false" placeholder="Your own key, kept on this device"></label>
+      <p class="fine span2" id="real3dNote">Real 3D cities shows Google’s 3D photo models of the world instead of this game’s ground. It needs your own Google Maps API key with the Map Tiles API turned on, and a Google billing account: Google may charge you once the free monthly allowance is used. The key stays in this browser and is only sent to Google. <b id="real3dStatus"></b></p>
       <label class="span2">Sound volume <input type="range" data-set="volume" min="0" max="1" step="0.05"></label>
     </div>
     <h3>Controller</h3>

@@ -10,7 +10,7 @@ button:active,button.down{background:#24466e}
 button.primary{background:linear-gradient(#ffc56b,#f39a1f);color:#1b1200;border:0;font-weight:700}
 button.on{background:#14532d;border-color:#4dff88;color:#d9ffe6}
 button.ann.on{background:#0f3d24;color:var(--green);border-color:var(--green)}
-select,input[type=search],input[type=text]{background:#0e1c2e;border:1px solid var(--line);border-radius:8px;padding:.45em .6em}
+select,input[type=search],input[type=text],input[type=password]{background:#0e1c2e;border:1px solid var(--line);border-radius:8px;padding:.45em .6em}
 input[type=range]{accent-color:var(--accent);vertical-align:middle}
 [hidden]{display:none!important}
 .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,rgba(20,50,90,.55),rgba(4,10,20,.92));padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto;touch-action:pan-y;user-select:text}
@@ -138,3 +138,7 @@ body:not(.touch) #stick{display:none}
 @keyframes big{from{transform:translate(-50%,-50%) scale(1.6);opacity:0}30%{opacity:1}to{transform:translate(-50%,-50%) scale(1)}}
 .card small{display:block;color:var(--dim);font-size:.8em;margin-top:4px;line-height:1.3}
 small.warn{color:#ffb3b3}
+#g3dCredit{position:absolute;left:8px;bottom:6px;display:flex;align-items:center;gap:6px;max-width:min(70vw,620px);font-size:10px;color:rgba(255,255,255,.85);text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}
+#g3dCredit[hidden]{display:none}
+#g3dCredit img{height:16px;flex:none}
+#g3dCredit span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

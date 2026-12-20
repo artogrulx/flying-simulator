@@ -21,11 +21,13 @@ SRC = ROOT / "src"
 OUT = ROOT / "public" / "index.html"
 SITE = "https://flying-simulator.onrender.com"
 PARTS = [
-    "01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "06-aircraft.js",
+    "01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "05b-real3d.js", "06-aircraft.js",
     "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js",
 ]
 CHAT_PARTS = ["13-chat.js"]
 LOCAL_THREE = "'./vendor/three.module.min.js'"
+LOCAL_TILES = "'./vendor/tiles3d-0.3.46.module.js'"
+LOCAL_DRACO = "'./vendor/draco/'"
 
 
 def read(name, check=True):
@@ -58,6 +60,8 @@ def render(chat=None):
     style = read("style.css")
     if chat:
         main = swap(main, LOCAL_THREE, json.dumps(SITE + "/vendor/three.module.min.js").replace('"', "'"), "01-core.js")
+        main = swap(main, LOCAL_TILES, json.dumps(SITE + "/vendor/tiles3d-0.3.46.module.js").replace('"', "'"), "05b-real3d.js")
+        main = swap(main, LOCAL_DRACO, json.dumps(SITE + "/vendor/draco/").replace('"', "'"), "05b-real3d.js")
         main = swap(main, "/*CHAT_SERVER*/''", json.dumps(chat), "13-chat.js")
         style += "\n" + read("chat.css")
     for key, value in (("/*STYLE*/", style), ("/*AIRPORTS*/", read("airports.txt").strip()),

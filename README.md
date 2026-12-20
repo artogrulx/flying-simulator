@@ -27,6 +27,20 @@ Where the map has no buildings or forests, the game falls back to guessing them 
 
 **Settings → Graphics** sets how far the detail reaches: *Low* is the fastest (made for Chromebooks), *High* the most detailed. **3D buildings and trees** and **Roads and place names** can each be turned off.
 
+**Realistic buildings.** Map buildings get windows (with lights at night), and houses get pitched roofs in tile or slate colours. Towers, blocks of flats, houses and sheds each have their own wall colours and window spacing.
+
+### Real 3D cities with Google (optional, your own key)
+
+**Settings → Real 3D cities** can show [Google Photorealistic 3D Tiles](https://developers.google.com/maps/documentation/tile/3d-tiles) instead of the game's own ground: the real world as 3D photo models, cities and all. It is off unless you turn it on, because it needs **your own Google Maps API key**:
+
+1. In the Google Cloud console, make a project, set up a billing account for it, and turn on the **Map Tiles API**.
+2. Make an API key. Restrict it to the Map Tiles API, and if you can, to the website you play on.
+3. In the game, open **Settings**, choose **Real 3D cities → On**, and paste the key into **Google Maps API key**.
+
+Google bills per 3D Tiles session (each start of the 3D view). Its [usage and billing page](https://developers.google.com/maps/documentation/tile/usage-and-billing) lists the price and the free monthly allowance; check it there, as it changes. The key is kept only in your browser's local storage and is only sent to Google. If Google refuses the key, the settings say why, and the game keeps its own ground.
+
+While Google's 3D is shown, the game hides its own photos, roads, buildings and place names (Google's terms ask that its 3D is not mixed with other maps) and shows Google's logo and data credits at the bottom left. The ground is lined up with the game's own: the tiles are fitted from Google's ellipsoid onto the game's round Earth around the plane, then raised or lowered until Google's runways (or the ground nearby) meet the game's, so wheels touch Google's runway.
+
 You can set the time of day (the sun is placed for the real place and date), the weather (clear, clouds, overcast, rain, thunderstorm, fog) and the wind. You can also change these during a flight from the pause menu.
 
 ## Controls
@@ -114,9 +128,10 @@ The player's browser loads map data straight from these public services while fl
 - **Elevation:** AWS Terrain Tiles (Mapzen terrarium format), from public sources including SRTM, GMTED, ETOPO1, USGS NED and others. See the [attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - **Airports and runways:** [OurAirports](https://ourairports.com/data/), public domain. The data is built into the page.
 - **3D engine:** [three.js](https://threejs.org) r160 (MIT licence). It is served from this site (`public/vendor/`), with public CDNs only as a fallback.
+- **Real 3D cities (only when you turn them on with your own key):** Google Photorealistic 3D Tiles, through the Map Tiles API, with Google's logo and the data credits Google sends. They are drawn with the [3D Tiles renderer](https://www.npmjs.com/package/3d-tiles-renderer) 0.3.46 (Apache 2.0) and Google's Draco mesh decoder (Apache 2.0), both served from this site (`public/vendor/`).
 
 If those map services can't be reached, the game falls back to made-up hills and a painted look, so you can still fly.
 
 ## Privacy
 
-There are no accounts, no ads and no tracking. Settings, your last setup and your best times are kept in the browser's local storage on your device.
+There are no accounts, no ads and no tracking. Settings, your last setup and your best times are kept in the browser's local storage on your device. That includes a Google Maps API key if you add one: it is sent only to Google, when Real 3D cities is on.
