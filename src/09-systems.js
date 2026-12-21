@@ -61,7 +61,7 @@ const Cam = {
     this.zoom = clamp(this.zoom + L.zoom, -40, 60);
     L.dx = L.dy = L.zoom = 0;
     const q = p.quat, pos = p.pos;
-    p.root.visible = this.mode !== 0;
+    p.parts.cockpit(this.mode === 0); // from the cockpit: the cabin round you, the wings and nose outside
     let fov = 60;
     if (this.mode === 0) {
       camera.position.set(...def.eye).applyQuaternion(q).add(pos);

@@ -13,6 +13,16 @@ It is one web page with nothing to install. It runs on a school Chromebook, on a
 
 There are four planes: a trainer, an aerobatic plane, a business jet and an airliner. Each has its own flight model, instruments, flaps and speeds. The two jets add retractable gear, spoilers and reverse thrust.
 
+**The planes look real.** Each one is built from smooth, curved shapes rather than boxes:
+
+- The fuselage is shaped from many cross-sections, and the wings and tails use real airfoil shapes, with winglets on the jets.
+- The ailerons, elevator, rudder, flaps and spoilers move as you fly. The gear folds away, the wheels turn on the ground, the propeller blurs into a disc at speed, and jet fans spin.
+- The paint is glossy and reflects the sky. Each plane has its own livery, with windows, doors, panel lines, a registration and (on the airliner) its name.
+- The plane casts a shadow on the ground in sunshine.
+- From the cockpit you see the window frames, the nose and the wings.
+- The tyres smoke when you touch down, and the jets leave contrails above about 7,600 m.
+- Press **O** (or the SMOKE button) for airshow smoke.
+
 **The ground** is the real Earth: satellite photos on real heights. Near the plane the terrain gets finer (down to about 20 m between height points), and a fine grain keeps it from looking flat up close.
 
 **The ground matches the map**, like a globe app. The OpenStreetMap data is laid onto the 3D world:
@@ -59,6 +69,7 @@ The keys follow the usual desktop flight-sim layout:
 | / | Spoilers |
 | T Y | Elevator trim |
 | Z | Autopilot (H heading, U altitude, N route to the destination) |
+| L · O | Lights · airshow smoke |
 | C or 1–4 | Views: cockpit, chase, orbit, tower / fly-by |
 | M · I · P or Esc | Map · instruments · pause |
 

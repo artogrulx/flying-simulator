@@ -16,7 +16,7 @@ class Aircraft {
     this.pos = V3(); this.vel = V3(); this.quat = new THREE.Quaternion(); this.omega = V3();
     this.thr = 0; this.rpm = 0; this.n1 = 0; this.thrust = 0; this.engineOn = true; this.reverse = false;
     this.flapIdx = 0; this.flap = 0; this.gearCmd = 1; this.gear = 1; this.spoilerCmd = 0; this.spoiler = 0; this.autoSpoiler = false;
-    this.trim = 0; this.brake = 0; this.park = false; this.lights = true; this.armed = def.hasSpoilers;
+    this.trim = 0; this.brake = 0; this.park = false; this.lights = true; this.smoke = false; this.armed = def.hasSpoilers;
     this.ctl = { e: 0, a: 0, r: 0 };
     this.kInd = 1 / (Math.PI * (def.b * def.b / def.S) * def.e);
     const n = def.nose, m = def.main, a = Math.abs(m[2]), b = Math.abs(n[2]), W = def.mass * G;
@@ -32,7 +32,7 @@ class Aircraft {
     this.d = { ias: 0, tas: 0, gs: 0, alt: 0, agl: 0, vs: 0, hdg: 0, pitch: 0, bank: 0, aoa: 0, slip: 0, turn: 0, g: 1, mach: 0, lat: 0, lon: 0, groundH: 0, water: false, track: 0 };
     this._f = V3(); this._u = V3(); this._r = V3(); this._lastHdg = null;
   }
-  dispose() { scene.remove(this.root); this.root.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose?.(); o.material?.dispose?.(); }); }
+  dispose() { scene.remove(this.root); PlaneModel.dispose(this.root); PlaneFX.clear(); }
 
   // ground height under every point that can touch it (done once per frame)
   sense() {
@@ -221,6 +221,7 @@ class Aircraft {
 
   touchdown(w) {
     const vs = this.vel.y;
+    PlaneFX.touchdown(this, w, this.d.gs, vs);
     this.events.push({ type: 'touchdown', vs, bank: this.d.bank, pitch: this.d.pitch, speed: this.d.ias, lat: this.d.lat, lon: this.d.lon, runway: this.d.runway, t: this.t });
     if (vs < -this.def.vsLimit && settings.crashes === 'on') this.crash('The landing gear broke: the touchdown was too hard.');
   }
@@ -279,22 +280,22 @@ class Aircraft {
     for (const e of p.ailR || []) e.userData.set(-this.ctl.a * 0.35);
     for (const e of p.ailL || []) e.userData.set(this.ctl.a * 0.35);
     for (const e of p.rudder || []) e.userData.set(this.ctl.r * 0.45);
-    for (const e of p.flap || []) e.userData.set(this.flap * DEG + this.spoiler * 0);
+    for (const e of p.flap || []) e.userData.set(this.flap * DEG);
+    for (const e of p.spoiler || []) e.userData.set(-this.spoiler * 0.85);
     p.gear.forEach((leg, i) => {
       const k = 1 - this.gear;
       if (i === 0) leg.rotation.x = k * 1.65; else leg.rotation.z = (i === 1 ? 1 : -1) * k * 1.55;
       leg.visible = this.gear > 0.03;
     });
-    const spin = this.def.engine === 'prop' ? this.rpm / 60 * Math.PI * 2 : 0;
-    for (const pr of p.props) { pr.rotation.z -= spin * dt * 0.97; if (pr.userData.disc) pr.userData.disc.visible = this.rpm > 900; }
-    const L = p.lights, night = Env.night, on = this.lights, t = this.t;
-    const vis = (s, v, base = 0.25) => { s.visible = v > 0.01; s.material.opacity = clamp(v * (base + night), 0, 1); };
-    vis(L.red, on ? 1 : 0); vis(L.green, on ? 1 : 0); vis(L.tail, on ? 1 : 0);
-    const strobe = on && !this.onGround && ((t % 1.2) < 0.06 || ((t + 0.15) % 1.2) < 0.06) ? 1 : 0;
-    vis(L.strobes[0], strobe, 0.8); vis(L.strobes[1], strobe, 0.8);
-    vis(L.beacon, this.engineOn && (t % 1) < 0.12 ? 1 : 0, 0.5);
-    vis(L.landing, on && (this.d.agl < 1500 || this.onGround) ? 1 : 0, 0.15);
+    PlaneModel.spin(p, this.def.engine === 'prop' ? this.rpm : 0, dt);
+    for (const f of p.fans || []) f.rotation.z += this.n1 / 100 * 60 * dt;
+    if (this.onGround) { const v = this.d.gs; for (const w of p.wheels) w.rotation.x -= v * dt / w.userData.r; }
+    PlaneModel.lights(this.root, p, this.lights, this.t, this.onGround, this.engineOn, this.d.agl < 1500 || this.onGround);
     this.root.visible = true;
+    PlaneEnv.update(performance.now() / 1000);
+    const fdt = this.t - (this._fxT ?? this.t); this._fxT = this.t;
+    PlaneFX.plane(this, fdt);
+    PlaneModel.shadow(this.root, p, this.d.groundH, !!this.d.runway, this.def.len);
   }
 }
 const TMPQ = new THREE.Quaternion(), TMPQ2 = new THREE.Quaternion(), TMPF = V3(), TMPM = V3(), TMPD = V3(), TMPL = V3(), TMPR = V3(), TMPV = V3(), TMPW = V3(), TMPT = V3();

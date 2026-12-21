@@ -460,7 +460,7 @@ function updateHud(p) {
   $('flapVal').textContent = d.flapNames[p.flapIdx];
   const gb = $('gearBtn'); gb.classList.toggle('down', p.gear > 0.98); gb.classList.toggle('moving', p.gear > 0.02 && p.gear < 0.98);
   $('gearVal').textContent = !d.gearRetract ? 'FIXED' : p.gear > 0.98 ? 'DOWN' : p.gear < 0.02 ? 'UP' : 'MOVING';
-  setOn('parkBtn', p.park); setOn('splBtn', p.spoilerCmd || p.spoiler > 0.5); setOn('engBtn', p.engineOn); setOn('lightBtn', p.lights);
+  setOn('parkBtn', p.park); setOn('splBtn', p.spoilerCmd || p.spoiler > 0.5); setOn('engBtn', p.engineOn); setOn('lightBtn', p.lights); setOn('smokeBtn', p.smoke);
   setOn('apBtn', AP.on); setOn('hdgBtn', AP.on && AP.hdgMode); setOn('altBtn', AP.on && AP.altMode); setOn('vsBtn', AP.on && AP.vsMode); setOn('spdBtn', AP.spdMode); setOn('navBtn', AP.on && AP.navMode);
   const m = settings.units === 'metric';
   $('hdgVal').textContent = pad3(AP.on ? AP.hdg : p.d.hdg);
@@ -544,7 +544,7 @@ function frame(now) {
   }
   const inFlight = p && (Game.state === 'flying' || Game.state === 'loading');
   if (inFlight) {
-    if (!p.crashed) p.sync(dt);
+    if (!p.crashed) p.sync(dt); else PlaneFX.update(top ? 0 : dt);
     Cam.update(dt, p);
     if (p.crashed) p.root.visible = false;
   } else if (Game.state === 'menu') runAttract(dt);
@@ -586,4 +586,4 @@ if (quick && MODE_TITLES[quick]) {
   if (params.has('auto')) $('setupGo').click();
 } else showOnly('menu');
 requestAnimationFrame(frame);
-if (DEBUG) window.FS = { Game, AP, Cam, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
+if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };

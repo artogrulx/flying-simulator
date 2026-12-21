@@ -38,6 +38,7 @@ const Input = (() => {
       case 'KeyN': act('nav'); break;
       case 'KeyE': if (sh) act('engine'); break;
       case 'KeyL': act('lights'); break;
+      case 'KeyO': act('smoke'); break;
       case 'KeyC': act('view', sh ? -1 : 1); break;
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': act('viewSet', +c.slice(5) - 1); break;
       case 'KeyM': act('map'); break;

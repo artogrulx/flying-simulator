@@ -90,7 +90,7 @@ const Game = {
   },
   clear() {
     if (this.plane) { this.plane.dispose(); this.plane = null; }
-    for (const a of this.ai) { scene.remove(a.root); }
+    for (const a of this.ai) { scene.remove(a.root); PlaneModel.dispose(a.root); }
     this.ai = [];
     if (this.course && this.course.group) earth.remove(this.course.group);
     this.course = null; this.markers = [];
@@ -148,7 +148,7 @@ const Game = {
       if (a.hdg != null && dt > 0) { const rate = wrap180(hd - a.hdg) / dt; a.bank = lerp(a.bank, clamp(Math.atan(a.v * rate * DEG / G) * RAD, -60, 60), 1 - Math.exp(-dt * 2)); }
       a.hdg = hd;
       a.root.quaternion.setFromEuler(new THREE.Euler(pitch * DEG, -hd * DEG, -a.bank * DEG, 'YXZ'));
-      for (const pr of a.parts.props) pr.rotation.z -= dt * 250;
+      PlaneModel.spin(a.parts, 2400, dt); PlaneModel.lights(a.root, a.parts, true, this.runT + a.v, false, true, false); PlaneModel.shadow(a.root, a.parts, null, false, this.plane.def.len);
       a.pos = a.root.position;
     }
   },
@@ -192,6 +192,7 @@ const Game = {
       case 'trimDn': p.trim = clamp(p.trim - 0.025, -1, 1); break;
       case 'engine': p.engineOn = !p.engineOn; Sound.click(); toast(p.engineOn ? 'Engine on' : 'Engine off'); break;
       case 'lights': p.lights = !p.lights; Sound.click(); break;
+      case 'smoke': p.smoke = !p.smoke; Sound.click(); break;
       case 'ap': if (AP.on) { AP.disengage('Autopilot off.'); } else if (p.onGround) toast('Take off first, then turn on the autopilot.'); else AP.engage(p); break;
       case 'hdg': AP.hdgMode = !AP.hdgMode; if (AP.hdgMode) { AP.navMode = false; if (!AP.on && !p.onGround) AP.engage(p); } break;
       case 'alt': AP.altMode = !AP.altMode; if (AP.altMode) { AP.vsMode = false; AP.alt = Math.round(p.d.alt * FT / 100) * 100 / FT; if (!AP.on && !p.onGround) AP.engage(p); } break;
