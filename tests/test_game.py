@@ -19,7 +19,7 @@ THREE_SHA256 = "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6
 ALLOWED_HOSTS = {"cdn.jsdelivr.net", "unpkg.com", "s3.amazonaws.com", "tiles.maps.eox.at",
                  "tiles.openfreemap.org", "maps.gstatic.com"}
 MODULES = ["01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "05b-real3d.js", "06-aircraft.js",
-           "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js"]
+           "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js", "12b-desktop.js"]
 
 
 def text_files():
@@ -45,6 +45,20 @@ class BuiltPage(unittest.TestCase):
             block = src.split(f"id: '{plane}'", 1)[1].split("model:", 1)[0]
             self.assertRegex(block, r"rollRate: \d+", plane)
             self.assertRegex(block, r"gLimit: [\d.]+", plane)
+
+    def test_content_list_for_the_windows_program_is_up_to_date(self):
+        self.assertEqual(build.content_manifest(), (ROOT / "public" / "content.json").read_text(encoding="utf-8"),
+                         "public/content.json is stale: run python3 tools/build.py")
+
+    def test_windows_installer_matches_its_update_list(self):
+        # installed copies read latest.yml to see if there is a newer version, and check the download against its sha512
+        import base64, hashlib, json
+        down = ROOT / "public" / "downloads"
+        info = (down / "latest.yml").read_text(encoding="utf-8")
+        version = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))["version"]
+        self.assertIn(f"version: {version}\n", info, "latest.yml is for another version than desktop/package.json: run npm run dist in desktop/")
+        digest = base64.b64encode(hashlib.sha512((down / "Flying-Simulator-Setup.exe").read_bytes()).digest()).decode()
+        self.assertIn(f"sha512: {digest}", info, "the installer changed without latest.yml: run npm run dist in desktop/")
 
     def test_every_module_is_in_the_page(self):
         self.assertEqual(build.PARTS, MODULES)

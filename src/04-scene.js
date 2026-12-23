@@ -13,7 +13,8 @@ let pixelScale = 1;
 function applyQuality() {
   const q = settings.quality;
   pixelScale = Math.min(devicePixelRatio || 1, q === 'low' ? 1 : q === 'high' ? 2 : 1.5);
-  if (innerWidth * innerHeight * pixelScale * pixelScale > 3.2e6) pixelScale = Math.sqrt(3.2e6 / (innerWidth * innerHeight));
+  const budget = DESKTOP && q === 'high' ? 8.3e6 : 3.2e6; // pixels per frame: the installed program draws up to 4K, and the frame-rate guard below backs off if the card cannot keep up
+  if (innerWidth * innerHeight * pixelScale * pixelScale > budget) pixelScale = Math.sqrt(budget / (innerWidth * innerHeight));
   renderer.setPixelRatio(pixelScale);
   renderer.setSize(innerWidth, innerHeight, false);
   Terrain.setQuality(q);

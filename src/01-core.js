@@ -28,9 +28,11 @@ const store = {
   get(key, fallback) { try { const v = localStorage.getItem('flysim.' + key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem('flysim.' + key, JSON.stringify(value)); } catch { } },
 };
-const lowEnd = /CrOS|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
+// the installed Windows program (desktop/preload.js adds window.desktop): it can use the whole graphics card
+const DESKTOP = !!window.desktop;
+const lowEnd = !DESKTOP && (/CrOS|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4);
 const settings = Object.assign({
-  units: 'avia', quality: lowEnd ? 'low' : 'medium', look: 'photo',
+  units: 'avia', quality: DESKTOP ? 'high' : lowEnd ? 'low' : 'medium', look: 'photo',
   panel: innerWidth < 900 || IS_TOUCH ? 'compact' : 'classic', invert: 'yoke', autorudder: IS_TOUCH ? 'on' : 'off',
   crashes: 'on', mouse: 'off', padLayout: 'triggers', mapStyle: 'hybrid', scenery: 'on', mapGround: 'on', real3d: 'off', gkey: '', tilt: 'off', rate: '1', volume: 0.7,
 }, store.get('settings', {}));

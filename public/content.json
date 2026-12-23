@@ -1,0 +1,38 @@
+{
+ "content": "2e57061897b60810",
+ "minShell": "1.0.0",
+ "files": {
+  "index.html": {
+   "sha256": "92c16e75789a2c0ec947e5d960da5465253c30e43542e3cd1b7ea254f164aa96",
+   "size": 981966
+  },
+  "vendor/draco/NOTICE.txt": {
+   "sha256": "44d609d24117ee79508262bb777bddd85908a9cf65ffaea7a6401f2b6d861ccf",
+   "size": 306
+  },
+  "vendor/draco/draco_decoder.wasm": {
+   "sha256": "c55a594e8ffd18426d36b27fea9618af3df5e173640a3e56d46f09d76f0574f2",
+   "size": 285747
+  },
+  "vendor/draco/draco_wasm_wrapper.js": {
+   "sha256": "e8049906ef3f8f75d3456c22a3f31bfdfe5b5b5bd09ccdec613b9e9a49d554d8",
+   "size": 58763
+  },
+  "vendor/three-LICENSE.txt": {
+   "sha256": "852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d",
+   "size": 1081
+  },
+  "vendor/three.module.min.js": {
+   "sha256": "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6",
+   "size": 670681
+  },
+  "vendor/tiles3d-0.3.46.module.js": {
+   "sha256": "6197345dbef147e3ae1784a1a596cab31a1274fd068aadcee833ddf6c8167ef2",
+   "size": 135651
+  },
+  "vendor/tiles3d-LICENSE.txt": {
+   "sha256": "12ab00e5637ce70e16be1f6693dfa5f9b7a4fe0f5f976a0329477d0c32d53e86",
+   "size": 11364
+  }
+ }
+}

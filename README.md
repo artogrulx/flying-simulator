@@ -29,6 +29,26 @@ There are four planes: a trainer, an aerobatic plane, a business jet and an airl
 
 **Menus:** a livelier main menu over the moving scenery, a sleeker look for the buttons and panels, and a result screen with a grade, stars and a green or red glow.
 
+## The Windows program
+
+Get **Flying-Simulator-Setup.exe** from `https://flying-simulator.onrender.com/downloads/Flying-Simulator-Setup.exe`. It is a normal installer: it asks where to put the game, makes a desktop icon and a Start menu entry, and starts the game when it finishes. No browser, no Python and no command line.
+
+- **It updates itself, like Chrome.** A few seconds after the game starts, and every few hours, it looks for news on this site. New game files (the page, `public/content.json` lists them) are downloaded as small files and used from the next start. A new program version (`public/downloads/latest.yml`) downloads quietly and installs when you close the game. Settings, Graphics shows the state, with a button to restart and update at once.
+- **It uses your computer.** It asks Windows for the strongest graphics card (also on laptops with two), starts at High graphics with up to 4K of pixels, lets the game use up to half of your memory, gives its processes a higher priority than ordinary programs, and keeps the screen awake. F11 or Alt+Enter is full screen. PlayStation controllers connect without a prompt.
+- **What it is inside.** The window and graphics run on Chromium (through DirectX on Windows) with the game's JavaScript and WebGL on top; the program around it is Electron. It is not a native C++ or Rust engine.
+
+To make a new installer (works on Linux, macOS and Windows; needs Node.js and Python):
+
+```
+cd desktop
+npm install
+npm run dist
+```
+
+That rebuilds `public/index.html`, packs the game into the program, writes `public/downloads/` (installer, block map and `latest.yml`), and commit those files. Raise `version` in `desktop/package.json` for every new installer, or installed copies will not update. A change to the game alone needs no new installer: run `python3 tools/build.py` and push, and installed copies fetch the changed files by themselves.
+
+The installer is not signed with a code-signing certificate, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. A certificate (bought from a certificate authority) removes that.
+
 **How the planes fly.** The flight model has real lift, drag, stalls, ground effect, and propeller and jet engines that lose power with height. A few things are tuned so it feels right with a keyboard or controller:
 
 - **The stick is limited at speed**, as in a real plane. Full back stick at cruise gives about the plane's g limit, and full sideways stick rolls at a believable rate (about 45°/s in the trainer, 20°/s in the airliner, 360°/s in the aerobatic plane). Slowly, near the ground, you get the whole stick.

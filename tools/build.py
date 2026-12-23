@@ -12,6 +12,7 @@ Run from the repository root:
         (the public CDNs are a fallback), because the page runs from a saved file, not from this site.
 """
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -22,7 +23,7 @@ OUT = ROOT / "public" / "index.html"
 SITE = "https://flying-simulator.onrender.com"
 PARTS = [
     "01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "05b-real3d.js", "06-aircraft.js",
-    "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js",
+    "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js", "12b-desktop.js",
 ]
 CHAT_PARTS = ["13-chat.js"]
 LOCAL_THREE = "'./vendor/three.module.min.js'"
@@ -77,6 +78,22 @@ def build(out=OUT, chat=None):
     return out
 
 
+# The Windows program keeps its own copy of the game and checks this list when it starts, so a new version of
+# the game reaches it as a small download (public/content.json says which files changed), not a new installer.
+CONTENT = ROOT / "public" / "content.json"
+MIN_SHELL = "1.0.0"  # the oldest installed program this game still works in: raise it when the game starts to need something new from desktop/
+
+
+def content_manifest():
+    """The game's files with their checksums, as text. Same files give the same text."""
+    public = ROOT / "public"
+    names = ["index.html"] + sorted(p.relative_to(public).as_posix() for p in (public / "vendor").rglob("*") if p.is_file())
+    files = {n: {"sha256": hashlib.sha256((public / n).read_bytes()).hexdigest(), "size": (public / n).stat().st_size} for n in names}
+    everything = "".join(f"{n}:{v['sha256']};" for n, v in files.items())
+    doc = {"content": hashlib.sha256(everything.encode()).hexdigest()[:16], "minShell": MIN_SHELL, "files": files}
+    return json.dumps(doc, indent=1) + "\n"
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--chat", metavar="URL", help="make the messaging app's copy, with a group chat on this server")
@@ -86,3 +103,6 @@ if __name__ == "__main__":
         parser.error("--chat needs --out, for example ../messaging-app/games/flying-simulator.html")
     out = build(args.out or OUT, chat_server(args.chat) if args.chat else None)
     print(f"wrote {out} ({out.stat().st_size // 1024} KB)")
+    if not args.chat:
+        CONTENT.write_text(content_manifest(), encoding="utf-8")
+        print(f"wrote {CONTENT}")

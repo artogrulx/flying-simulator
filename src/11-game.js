@@ -73,7 +73,8 @@ const Game = {
     const p = this.plane, d = p.def;
     Frame.fromGeo(lat, lon, alt, p.pos);
     p.flapIdx = 0; p.flap = 0; if (d.gearRetract) p.gear = p.gearCmd = 0;
-    const V = Math.min(d.vcruise, d.vno) * speedK / KT * (d.engine === 'jet' && alt < 3500 ? 0.62 : 1);
+    // never start slower than a safe margin above the clean stall (the airliner's low-level speed used to be right at it)
+    const V = Math.max(Math.min(d.vcruise, d.vno) * speedK / KT * (d.engine === 'jet' && alt < 3500 ? 0.62 : 1), 1.3 * d.vs1 / KT);
     const tr = p.trimFor(V, 0, alt);
     p.setHeading(hdg, tr.alpha * RAD);
     p.vel.set(0, 0, -V).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -hdg * DEG, 0, 'YXZ')));

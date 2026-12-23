@@ -342,6 +342,11 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
     <p id="padStatus" class="fine">No controller yet. Plug one in or pair it, then press any button.</p>
     <div class="row"><button id="hidConnect">Connect controller (HID permission)</button><button id="tiltCenter">Centre phone tilt</button></div>
     <p class="fine">PS5, PS4, Xbox and most other controllers work on their own after you press a button. On a Chromebook or a computer with Chrome, “Connect controller” asks for permission to use the controller directly. That adds the PS light bar and rumble, and helps controllers the browser does not recognise.</p>
+    <div id="desktopBox" hidden>
+      <h3>This program</h3>
+      <p class="fine" id="deskInfo"></p>
+      <div class="row"><button id="deskCheck">Check for updates</button><button id="deskUpdate" class="primary" hidden>Restart and update</button><button id="deskFull">Full screen (F11)</button></div>
+    </div>
     <div class="actions"><button id="setClose" class="primary">Done</button></div>
   </div>
 </div>
@@ -5095,9 +5100,11 @@ const store = {
   get(key, fallback) { try { const v = localStorage.getItem('flysim.' + key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem('flysim.' + key, JSON.stringify(value)); } catch { } },
 };
-const lowEnd = /CrOS|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
+// the installed Windows program (desktop/preload.js adds window.desktop): it can use the whole graphics card
+const DESKTOP = !!window.desktop;
+const lowEnd = !DESKTOP && (/CrOS|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4);
 const settings = Object.assign({
-  units: 'avia', quality: lowEnd ? 'low' : 'medium', look: 'photo',
+  units: 'avia', quality: DESKTOP ? 'high' : lowEnd ? 'low' : 'medium', look: 'photo',
   panel: innerWidth < 900 || IS_TOUCH ? 'compact' : 'classic', invert: 'yoke', autorudder: IS_TOUCH ? 'on' : 'off',
   crashes: 'on', mouse: 'off', padLayout: 'triggers', mapStyle: 'hybrid', scenery: 'on', mapGround: 'on', real3d: 'off', gkey: '', tilt: 'off', rate: '1', volume: 0.7,
 }, store.get('settings', {}));
@@ -6606,7 +6613,8 @@ let pixelScale = 1;
 function applyQuality() {
   const q = settings.quality;
   pixelScale = Math.min(devicePixelRatio || 1, q === 'low' ? 1 : q === 'high' ? 2 : 1.5);
-  if (innerWidth * innerHeight * pixelScale * pixelScale > 3.2e6) pixelScale = Math.sqrt(3.2e6 / (innerWidth * innerHeight));
+  const budget = DESKTOP && q === 'high' ? 8.3e6 : 3.2e6; // pixels per frame: the installed program draws up to 4K, and the frame-rate guard below backs off if the card cannot keep up
+  if (innerWidth * innerHeight * pixelScale * pixelScale > budget) pixelScale = Math.sqrt(budget / (innerWidth * innerHeight));
   renderer.setPixelRatio(pixelScale);
   renderer.setSize(innerWidth, innerHeight, false);
   Terrain.setQuality(q);
@@ -9145,7 +9153,8 @@ const Game = {
     const p = this.plane, d = p.def;
     Frame.fromGeo(lat, lon, alt, p.pos);
     p.flapIdx = 0; p.flap = 0; if (d.gearRetract) p.gear = p.gearCmd = 0;
-    const V = Math.min(d.vcruise, d.vno) * speedK / KT * (d.engine === 'jet' && alt < 3500 ? 0.62 : 1);
+    // never start slower than a safe margin above the clean stall (the airliner's low-level speed used to be right at it)
+    const V = Math.max(Math.min(d.vcruise, d.vno) * speedK / KT * (d.engine === 'jet' && alt < 3500 ? 0.62 : 1), 1.3 * d.vs1 / KT);
     const tr = p.trimFor(V, 0, alt);
     p.setHeading(hdg, tr.alpha * RAD);
     p.vel.set(0, 0, -V).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -hdg * DEG, 0, 'YXZ')));
@@ -10133,6 +10142,48 @@ if (quick && MODE_TITLES[quick]) {
 } else showOnly('menu');
 requestAnimationFrame(frame);
 if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, showResult, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
+
+// ---- 12b-desktop.js ----
+// ===== The installed Windows program: update notices, the graphics card in use, full screen =====
+// This only runs inside the program from the installer. It has window.desktop (see desktop/preload.js); a web page does not.
+if (DESKTOP) {
+  const box = $('desktopBox'), line = $('deskInfo'), btnCheck = $('deskCheck'), btnUpdate = $('deskUpdate'), btnFull = $('deskFull');
+  let info = null, now = { kind: 'idle' };
+  // which graphics card is drawing this: WebGL knows, and says "SwiftShader" or "llvmpipe" when Windows fell back to the processor
+  const card = (() => {
+    try {
+      const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const raw = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      const parts = raw.replace(/^ANGLE \(|\)$/g, '').split(', ');
+      const name = (parts.length > 1 ? parts[1] : parts[0]).replace(/\s+Direct3D.*$|\s*\(0x[0-9a-f]+\)/gi, '').trim();
+      return { name, hardware: !/swiftshader|llvmpipe|software|basic render/i.test(raw) };
+    } catch { return { name: '', hardware: true }; }
+  })();
+  const NOTE = {
+    idle: '', checking: 'Looking for updates…', none: 'You have the newest version.', error: 'Could not look for updates just now. It will try again later.',
+  };
+  function show() {
+    const gpu = info ? `${card.name || 'Graphics card'}${card.hardware ? '' : ' (not in use: update your graphics driver)'} · ${info.cores} processor cores · ${info.ramGB} GB memory` : '';
+    let note = NOTE[now.kind] || '';
+    if (now.kind === 'downloading') note = `Downloading ${now.what === 'game' ? 'the new game files' : 'an update'}… ${now.percent || 0}%`;
+    if (now.kind === 'ready') note = now.what === 'game' ? 'New game files are ready.' : `Update ${now.version || ''} is ready.`;
+    line.textContent = `Version ${info ? info.version : ''} · ${gpu}${note ? ' · ' + note : ''}`;
+    btnUpdate.hidden = now.kind !== 'ready';
+  }
+  box.hidden = false;
+  if (!card.hardware) setTimeout(() => toast('The game is drawing with the processor, not your graphics card. Update the graphics driver to fix it.', 'warn', 12000), 4000);
+  desktop.info().then(i => { info = i; show(); });
+  desktop.onUpdate(s => {
+    const was = now.kind; now = s; show();
+    if (s.kind === 'ready' && was !== 'ready') toast(s.what === 'game' ? 'New game files are ready: restart the game to use them' : 'An update is ready: it installs when you close the game', 'good', 9000);
+  });
+  btnCheck.onclick = () => desktop.check();
+  btnUpdate.onclick = () => desktop.restart();
+  btnFull.onclick = () => desktop.fullscreen();
+  // tell the program the window is up, so it can close its start-up picture
+  let told = false; const tell = () => { if (!told) { told = true; desktop.ready(); } };
+  requestAnimationFrame(() => requestAnimationFrame(tell)); setTimeout(tell, 1500); // a window that is still hidden may not draw frames yet
+}
 
 </script>
 </body>
