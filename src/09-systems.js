@@ -33,6 +33,9 @@ const AP = {
     const aErr = this.alt - d.alt;
     let vsT = this.vsMode ? this.vs : Math.sign(aErr) * Math.min(vmax, Math.sqrt(2.4 * Math.abs(aErr)), Math.abs(aErr) / 3);
     if (this.altMode && Math.abs(this.alt - d.alt) < 15) vsT = (this.alt - d.alt) / 6;
+    // look after the speed: never climb into a stall, and do not dive past the speed limit
+    const kt = d.ias * KT, vlo = 1.25 * lerp(def.vs1, def.vs0, p.flap / def.flapMax), vhi = 0.93 * def.vne;
+    vsT = clamp(vsT, -Math.max(2, (vhi - kt) * 0.5), Math.max(-3, (kt - vlo) * 0.25));
     const rate = clamp(0.15 * G / Math.max(d.tas, 20) * RAD, 0.5, 2.5); // gentle pitch changes (about 0.15 g)
     this.thetaT = clamp(this.thetaT + clamp((vsT - d.vs) * 0.35, -rate, rate) * dt, -12, 18);
     const err = this.thetaT - d.pitch, q = p.omega.x * RAD;
@@ -99,6 +102,12 @@ const Cam = {
       camera.position.copy(this.fly.P); camera.up.set(0, 1, 0); camera.lookAt(pos);
       const dist = camera.position.distanceTo(pos);
       fov = clamp(2 * Math.atan(len * 1.6 / dist) * RAD * (1 + this.zoom / 60), 2, 60);
+    }
+    // buffet before a stall: the whole view shakes a little
+    if (p.buffet > 0.02) {
+      const a = p.buffet * (this.mode === 0 ? 0.035 : 0.06 + len * 0.004), t = performance.now() / 1000;
+      camera.position.addScaledVector(TMPR.set(1, 0, 0).applyQuaternion(camera.quaternion), (vnoise(t * 23, 1.1) - 0.5) * 2 * a);
+      camera.position.addScaledVector(TMPR.set(0, 1, 0).applyQuaternion(camera.quaternion), (vnoise(t * 29, 5.3) - 0.5) * 2 * a);
     }
     // keep outside cameras above the ground
     if (this.mode !== 0) {

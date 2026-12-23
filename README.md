@@ -29,6 +29,13 @@ There are four planes: a trainer, an aerobatic plane, a business jet and an airl
 
 **Menus:** a livelier main menu over the moving scenery, a sleeker look for the buttons and panels, and a result screen with a grade, stars and a green or red glow.
 
+**How the planes fly.** The flight model has real lift, drag, stalls, ground effect, and propeller and jet engines that lose power with height. A few things are tuned so it feels right with a keyboard or controller:
+
+- **The stick is limited at speed**, as in a real plane. Full back stick at cruise gives about the plane's g limit, and full sideways stick rolls at a believable rate (about 45°/s in the trainer, 20°/s in the airliner, 360°/s in the aerobatic plane). Slowly, near the ground, you get the whole stick.
+- **Stalls build up.** The stall horn sounds first, then the plane shakes (the view too), then the nose drops and one wing may go. Release the back stick and the plane flies again.
+- **Propeller planes** pull a little left at full power and low speed, so the take-off needs a touch of right rudder (or the auto-rudder in Settings does it).
+- **The autopilot looks after the speed:** it will not climb into a stall or dive past the speed limit.
+
 **The ground** is the real Earth: satellite photos on real heights. Near the plane the terrain gets finer (down to about 20 m between height points), and a fine grain keeps it from looking flat up close.
 
 **The ground matches the map**, like a globe app. The OpenStreetMap data is laid onto the 3D world:

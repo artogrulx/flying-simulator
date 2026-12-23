@@ -19,6 +19,11 @@ class Aircraft {
     this.trim = 0; this.brake = 0; this.park = false; this.lights = true; this.smoke = false; this.armed = def.hasSpoilers;
     this.ctl = { e: 0, a: 0, r: 0 };
     this.kInd = 1 / (Math.PI * (def.b * def.b / def.S) * def.e);
+    // How far the stick really moves the surfaces. The same stick would be far too violent at speed, so (like a
+    // flight-control computer or an aileron limiter) full back stick tops out near the plane's g limit, and full
+    // sideways stick at its roll rate. Slow, in the landing and take-off speeds, you get the whole stick.
+    this.kStickE = Math.abs(def.Cma) * (0.9 * def.gLimit - 1) * def.mass * G / (def.Cmde * def.CLa * def.S);
+    this.kStickA = (def.rollRate || 60) * DEG / (def.Clda / -def.Clp * 2 / def.b);
     const n = def.nose, m = def.main, a = Math.abs(m[2]), b = Math.abs(n[2]), W = def.mass * G;
     const mk = (r, load, nose, main) => ({ r: new THREE.Vector3(...r), load, nose, main, k: load / def.compress, c: 2 * 0.75 * Math.sqrt((load / def.compress) * load / G), m: load / G, gy: -1e9, water: false, hit: false });
     this.wheels = [mk(n, W * a / (a + b), true, false), mk(m, W * b / (2 * (a + b)), false, true), mk([-m[0], m[1], m[2]], W * b / (2 * (a + b)), false, true)];
@@ -27,7 +32,7 @@ class Aircraft {
     if (M.engine === 'wing') pts.push([M.span * 0.17, M.wingY - R * 0.55 - R * 0.48, M.wingZ - M.cr * 0.55], [-M.span * 0.17, M.wingY - R * 0.55 - R * 0.48, M.wingZ - M.cr * 0.55]);
     this.hard = pts.map(p => ({ r: new THREE.Vector3(...p), gy: -1e9, water: false }));
     this.crashed = null; this.onGround = true; this.airTime = 0; this.groundTime = 0; this.events = [];
-    this.t = 0; this.stall = 0; this.stallWarn = false; this.overstress = 0;
+    this.t = 0; this.stall = 0; this.buffet = 0; this.stallWarn = false; this.overstress = 0;
     // read-outs for the instruments and the game
     this.d = { ias: 0, tas: 0, gs: 0, alt: 0, agl: 0, vs: 0, hdg: 0, pitch: 0, bank: 0, aoa: 0, slip: 0, turn: 0, g: 1, mach: 0, lat: 0, lon: 0, groundH: 0, water: false, track: 0 };
     this._f = V3(); this._u = V3(); this._r = V3(); this._lastHdg = null;
@@ -111,14 +116,24 @@ class Aircraft {
       const Vd = Math.max(V, 14), p = -this.omega.z, qq = this.omega.x, r = -this.omega.y;
       const ph = p * d.b / (2 * Vd), qh = qq * d.c / (2 * Vd), rh = r * d.b / (2 * Vd), eff = 1 - 0.45 * stallBlend;
       const ac = clamp(alpha, -1.2, 1.2);
-      const Cm = d.Cm0 + d.Cma * ac + d.Cmde * this.ctl.e * eff + d.Cmq * qh + d.Cmtrim * this.trim + d.flapCm * flapF;
+      // the nose drops when the wing stalls, and the air over it shakes just before
+      const buffet = this.onGround ? 0 : smooth(aS - 3 * DEG, aS + 1 * DEG, alpha) * smooth(8, 22, V) * (1 - 0.6 * stallBlend);
+      this.buffet = buffet;
+      const Cm = d.Cm0 + d.Cma * ac + d.Cmde * this.ctl.e * eff + d.Cmq * qh + d.Cmtrim * this.trim + d.flapCm * flapF - 0.14 * Math.abs(d.Cma) * stallBlend
+        + buffet * 0.012 * (vnoise(t * 17, 2.3) - 0.5) * 2;
       let Cl = d.Clb * beta + d.Clda * this.ctl.a * eff + d.Clp * ph * (1 - 0.6 * stallBlend) + d.Clr * rh;
       const Cn = d.Cnb * beta + d.Cndr * this.ctl.r + d.Cnr * rh + d.Cnda * this.ctl.a + d.Cnp * ph;
       if (stallBlend > 0.02) Cl += stallBlend * 0.05 * (vnoise(t * 0.9, 7.7) - 0.5) * 2;
+      Cl += buffet * 0.008 * (vnoise(t * 13, 9.1) - 0.5) * 2;
       Mo.x += qbar * S * d.c * Cm; Mo.y -= qbar * S * d.b * Cn; Mo.z -= qbar * S * d.b * Cl;
       this.qbar = qbar;
-    } else { this.stall = 0; this.qbar = 0; }
+    } else { this.stall = 0; this.qbar = 0; this.buffet = 0; }
     this.alpha = alpha; this.beta = beta;
+    // propeller: its torque rolls the plane left and its slipstream swirls it left, most at full power and low speed
+    if (d.engine === 'prop' && this.engineOn && this.thrust > 0) {
+      const k = clamp(this.thrust / d.staticThrust, 0, 1.2) * (1 - smooth(25, 65, V)), sc = Math.sqrt(d.power / 100e3);
+      Mo.y += d.I[1] * 0.07 * sc * k; Mo.z += d.I[2] * 0.05 * sc * k;
+    }
     F.z -= (this.reverse && !this.onGround ? 0 : 1) * this.thrust;
     const gAero = F.y / (d.mass * G); // load on the wings only (for overstress)
     // to the world frame, plus gravity and the ground
@@ -262,6 +277,11 @@ class Aircraft {
     else { const M = Vms / atm.a, full = d.thrust * Math.pow(atm.rho / 1.225, 0.75) * (1 - 0.28 * M); const fr = clamp((T / full - 0.045) / 0.955, 0, 1); thr = clamp(Math.pow(fr, 1 / 1.5), 0, 1); }
     const trim = clamp(-(d.Cm0 + d.Cma * alpha + d.flapCm * flapF) / d.Cmtrim, -1, 1);
     return { alpha, thr, trim };
+  }
+  // pilot stick (-1..1) → what the surfaces get
+  stick(e, a) {
+    const q = Math.max(this.qbar || 0, 1), V = Math.max(this.d.tas, 20);
+    return { e: e * Math.min(1, this.kStickE / q), a: a * Math.min(1, this.kStickA / V) };
   }
   // put the engine straight at the throttle setting (no spool-up wait)
   settleEngine() {

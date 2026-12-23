@@ -578,7 +578,8 @@ function frame(now) {
         const ctl = { e: inp.e, a: inp.a, r: inp.r };
         const ap = AP.update(dt, p, Game.dest, inp.user);
         if (ap) { ctl.e = ap.e; ctl.a = ap.a; if (ap.thr != null) p.thr = ap.thr; }
-        if (settings.autorudder === 'on' && !inp.manualRudder) ctl.r = p.onGround ? ctl.a : clamp((p.beta || 0) * 5 + ctl.a * 0.15, -0.8, 0.8);
+        else { const s = p.stick(inp.e, inp.a); ctl.e = s.e; ctl.a = s.a; }
+        if (settings.autorudder === 'on' && !inp.manualRudder) ctl.r = p.onGround ? inp.a : clamp((p.beta || 0) * 5 + ctl.a * 0.15, -0.8, 0.8);
         if (Game.countdown <= 0) p.simulate(dt, ctl);
         World.follow(p.pos);
         Game.update(dt);

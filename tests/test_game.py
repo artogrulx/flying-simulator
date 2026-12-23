@@ -38,6 +38,14 @@ class BuiltPage(unittest.TestCase):
     def test_built_page_is_up_to_date(self):
         self.assertEqual(build.render(), self.page, "public/index.html is stale: run python3 tools/build.py")
 
+    def test_every_plane_has_a_roll_rate_and_a_g_limit(self):
+        # the stick is limited by these (see Aircraft.stick), so a plane without them would fly wildly
+        src = (ROOT / "src" / "06-aircraft.js").read_text(encoding="utf-8")
+        for plane in ("trainer", "aero", "bizjet", "liner"):
+            block = src.split(f"id: '{plane}'", 1)[1].split("model:", 1)[0]
+            self.assertRegex(block, r"rollRate: \d+", plane)
+            self.assertRegex(block, r"gLimit: [\d.]+", plane)
+
     def test_every_module_is_in_the_page(self):
         self.assertEqual(build.PARTS, MODULES)
         for name in MODULES:

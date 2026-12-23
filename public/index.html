@@ -7277,7 +7277,7 @@ const PLANES = [
     Clb: -0.12, Clda: 0.095, Clp: -0.5, Clr: 0.06, Cnb: 0.075, Cndr: 0.028, Cnr: -0.12, Cnda: -0.006, Cnp: -0.03, CYb: -0.6,
     vr: 55, vapp: 65, vy: 74, vcruise: 110, vne: 163, vs0: 42, vs1: 50, vfe: 85, vno: 129, ceiling: 4300, gLimit: 4.4, vsLimit: 4.8,
     nose: [0, -1.33, -1.55], main: [1.25, -1.33, 0.5], wheelR: 0.27, compress: 0.1, steer: 30, brake: 0.55,
-    eye: [-0.28, 0.62, -0.55], len: 8.3, approachFlaps: 3, takeoffFlaps: 1, cruiseAlt: 1500,
+    rollRate: 45, eye: [-0.28, 0.62, -0.55], len: 8.3, approachFlaps: 3, takeoffFlaps: 1, cruiseAlt: 1500,
     model: { len: 8.3, rad: 0.62, wingY: 0.95, wingZ: -0.35, span: 11, cr: 1.6, ct: 1.15, sweep: 0.05, dihedral: 1.7, thick: 0.16, high: true,
       tailZ: 3.3, hspan: 3.4, hcr: 1.1, hct: 0.75, fin: 1.6, fcr: 1.4, fct: 0.85, engine: 'nose', canopy: 'cabin', strut: true,
       colors: ['#f4f5f7', '#c62828', '#1d3557'], livery: 'stripe', reg: 'FS-TRN', prop: { r: 0.95, n: 2, pitch: 1.6 }, tc: [0.15, 0.12], camber: 0.02, washout: 2, pants: true },
@@ -7292,7 +7292,7 @@ const PLANES = [
     Clb: -0.02, Clda: 0.2, Clp: -0.42, Clr: 0.05, Cnb: 0.085, Cndr: 0.04, Cnr: -0.11, Cnda: -0.002, Cnp: -0.02, CYb: -0.7,
     vr: 60, vapp: 75, vy: 95, vcruise: 160, vne: 220, vs0: 50, vs1: 55, vfe: 110, vno: 180, ceiling: 4800, gLimit: 10, vsLimit: 4.8,
     nose: [0, -1.18, -1.4], main: [1.05, -1.18, 0.38], wheelR: 0.25, compress: 0.09, steer: 30, brake: 0.55,
-    eye: [0, 0.74, 0.2], len: 6.9, approachFlaps: 1, takeoffFlaps: 0, cruiseAlt: 1200,
+    rollRate: 360, eye: [0, 0.74, 0.2], len: 6.9, approachFlaps: 1, takeoffFlaps: 0, cruiseAlt: 1200,
     model: { len: 6.9, rad: 0.55, wingY: -0.3, wingZ: -0.5, span: 7.5, cr: 1.95, ct: 1.15, sweep: 0.15, dihedral: 0, thick: 0.2, high: false,
       tailZ: 2.85, hspan: 3.0, hcr: 1.0, hct: 0.7, fin: 1.3, fcr: 1.3, fct: 0.8, engine: 'nose', canopy: 'bubble',
       colors: ['#ffd23f', '#e63946', '#14213d'], livery: 'sunburst', reg: 'FS-KXA', prop: { r: 0.95, n: 3, pitch: 1.9 }, tc: [0.16, 0.12], camber: 0, washout: 0, pants: true },
@@ -7307,7 +7307,7 @@ const PLANES = [
     Clb: -0.07, Clda: 0.1, Clp: -0.45, Clr: 0.08, Cnb: 0.09, Cndr: 0.035, Cnr: -0.14, Cnda: -0.004, Cnp: -0.03, CYb: -0.7,
     vr: 110, vapp: 120, vy: 180, vcruise: 420, vne: 340, vs0: 92, vs1: 105, vfe: 200, vno: 300, ceiling: 13700, gLimit: 3.5, vsLimit: 4.0, mmo: 0.88,
     nose: [0, -1.45, -5.6], main: [1.6, -1.45, 0.6], wheelR: 0.33, compress: 0.12, steer: 35, brake: 0.5,
-    eye: [-0.45, 0.55, -5.0], len: 15.5, approachFlaps: 3, takeoffFlaps: 1, cruiseAlt: 9000,
+    rollRate: 42, eye: [-0.45, 0.55, -5.0], len: 15.5, approachFlaps: 3, takeoffFlaps: 1, cruiseAlt: 9000,
     model: { len: 15.5, rad: 0.95, wingY: -0.55, wingZ: 0.6, span: 15.6, cr: 3.0, ct: 1.2, sweep: 1.6, dihedral: 3, thick: 0.3, high: false,
       tailZ: 6.6, hspan: 5.6, hcr: 1.6, hct: 0.9, fin: 2.6, fcr: 2.6, fct: 1.6, ttail: true, engine: 'rear', canopy: 'jet',
       colors: ['#f6f7f9', '#1b4f9c', '#0d2240'], livery: 'cheat', reg: 'FS-SWJ', tc: [0.13, 0.1], camber: 0.015, washout: 2, winglet: 0.9, wingColor: '#e9ecf0' },
@@ -7322,7 +7322,7 @@ const PLANES = [
     Clb: -0.08, Clda: 0.085, Clp: -0.45, Clr: 0.08, Cnb: 0.1, Cndr: 0.04, Cnr: -0.15, Cnda: -0.004, Cnp: -0.03, CYb: -0.75,
     vr: 140, vapp: 138, vy: 250, vcruise: 450, vne: 350, vs0: 110, vs1: 140, vfe: 215, vno: 320, ceiling: 12000, gLimit: 2.5, vsLimit: 3.6, mmo: 0.82,
     nose: [0, -3.7, -12.6], main: [3.8, -3.7, 1.0], wheelR: 0.6, compress: 0.15, steer: 40, brake: 0.45,
-    eye: [-0.55, 1.15, -15.9], len: 37.6, approachFlaps: 5, takeoffFlaps: 2, cruiseAlt: 10500,
+    rollRate: 20, eye: [-0.55, 1.15, -15.9], len: 37.6, approachFlaps: 5, takeoffFlaps: 2, cruiseAlt: 10500,
     model: { len: 37.6, rad: 2.0, wingY: -1.1, wingZ: 0.2, span: 34, cr: 6.2, ct: 1.6, sweep: 7.5, dihedral: 5, thick: 0.6, high: false,
       tailZ: 15.5, hspan: 12.4, hcr: 3.6, hct: 1.6, fin: 6.0, fcr: 5.6, fct: 2.4, engine: 'wing', canopy: 'liner',
       colors: ['#f7f8fa', '#2a62c9', '#0f2a5c'], livery: 'tail', reg: 'FS-ALB', title: 'ALBATROSS', tc: [0.14, 0.1], camber: 0.02, washout: 3, winglet: 2.3, kink: [0.34, 0.6], wingColor: '#cfd4db', belly: true },
@@ -8071,6 +8071,11 @@ class Aircraft {
     this.trim = 0; this.brake = 0; this.park = false; this.lights = true; this.smoke = false; this.armed = def.hasSpoilers;
     this.ctl = { e: 0, a: 0, r: 0 };
     this.kInd = 1 / (Math.PI * (def.b * def.b / def.S) * def.e);
+    // How far the stick really moves the surfaces. The same stick would be far too violent at speed, so (like a
+    // flight-control computer or an aileron limiter) full back stick tops out near the plane's g limit, and full
+    // sideways stick at its roll rate. Slow, in the landing and take-off speeds, you get the whole stick.
+    this.kStickE = Math.abs(def.Cma) * (0.9 * def.gLimit - 1) * def.mass * G / (def.Cmde * def.CLa * def.S);
+    this.kStickA = (def.rollRate || 60) * DEG / (def.Clda / -def.Clp * 2 / def.b);
     const n = def.nose, m = def.main, a = Math.abs(m[2]), b = Math.abs(n[2]), W = def.mass * G;
     const mk = (r, load, nose, main) => ({ r: new THREE.Vector3(...r), load, nose, main, k: load / def.compress, c: 2 * 0.75 * Math.sqrt((load / def.compress) * load / G), m: load / G, gy: -1e9, water: false, hit: false });
     this.wheels = [mk(n, W * a / (a + b), true, false), mk(m, W * b / (2 * (a + b)), false, true), mk([-m[0], m[1], m[2]], W * b / (2 * (a + b)), false, true)];
@@ -8079,7 +8084,7 @@ class Aircraft {
     if (M.engine === 'wing') pts.push([M.span * 0.17, M.wingY - R * 0.55 - R * 0.48, M.wingZ - M.cr * 0.55], [-M.span * 0.17, M.wingY - R * 0.55 - R * 0.48, M.wingZ - M.cr * 0.55]);
     this.hard = pts.map(p => ({ r: new THREE.Vector3(...p), gy: -1e9, water: false }));
     this.crashed = null; this.onGround = true; this.airTime = 0; this.groundTime = 0; this.events = [];
-    this.t = 0; this.stall = 0; this.stallWarn = false; this.overstress = 0;
+    this.t = 0; this.stall = 0; this.buffet = 0; this.stallWarn = false; this.overstress = 0;
     // read-outs for the instruments and the game
     this.d = { ias: 0, tas: 0, gs: 0, alt: 0, agl: 0, vs: 0, hdg: 0, pitch: 0, bank: 0, aoa: 0, slip: 0, turn: 0, g: 1, mach: 0, lat: 0, lon: 0, groundH: 0, water: false, track: 0 };
     this._f = V3(); this._u = V3(); this._r = V3(); this._lastHdg = null;
@@ -8163,14 +8168,24 @@ class Aircraft {
       const Vd = Math.max(V, 14), p = -this.omega.z, qq = this.omega.x, r = -this.omega.y;
       const ph = p * d.b / (2 * Vd), qh = qq * d.c / (2 * Vd), rh = r * d.b / (2 * Vd), eff = 1 - 0.45 * stallBlend;
       const ac = clamp(alpha, -1.2, 1.2);
-      const Cm = d.Cm0 + d.Cma * ac + d.Cmde * this.ctl.e * eff + d.Cmq * qh + d.Cmtrim * this.trim + d.flapCm * flapF;
+      // the nose drops when the wing stalls, and the air over it shakes just before
+      const buffet = this.onGround ? 0 : smooth(aS - 3 * DEG, aS + 1 * DEG, alpha) * smooth(8, 22, V) * (1 - 0.6 * stallBlend);
+      this.buffet = buffet;
+      const Cm = d.Cm0 + d.Cma * ac + d.Cmde * this.ctl.e * eff + d.Cmq * qh + d.Cmtrim * this.trim + d.flapCm * flapF - 0.14 * Math.abs(d.Cma) * stallBlend
+        + buffet * 0.012 * (vnoise(t * 17, 2.3) - 0.5) * 2;
       let Cl = d.Clb * beta + d.Clda * this.ctl.a * eff + d.Clp * ph * (1 - 0.6 * stallBlend) + d.Clr * rh;
       const Cn = d.Cnb * beta + d.Cndr * this.ctl.r + d.Cnr * rh + d.Cnda * this.ctl.a + d.Cnp * ph;
       if (stallBlend > 0.02) Cl += stallBlend * 0.05 * (vnoise(t * 0.9, 7.7) - 0.5) * 2;
+      Cl += buffet * 0.008 * (vnoise(t * 13, 9.1) - 0.5) * 2;
       Mo.x += qbar * S * d.c * Cm; Mo.y -= qbar * S * d.b * Cn; Mo.z -= qbar * S * d.b * Cl;
       this.qbar = qbar;
-    } else { this.stall = 0; this.qbar = 0; }
+    } else { this.stall = 0; this.qbar = 0; this.buffet = 0; }
     this.alpha = alpha; this.beta = beta;
+    // propeller: its torque rolls the plane left and its slipstream swirls it left, most at full power and low speed
+    if (d.engine === 'prop' && this.engineOn && this.thrust > 0) {
+      const k = clamp(this.thrust / d.staticThrust, 0, 1.2) * (1 - smooth(25, 65, V)), sc = Math.sqrt(d.power / 100e3);
+      Mo.y += d.I[1] * 0.07 * sc * k; Mo.z += d.I[2] * 0.05 * sc * k;
+    }
     F.z -= (this.reverse && !this.onGround ? 0 : 1) * this.thrust;
     const gAero = F.y / (d.mass * G); // load on the wings only (for overstress)
     // to the world frame, plus gravity and the ground
@@ -8314,6 +8329,11 @@ class Aircraft {
     else { const M = Vms / atm.a, full = d.thrust * Math.pow(atm.rho / 1.225, 0.75) * (1 - 0.28 * M); const fr = clamp((T / full - 0.045) / 0.955, 0, 1); thr = clamp(Math.pow(fr, 1 / 1.5), 0, 1); }
     const trim = clamp(-(d.Cm0 + d.Cma * alpha + d.flapCm * flapF) / d.Cmtrim, -1, 1);
     return { alpha, thr, trim };
+  }
+  // pilot stick (-1..1) → what the surfaces get
+  stick(e, a) {
+    const q = Math.max(this.qbar || 0, 1), V = Math.max(this.d.tas, 20);
+    return { e: e * Math.min(1, this.kStickE / q), a: a * Math.min(1, this.kStickA / V) };
   }
   // put the engine straight at the throttle setting (no spool-up wait)
   settleEngine() {
@@ -8602,6 +8622,9 @@ const AP = {
     const aErr = this.alt - d.alt;
     let vsT = this.vsMode ? this.vs : Math.sign(aErr) * Math.min(vmax, Math.sqrt(2.4 * Math.abs(aErr)), Math.abs(aErr) / 3);
     if (this.altMode && Math.abs(this.alt - d.alt) < 15) vsT = (this.alt - d.alt) / 6;
+    // look after the speed: never climb into a stall, and do not dive past the speed limit
+    const kt = d.ias * KT, vlo = 1.25 * lerp(def.vs1, def.vs0, p.flap / def.flapMax), vhi = 0.93 * def.vne;
+    vsT = clamp(vsT, -Math.max(2, (vhi - kt) * 0.5), Math.max(-3, (kt - vlo) * 0.25));
     const rate = clamp(0.15 * G / Math.max(d.tas, 20) * RAD, 0.5, 2.5); // gentle pitch changes (about 0.15 g)
     this.thetaT = clamp(this.thetaT + clamp((vsT - d.vs) * 0.35, -rate, rate) * dt, -12, 18);
     const err = this.thetaT - d.pitch, q = p.omega.x * RAD;
@@ -8668,6 +8691,12 @@ const Cam = {
       camera.position.copy(this.fly.P); camera.up.set(0, 1, 0); camera.lookAt(pos);
       const dist = camera.position.distanceTo(pos);
       fov = clamp(2 * Math.atan(len * 1.6 / dist) * RAD * (1 + this.zoom / 60), 2, 60);
+    }
+    // buffet before a stall: the whole view shakes a little
+    if (p.buffet > 0.02) {
+      const a = p.buffet * (this.mode === 0 ? 0.035 : 0.06 + len * 0.004), t = performance.now() / 1000;
+      camera.position.addScaledVector(TMPR.set(1, 0, 0).applyQuaternion(camera.quaternion), (vnoise(t * 23, 1.1) - 0.5) * 2 * a);
+      camera.position.addScaledVector(TMPR.set(0, 1, 0).applyQuaternion(camera.quaternion), (vnoise(t * 29, 5.3) - 0.5) * 2 * a);
     }
     // keep outside cameras above the ground
     if (this.mode !== 0) {
@@ -10042,7 +10071,8 @@ function frame(now) {
         const ctl = { e: inp.e, a: inp.a, r: inp.r };
         const ap = AP.update(dt, p, Game.dest, inp.user);
         if (ap) { ctl.e = ap.e; ctl.a = ap.a; if (ap.thr != null) p.thr = ap.thr; }
-        if (settings.autorudder === 'on' && !inp.manualRudder) ctl.r = p.onGround ? ctl.a : clamp((p.beta || 0) * 5 + ctl.a * 0.15, -0.8, 0.8);
+        else { const s = p.stick(inp.e, inp.a); ctl.e = s.e; ctl.a = s.a; }
+        if (settings.autorudder === 'on' && !inp.manualRudder) ctl.r = p.onGround ? inp.a : clamp((p.beta || 0) * 5 + ctl.a * 0.15, -0.8, 0.8);
         if (Game.countdown <= 0) p.simulate(dt, ctl);
         World.follow(p.pos);
         Game.update(dt);
