@@ -64,6 +64,39 @@ const PLANES = [
 ];
 for (const p of PLANES) p.flapMax = p.flaps[p.flaps.length - 1] || 1;
 
+// Paint schemes to choose from, per plane: [base, accent, dark] colours and a pattern. The first is the plane's own.
+// Patterns: stripe, sunburst, cheat, tail, wave, checker, twotone, solid. All names and designs are made up.
+const PLANE_LIVERIES = {
+  trainer: [
+    { name: 'Classic', style: 'stripe', colors: ['#f4f5f7', '#c62828', '#1d3557'] },
+    { name: 'Sunrise', style: 'wave', colors: ['#fff3df', '#ff8a1f', '#8a1c5c'] },
+    { name: 'Flight school', style: 'checker', colors: ['#ffd23f', '#e8a400', '#15181d'] },
+    { name: 'Coastal', style: 'twotone', colors: ['#f1f8fb', '#2a86b5', '#0a3550'] },
+    { name: 'Night owl', style: 'stripe', colors: ['#232a33', '#18e0ff', '#9af2ff'] },
+  ],
+  aero: [
+    { name: 'Sunburst', style: 'sunburst', colors: ['#ffd23f', '#e63946', '#14213d'] },
+    { name: 'Redline', style: 'cheat', colors: ['#e8e9ec', '#d9202f', '#101319'] },
+    { name: 'Race checks', style: 'checker', colors: ['#f4f4f5', '#e63946', '#111317'] },
+    { name: 'Stealth', style: 'solid', colors: ['#1d2127', '#ff5a1f', '#ffb089'] },
+    { name: 'Glacier', style: 'wave', colors: ['#e9f6ff', '#2f9bff', '#0a2a63'] },
+  ],
+  bizjet: [
+    { name: 'Swift blue', style: 'cheat', colors: ['#f6f7f9', '#1b4f9c', '#0d2240'], wingColor: '#e9ecf0' },
+    { name: 'Executive', style: 'twotone', colors: ['#f4efe4', '#9b7a3c', '#3b2c14'], wingColor: '#ece6d8' },
+    { name: 'Black and gold', style: 'cheat', colors: ['#1a1d23', '#d8b24a', '#f5dd8c'], wingColor: '#262a31' },
+    { name: 'Crimson', style: 'wave', colors: ['#f6f7f9', '#cf2231', '#3d0a10'], wingColor: '#e9ecf0' },
+    { name: 'Emerald', style: 'solid', colors: ['#eef3f1', '#0f8a63', '#0a3d2d'], wingColor: '#dfe7e3' },
+  ],
+  liner: [
+    { name: 'Albatross', style: 'tail', colors: ['#f7f8fa', '#2a62c9', '#0f2a5c'], title: 'ALBATROSS', wingColor: '#cfd4db' },
+    { name: 'Solara', style: 'tail', colors: ['#fbf4ea', '#f06a1d', '#6b2a0c'], title: 'SOLARA', wingColor: '#d9d2c8' },
+    { name: 'Meridian', style: 'tail', colors: ['#f1f5f8', '#0e7c6b', '#073f37'], title: 'MERIDIAN', wingColor: '#cfd6da' },
+    { name: 'Graphite', style: 'twotone', colors: ['#f3f4f6', '#4a5360', '#1b1f26'], title: 'ALBATROSS', wingColor: '#bfc5cc' },
+  ],
+};
+const liveryOf = (id, i) => { const l = PLANE_LIVERIES[id] || []; return l[i] || l[0]; };
+
 const PlaneModel = (() => {
   const TAU = Math.PI * 2, hq = () => settings.quality !== 'low';
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -225,6 +258,13 @@ const PlaneModel = (() => {
       gg.beginPath(); gg.ellipse(u(c[0]), T(c[1]), Math.abs(u(c[0] + 7) - u(c[0])), T(0.045), 0, 0, TAU); gg.fill();
       gg.fillStyle = dark; band(gg, u, 150, 156, 0.02, 1, 0);
     });
+    if (m.livery === 'wave') side(g, (gg, u) => { gg.fillStyle = accent; band(gg, u, 99, 108, 0.02, 1, 42); gg.fillStyle = dark; band(gg, u, 110, 113, 0.02, 1, 58); gg.fillStyle = accent; band(gg, u, 94, 96.5, 0.02, 1, 26); });
+    if (m.livery === 'twotone') side(g, (gg, u) => { gg.fillStyle = accent; band(gg, u, 103, 182, 0.035, 1, 0); gg.fillStyle = dark; band(gg, u, 100.5, 103, 0.035, 1, 0); });
+    if (m.livery === 'solid') side(g, (gg, u) => { gg.fillStyle = accent; band(gg, u, 96, 99.5, 0.03, 1, 0); gg.fillStyle = dark; band(gg, u, 100.5, 101.5, 0.03, 1, 0); });
+    if (m.livery === 'checker') side(g, (gg, u) => {
+      const dth = 11, cell = dth / 360 * TAU * R / L; gg.fillStyle = accent; band(gg, u, 80, 82, 0.05, 1, 0); band(gg, u, 104, 106, 0.05, 1, 0);
+      gg.fillStyle = dark; for (let r = 0; r < 2; r++) for (let k = 0, t = 0.08; t < 0.97; k++, t += cell) if ((k + r) % 2) poly(gg, [[82 + r * dth, t], [82 + (r + 1) * dth, t], [82 + (r + 1) * dth, t + cell], [82 + r * dth, t + cell]], u);
+    });
     if (m.livery === 'cheat') side(g, (gg, u) => { gg.fillStyle = accent; band(gg, u, 92, 99, 0.02, 1, 30); gg.fillStyle = dark; band(gg, u, 100, 102.5, 0.02, 1, 30); });
     if (m.livery === 'tail') side(g, (gg, u) => { gg.fillStyle = accent; band(gg, u, 90, 96, 0.04, 0.97, 35); gg.fillStyle = dark; band(gg, u, 97, 99, 0.04, 0.97, 35); });
     // windows
@@ -315,8 +355,10 @@ const PlaneModel = (() => {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x2c3036, emissive: 0x0c0d0f, side: THREE.DoubleSide }));
   }
-  function build(def, colors) {
-    const m = { ...def.model, colors: colors || def.model.colors };
+  function build(def, liv) {
+    const set = Array.isArray(liv) ? { colors: liv } : liv || {};
+    const m = { ...def.model, colors: set.colors || def.model.colors };
+    if (!Array.isArray(liv) && liv) { m.livery = liv.style || m.livery; m.title = liv.title || m.title; m.wingColor = liv.wingColor; }
     const root = new THREE.Group(), parts = { gear: [], lights: {}, wheels: [], props: [], inside: [], outside: [] }, shadow = [];
     const L = m.len, R = m.rad, Q = hq();
     const lv = liveries(m);
@@ -509,8 +551,8 @@ const PlaneModel = (() => {
     vis(L.strobes[0], strobe, 0.8, 0.5); vis(L.strobes[1], strobe, 0.8, 0.5);
     vis(L.beacon, engine && (t % 1) < 0.12 ? 1 : 0, 0.5);
     // the landing light shines forward: bright when you look at it from ahead, a small spot from the side
-    const face = smooth(0.15, 0.9, -LV.copy(camera.position).sub(root.position).applyQuaternion(LQ.copy(root.quaternion).invert()).normalize().z);
-    vis(L.landing, on && low ? 0.2 + 0.8 * face : 0, 0.15);
+    const face = smooth(0.3, 0.95, -LV.copy(camera.position).sub(root.position).applyQuaternion(LQ.copy(root.quaternion).invert()).normalize().z);
+    vis(L.landing, on && low ? 0.08 + 0.92 * face : 0, 0.15);
     L.landing.scale.multiplyScalar(0.3 + 0.7 * face);
     if (parts.inCockpit) L.beacon.visible = L.landing.visible = false; // they would shine into the windscreen
   }
@@ -587,23 +629,24 @@ const PlaneEnv = (() => {
 // ---- smoke and trails: tyre smoke on touchdown, contrails up high, airshow smoke ----
 // The puffs live in the scene's local frame, as camera-facing quads drawn in one call.
 const PlaneFX = (() => {
-  const N = 8000, S = 11; // per puff: age, life, size0, size1, alpha, shade, drag, fade-in, spacing, spin, spread time
+  const N = 8000, S = 11, col = new Float32Array(N * 4); // per puff: age, life, size0, size1, alpha, shade, drag, fade-in, spacing, spin, spread time
   const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), info = new Float32Array(N * S);
   let head = 0, live = 0;
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
   const iPos = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3), iDat = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4);
-  iPos.setUsage(THREE.DynamicDrawUsage); iDat.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('iPos', iPos); geo.setAttribute('iDat', iDat); geo.instanceCount = 0;
+  const iCol = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4);
+  iPos.setUsage(THREE.DynamicDrawUsage); iDat.setUsage(THREE.DynamicDrawUsage); iCol.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('iPos', iPos); geo.setAttribute('iDat', iDat); geo.setAttribute('iCol', iCol); geo.instanceCount = 0;
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, lit: { value: new THREE.Color(1, 1, 1) } }]),
     vertexShader: `#include <common>
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
-attribute vec3 iPos; attribute vec4 iDat; varying vec2 vUv; varying float vA;
+attribute vec3 iPos; attribute vec4 iDat; attribute vec4 iCol; varying vec2 vUv; varying float vA; varying vec4 vC;
 void main() {
-  vUv = position.xy + 0.5; vA = iDat.y;
+  vUv = position.xy + 0.5; vA = iDat.y; vC = iCol;
   float c = cos(iDat.w), s = sin(iDat.w);
   vec4 mvPosition = modelViewMatrix * vec4(iPos, 1.0);
   mvPosition.xy += mat2(c, s, -s, c) * position.xy * iDat.x;
@@ -614,11 +657,11 @@ void main() {
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D map; uniform vec3 lit; varying vec2 vUv; varying float vA;
+uniform sampler2D map; uniform vec3 lit; varying vec2 vUv; varying float vA; varying vec4 vC;
 void main() {
   #include <logdepthbuf_fragment>
   vec4 t = texture2D(map, vUv);
-  gl_FragColor = vec4(lit * (0.9 + 0.1 * t.r), t.a * vA);
+  gl_FragColor = vec4(mix(lit * vC.rgb * (0.9 + 0.1 * t.r), vC.rgb, vC.a), t.a * vA);
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`,
@@ -628,11 +671,13 @@ void main() {
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.visible = false; mesh.name = 'smoke';
   scene.add(mesh);
 
+  const WHITE = [1, 1, 1, 0];
   function emit(x, y, z, vx, vy, vz, o, age = 0) {
     const i = head; head = (head + 1) % N;
     pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz;
     const f = info.subarray(i * S, i * S + S);
     f[0] = age; f[1] = o.life; f[2] = o.s0; f[3] = o.s1; f[4] = o.a; f[5] = o.shade ?? 1; f[6] = o.drag ?? 1; f[7] = o.fin ?? 0.05; f[8] = (o.sp ?? 0) * (o.dens ?? 1.8); f[9] = Math.random() * 6.2832; f[10] = o.tau ?? 2;
+    const c = o.col || WHITE; col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; col[i * 4 + 3] = c[3];
   }
   const rnd = s => (Math.random() * 2 - 1) * s;
   // a steady trail from one point on the plane: puffs every o.sp metres along the path flown
@@ -655,6 +700,18 @@ void main() {
   const SMOKE = { life: 28, s0: 1.3, s1: 10, a: 0.75, shade: 1, drag: 1.5, fin: 0.04, carry: 0.12, jit: 0.8, sp: 0.9, rise: 0.15, tau: 3 };
   const TYRE = { life: 4, s0: 0.9, a: 0.85, dens: 4, shade: 0.9, drag: 1.6, fin: 0.03, carry: 0.25, jit: 1.1, sp: 0.45, rise: 1.1, tau: 0.8 };
 
+  const VAPOUR = { life: 5, s0: 0.5, s1: 3.2, a: 0.55, shade: 1, drag: 1.2, fin: 0.1, carry: 0.02, jit: 0.15, sp: 0.5, tau: 1.2 };
+  const DUST = { life: 3.2, s0: 0.8, s1: 5, a: 0.5, drag: 1.4, fin: 0.05, carry: 0.2, jit: 1.4, sp: 0.5, rise: 0.9, tau: 0.9, col: [0.62, 0.52, 0.4, 0] };
+  const SPRAY = { life: 2.4, s0: 0.6, s1: 4.2, a: 0.7, drag: 1.3, fin: 0.03, carry: 0.15, jit: 1.8, sp: 0.4, rise: 2.4, tau: 0.6, col: [0.95, 0.98, 1, 0] };
+  const SPARK = { life: 0.85, s0: 0.42, s1: 0.2, a: 1, drag: 0.6, fin: 0, tau: 0.3, col: [1, 0.62, 0.18, 1] };
+  // sparks fly back from a part of the plane that scrapes the ground
+  const SV = new THREE.Vector3();
+  function sparks(pl, h, speed) {
+    SV.copy(h.r).applyQuaternion(pl.quat).add(pl.pos);
+    const n = Math.min(14, Math.ceil(speed * 0.12));
+    for (let i = 0; i < n; i++) emit(SV.x + rnd(0.3), SV.y + rnd(0.05), SV.z + rnd(0.3), pl.vel.x * 0.5 + rnd(4), 1 + Math.random() * 3.5, pl.vel.z * 0.5 + rnd(4), SPARK);
+  }
+
   // a wheel touched down: smoke for a moment, more for a fast or firm landing
   function touchdown(pl, w, gs, vs) {
     const k = smooth(14, 45, gs) * (0.55 + 0.45 * smooth(0.4, 2.5, -vs));
@@ -669,6 +726,16 @@ void main() {
       p.exhausts.forEach((e, i) => trail(pl, 'c' + i, e, k, o, dt));
     }
     if (p.tail) trail(pl, 'smoke', p.tail, pl.smoke && !pl.onGround ? 1 : 0, SMOKE, dt);
+    // wingtip vapour in a hard turn: the air is squeezed over the wing
+    if (p.lights && !pl.onGround) {
+      const g = d.g || 1, lim = pl.def.gLimit, k = smooth(Math.max(1.8, 0.42 * lim), Math.max(2.6, 0.75 * lim), g) * smooth(30, 70, d.ias);
+      trail(pl, 'v0', p.lights.red.position, k, VAPOUR, dt); trail(pl, 'v1', p.lights.green.position, k, VAPOUR, dt);
+    }
+    // dust off the grass and spray off the water
+    pl.wheels.forEach((w, i) => {
+      const ground = pl.onGround && w.hit && (w.water || !w.onRunway) && d.gs > 5;
+      trail(pl, 'd' + i, w.r, ground ? smooth(5, 28, d.gs) : 0, w.water ? { ...SPRAY, s1: 3 + M.len * 0.08 } : DUST, dt);
+    });
     for (const w of pl.wheels) {
       const s = w.smoke; if (!s) continue;
       const o = { ...TYRE, s1: 3 + M.len * 0.07, a: TYRE.a * s.k };
@@ -679,7 +746,7 @@ void main() {
   }
 
   function update(dt) {
-    const P = iPos.array, D = iDat.array;
+    const P = iPos.array, D = iDat.array, C = iCol.array;
     let m = 0;
     for (let i = 0; i < N; i++) {
       const j = i * S; if (info[j + 1] <= 0) continue;
@@ -693,12 +760,14 @@ void main() {
       const a = info[j + 4] * smooth(0, info[j + 7], age) * Math.pow(1 - k, 1.4) * (sp ? Math.min(1, sp / size) : 1);
       P[m * 3] = pos[i3]; P[m * 3 + 1] = pos[i3 + 1]; P[m * 3 + 2] = pos[i3 + 2];
       D[m * 4] = size; D[m * 4 + 1] = a; D[m * 4 + 2] = info[j + 5]; D[m * 4 + 3] = info[j + 9] + age * 0.05;
+      C[m * 4] = col[i * 4]; C[m * 4 + 1] = col[i * 4 + 1]; C[m * 4 + 2] = col[i * 4 + 2]; C[m * 4 + 3] = col[i * 4 + 3];
       m++;
     }
     live = m; geo.instanceCount = m; mesh.visible = m > 0;
     if (m) {
       iPos.clearUpdateRanges?.(); iPos.addUpdateRange?.(0, m * 3); iPos.needsUpdate = true;
       iDat.clearUpdateRanges?.(); iDat.addUpdateRange?.(0, m * 4); iDat.needsUpdate = true;
+      iCol.clearUpdateRanges?.(); iCol.addUpdateRange?.(0, m * 4); iCol.needsUpdate = true;
       mat.uniforms.lit.value.copy(cloudMats[0].color).multiplyScalar(1.1);
     }
   }
@@ -711,5 +780,5 @@ void main() {
     const pl = typeof Game !== 'undefined' && Game.plane;
     if (pl && pl._trails) for (const t of Object.values(pl._trails)) xf.point(t.p);
   });
-  return { plane, touchdown, update, clear, get live() { return live; } };
+  return { plane, touchdown, sparks, update, clear, get live() { return live; } };
 })();

@@ -9,9 +9,9 @@ const V3 = () => new THREE.Vector3();
 const X_AXIS = new THREE.Vector3(1, 0, 0), Y_AXIS = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, -1);
 
 class Aircraft {
-  constructor(def, colors) {
+  constructor(def, livery) {
     this.def = def;
-    const { root, parts } = PlaneModel.build(def, colors);
+    const { root, parts } = PlaneModel.build(def, livery);
     this.root = root; this.parts = parts; scene.add(root);
     this.pos = V3(); this.vel = V3(); this.quat = new THREE.Quaternion(); this.omega = V3();
     this.thr = 0; this.rpm = 0; this.n1 = 0; this.thrust = 0; this.engineOn = true; this.reverse = false;
@@ -210,6 +210,7 @@ class Aircraft {
         if (!h.scraped) this.events.push({ type: 'scrape' });
       }
       h.scraped = true;
+      if (speed > 4) PlaneFX.sparks(this, h, speed);
       contact = true;
     }
     if (contact) { this.groundTime += dt; if (this.groundTime > 0.15) this.airTime = 0; }

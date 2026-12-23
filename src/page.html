@@ -58,18 +58,19 @@
   <div id="credits">Imagery: Sentinel‑2 cloudless by EOX (Copernicus Sentinel data 2016) · Terrain: AWS Terrain Tiles · Roads, buildings, names: © OpenStreetMap contributors, OpenFreeMap, OpenMapTiles · Airports: OurAirports</div>
 </div>
 
+<div id="vignette"></div>
 <div id="bigmsg" hidden></div>
 
 <div id="loading" class="overlay"><div class="box"><div class="spinner"></div><div id="loadText">Loading the 3D engine…</div><div class="bar"><i id="loadBar"></i></div><button id="loadSkip" hidden>Start now</button></div></div>
 
 <div id="menu" class="overlay" hidden>
   <div class="menuwrap">
-    <header class="brand"><div class="logo">✈</div><h1>FLYING<br><span>SIMULATOR</span></h1><p>The real Earth: real mountains, oceans and cities from space photos, and 4,000+ real airports.</p></header>
+    <header class="brand"><div class="logo"><svg viewBox="0 0 24 24" width="54" height="54" aria-hidden="true"><path fill="currentColor" d="M12 1.5 13.6 8l8.4 4.6v2.2l-8.4-2.4-.5 5.9 2.6 1.9v1.6L12 20.6l-3.7 1.2v-1.6l2.6-1.9-.5-5.9L2 14.8v-2.2L10.4 8z"/></svg></div><h1>FLYING<br><span>SIMULATOR</span></h1><p>The real Earth: real mountains, oceans and cities from space photos, and 4,000+ real airports.</p></header>
     <div class="modes">
-      <button class="mode" data-mode="free"><b>Free flight</b><span>Take off anywhere on Earth. Pick a destination and fly there, or just explore.</span></button>
-      <button class="mode" data-mode="rings"><b>Rings</b><span>Fly through the rings in order, as fast as you can.</span></button>
-      <button class="mode" data-mode="landing"><b>Landing challenge</b><span>Start on final approach. Land softly, on the centre line, in the touchdown zone.</span></button>
-      <button class="mode" data-mode="race"><b>Race</b><span>Race three computer pilots through the gates.</span></button>
+      <button class="mode" data-mode="free"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><b>Free flight</b><span>Take off anywhere on Earth. Pick a destination and fly there, or just explore.</span></button>
+      <button class="mode" data-mode="rings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="4" ry="9"/><ellipse cx="12" cy="12" rx="2" ry="5" opacity=".55"/><path d="M2 12h3M19 12h3" /></svg><b>Rings</b><span>Fly through the rings in order, as fast as you can.</span></button>
+      <button class="mode" data-mode="landing"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l5 18H4z"/><path d="M12 6v2.5M12 11v3M12 16.5V19" /></svg><b>Landing challenge</b><span>Start on final approach. Land softly, on the centre line, in the touchdown zone.</span></button>
+      <button class="mode" data-mode="race"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V3"/><path d="M5 4h13l-2.5 4 2.5 4H5"/></svg><b>Race</b><span>Race three computer pilots through the gates.</span></button>
     </div>
     <div class="menurow"><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
     <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Roads, 3D buildings, forests and place names on the ground © OpenStreetMap contributors, from OpenFreeMap (OpenMapTiles schema) · Airports from OurAirports (public domain).</p>
@@ -79,7 +80,9 @@
 <div id="setup" class="overlay" hidden>
   <div class="sheet">
     <h2 id="setupTitle">Free flight</h2>
-    <section><h3>Aircraft</h3><div id="planeCards" class="cards"></div></section>
+    <section><h3>Aircraft</h3><div id="planeCards" class="cards"></div>
+      <div class="preview"><canvas id="planePrev" aria-label="Preview of the chosen plane. Drag to turn it."></canvas><span class="hint">Drag to turn it</span></div>
+      <div id="liveryRow" class="liveries"></div></section>
     <section><h3>Airport</h3>
       <div class="row"><input id="apSearch" type="search" autocomplete="off" placeholder="Search: airport, city, country or code (KSFO, London…)"><button id="apMapBtn">World map</button><button id="apRandom">Random</button></div>
       <div id="apResults" class="list"></div>

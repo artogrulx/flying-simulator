@@ -17,6 +17,7 @@ function applyQuality() {
   renderer.setPixelRatio(pixelScale);
   renderer.setSize(innerWidth, innerHeight, false);
   Terrain.setQuality(q);
+  document.body.classList.toggle('lowq', q === 'low'); // slow machines skip the screen-edge shading and the glass blur
 }
 applyQuality();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); applyQuality(); Events.emit('resize'); });
@@ -46,19 +47,41 @@ const skyMat = new THREE.ShaderMaterial({
   uniforms: {
     sunDir: { value: new THREE.Vector3(0, 1, 0) }, zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
     ground: { value: new THREE.Color(0.05, 0.06, 0.07) }, sunColor: { value: new THREE.Color(1, 0.95, 0.85) },
-    dip: { value: 0 }, night: { value: 0 }, cover: { value: 0 },
+    dip: { value: 0 }, night: { value: 0 }, cover: { value: 0 }, moonDir: { value: new THREE.Vector3(0, -1, 0) },
   },
   vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `uniform vec3 sunDir, zenith, horizon, ground, sunColor; uniform float dip, night, cover; varying vec3 vDir;
+  fragmentShader: `uniform vec3 sunDir, moonDir, zenith, horizon, ground, sunColor; uniform float dip, night, cover; varying vec3 vDir;
+    float hash3(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
     void main(){
       vec3 d = normalize(vDir); float h = d.y + dip;
       vec3 col = h > 0.0 ? mix(horizon, zenith, pow(clamp(h * 1.3, 0.0, 1.0), 0.5)) : mix(horizon, ground, clamp(-h * 4.0, 0.0, 1.0));
       float sd = max(dot(d, sunDir), 0.0), open = 1.0 - cover;
-      col += sunColor * (pow(sd, 6.0) * 0.18 + pow(sd, 60.0) * 0.35) * (0.3 + 0.7 * open);
+      col += sunColor * (pow(sd, 6.0) * 0.18 + pow(sd, 60.0) * 0.35 + pow(sd, 400.0) * 0.5) * (0.3 + 0.7 * open);
       col += sunColor * smoothstep(0.99955, 0.99975, sd) * 6.0 * open;
+      // twilight: a warm glow along the horizon under the sun, and a pink belt opposite it
+      float twi = smoothstep(0.32, 0.0, abs(sunDir.y - 0.03)) * step(-0.18, sunDir.y);
+      vec2 hz = normalize(d.xz + 1e-5), sz = normalize(sunDir.xz + 1e-5); float az = dot(hz, sz);
+      float band = exp(-abs(h) * 6.5) * step(-0.02, h);
+      col += vec3(1.0, 0.5, 0.22) * pow(max(az, 0.0), 3.0) * band * twi * (0.45 + 0.4 * open);
+      col += vec3(0.55, 0.3, 0.5) * pow(max(-az, 0.0), 2.0) * exp(-abs(h) * 4.5) * step(0.0, h) * twi * 0.22 * open;
       if (night > 0.01 && h > 0.0) {
-        vec3 p = floor(d * 380.0); float r = fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-        col += vec3(smoothstep(0.9975, 1.0, r)) * night * open * 1.4;
+        vec3 p = floor(d * 380.0); float r = hash3(p);
+        vec3 tint = mix(vec3(1.0, 0.82, 0.7), vec3(0.72, 0.85, 1.0), fract(r * 91.7));
+        col += tint * smoothstep(0.9975, 1.0, r) * (0.6 + 0.8 * fract(r * 53.1)) * night * open * 1.5;
+        // the Milky Way: a soft band of faint light with dark lanes
+        vec3 ax = normalize(vec3(0.35, 0.8, 0.5)); float mw = exp(-pow(dot(d, ax) * 4.2, 2.0));
+        float cl = vn(d * 9.0) * 0.6 + vn(d * 22.0) * 0.4;
+        col += vec3(0.5, 0.55, 0.75) * mw * smoothstep(0.25, 0.9, cl) * 0.11 * night * open * smoothstep(0.0, 0.15, h);
+        // the Moon, with a halo and a few dark patches
+        float md = dot(d, moonDir);
+        if (md > 0.9) {
+          float disc = smoothstep(0.99965, 0.99975, md), maria = 0.78 + 0.22 * vn(d * 260.0);
+          col += vec3(0.92, 0.94, 1.0) * disc * maria * 1.6 * open;
+          col += vec3(0.55, 0.65, 0.9) * (pow(max(md, 0.0), 350.0) * 0.4 + pow(max(md, 0.0), 40.0) * 0.05) * night * open;
+        }
       }
       gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
@@ -175,6 +198,40 @@ function setWeather(name, windName, rng = Math.random) {
 }
 Events.on('rebase', xf => { for (const g of clouds.children) xf.point(g.position); });
 
+// ---- sun glare: a bright bloom and a chain of soft rings across the view when you look towards the sun ----
+const Flare = (() => {
+  const mk = draw => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const soft = mk(g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  const ring = mk(g => { const r = g.createRadialGradient(64, 64, 30, 64, 64, 62); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.7, 'rgba(255,255,255,.5)'); r.addColorStop(0.85, 'rgba(255,255,255,.12)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  const hex = mk(g => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; g.lineTo(64 + Math.cos(a) * 52, 64 + Math.sin(a) * 52); } g.closePath(); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.stroke(); });
+  const els = [
+    { t: 0, tex: soft, size: 0.5, a: 0.55, c: [1, 0.9, 0.7] }, { t: 0, tex: soft, size: 0.14, a: 0.9, c: [1, 1, 0.95] },
+    { t: 0.4, tex: hex, size: 0.045, a: 0.28, c: [1, 0.8, 0.5] }, { t: 0.7, tex: ring, size: 0.12, a: 0.3, c: [0.6, 0.85, 1] },
+    { t: 1.0, tex: soft, size: 0.07, a: 0.35, c: [1, 0.75, 0.45] }, { t: 1.35, tex: hex, size: 0.09, a: 0.2, c: [0.6, 1, 0.8] },
+    { t: 1.75, tex: ring, size: 0.24, a: 0.16, c: [1, 0.7, 0.55] }, { t: 2.1, tex: soft, size: 0.13, a: 0.18, c: [0.7, 0.8, 1] },
+  ].map(e => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: e.tex, color: new THREE.Color().setRGB(...e.c), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    s.renderOrder = 60; s.visible = false; s.frustumCulled = false; scene.add(s); return { ...e, s };
+  });
+  const v = new THREE.Vector3(), q = new THREE.Quaternion(), D = 600;
+  let level = 0;
+  function update(dt, el, open) {
+    v.copy(Env.sunDir).applyQuaternion(q.copy(camera.quaternion).invert());
+    const tf = Math.tan(camera.fov * Math.PI / 360), nx = v.z < -0.02 ? v.x / -v.z / (tf * camera.aspect) : 9, ny = v.z < -0.02 ? v.y / -v.z / tf : 9;
+    const edge = 1 - smooth(0.9, 1.6, Math.max(Math.abs(nx), Math.abs(ny)));
+    const want = edge * smooth(-1.5, 3, el) * open * (1 - Env.whiteout) * (Env.raining ? 0.4 : 1);
+    level += (want - level) * (1 - Math.exp(-dt * 6));
+    for (const e of els) {
+      e.s.visible = level > 0.01;
+      if (!e.s.visible) continue;
+      const k = 1 - e.t; v.set(nx * k * tf * camera.aspect, ny * k * tf, -1).normalize().multiplyScalar(D).applyQuaternion(camera.quaternion).add(camera.position);
+      e.s.position.copy(v); e.s.scale.setScalar(e.size * 2 * D * tf);
+      e.s.material.opacity = Math.min(1, e.a * level * (e.t === 0 ? 1 : 0.5 + 0.5 * Math.min(1, Math.hypot(nx, ny))));
+    }
+  }
+  return { update };
+})();
+
 let flashTimer = 5;
 function updateEnv(dt, camAlt, groundAlt) {
   Env.time = (Env.time + dt / 3600 + 24) % 24;
@@ -190,6 +247,7 @@ function updateEnv(dt, camAlt, groundAlt) {
   skyMat.uniforms.horizon.value.lerp(tmpC, gray * 0.7).multiplyScalar(dim);
   skyMat.uniforms.cover.value = above ? 0 : W.layer ? 0.9 : W.cover * 0.3;
   skyMat.uniforms.sunDir.value.copy(Env.sunDir);
+  skyMat.uniforms.moonDir.value.set(-Env.sunDir.x + 0.28, -Env.sunDir.y * 0.9 + 0.12, -Env.sunDir.z + 0.2).normalize();
   skyMat.uniforms.night.value = Env.night = smooth(-4, -14, el);
   skyMat.uniforms.dip.value = Math.sqrt(2 * Math.max(camAlt, 0) / R_EARTH);
   // lightning
@@ -255,6 +313,7 @@ function updateEnv(dt, camAlt, groundAlt) {
     rain.material.opacity = 0.18 + 0.1 * W.rain;
   }
   sky.position.copy(cp);
+  Flare.update(dt, el, 1 - skyMat.uniforms.cover.value);
 }
 
 // wind at a height, with gusts and turbulence (m/s, in the local frame)

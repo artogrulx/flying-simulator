@@ -22,6 +22,12 @@ There are four planes: a trainer, an aerobatic plane, a business jet and an airl
 - From the cockpit you see the window frames, the nose and the wings.
 - The tyres smoke when you touch down, and the jets leave contrails above about 7,600 m.
 - Press **O** (or the SMOKE button) for airshow smoke.
+- **Paint schemes:** pick one for each plane in the setup screen (four or five each, like *Solara*, *Black and gold* or *Race checks*). A live 3D preview turns slowly, and you can drag it round to look at the plane from every side. All names and designs are made up.
+- **More effects:** thin vapour trails stream off the wingtips in a hard turn, a belly or tail scrape throws sparks, and wheels kick up dust on grass and spray on water.
+
+**The sky:** at sunset a warm glow spreads along the horizon, with a pink belt opposite the sun. Looking towards the sun gives a bright glare with a chain of lens rings. At night there is a Moon with a halo, coloured stars and a faint Milky Way.
+
+**Menus:** a livelier main menu over the moving scenery, a sleeker look for the buttons and panels, and a result screen with a grade, stars and a green or red glow.
 
 **The ground** is the real Earth: satellite photos on real heights. Near the plane the terrain gets finer (down to about 20 m between height points), and a fine grain keeps it from looking flat up close.
 

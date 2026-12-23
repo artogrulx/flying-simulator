@@ -19,7 +19,7 @@ const Game = {
     Env.time = setup.time; Env.baseElev = ap.elev;
     Env.windDir = wrap360(end.hdg + rand(-35, 35));
     // the plane
-    const p = this.plane = new Aircraft(def);
+    const p = this.plane = new Aircraft(def, liveryOf(def.id, (setup.livery || {})[def.id] | 0));
     p.root.visible = false;
     const thr = Airports.threshold(end);
     World.setOrigin(thr.lat, thr.lon);
@@ -358,7 +358,8 @@ const Game = {
       const grade = L.total >= 90 ? 'A+' : L.total >= 80 ? 'A' : L.total >= 70 ? 'B' : L.total >= 55 ? 'C' : L.total >= 40 ? 'D' : 'E';
       const m = settings.units === 'metric';
       Sound.win();
-      showResult('Landed!', `<div class="big">${L.total} / 100 · ${grade}</div><div class="score">
+      const stars = Math.max(0, Math.min(5, Math.round(L.total / 20)));
+      showResult('Landed!', `<div class="grade"><span class="g">${grade}</span><div><div class="stars">${'★'.repeat(stars)}<i>${'★'.repeat(5 - stars)}</i></div><div class="pts">${L.total} / 100</div></div></div><div class="score">
         <span>Softness (${m ? (L.fpm / FPM).toFixed(1) + ' m/s' : Math.round(L.fpm) + ' ft/min'})</span><b>${Math.round(L.parts[0])} / 40</b>
         <span>Centre line (${Math.abs(L.cross).toFixed(1)} m ${L.cross > 0 ? 'right' : 'left'})</span><b>${Math.round(L.parts[1])} / 25</b>
         <span>Touchdown point (${Math.round(L.fromThr)} m past the threshold)</span><b>${Math.round(L.parts[2])} / 25</b>

@@ -34,6 +34,7 @@ let bigTimer = 0;
 function bigMsg(text, ms = 800) { const el = $('bigmsg'); el.textContent = text; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(bigTimer); bigTimer = setTimeout(() => { el.hidden = true; }, ms); }
 function showResult(title, html, opt = {}) {
   $('resTitle').textContent = title; $('resBody').innerHTML = html;
+  $('result').querySelector('.sheet').className = 'sheet small ' + (opt.kind || (/^(Crash|Off the)/.test(title) ? 'bad' : 'good'));
   $('resRetry').hidden = !opt.retry; $('resFly').hidden = !opt.fly;
   openOverlay('result');
 }
@@ -79,11 +80,57 @@ $('helpClose').onclick = backOverlay;
 // ---------- flight setup ----------
 const MODE_TITLES = { free: 'Free flight', rings: 'Rings', landing: 'Landing challenge', race: 'Race' };
 const MIN_RWY = { trainer: 350, aero: 350, bizjet: 1100, liner: 1800 };
-const setup = Object.assign({ plane: 'trainer', airport: 'KSFO', runway: '', start: 'runway', dest: '', time: 13, weather: 'few', wind: 'light', mode: 'free' }, store.get('setup', {}));
+const setup = Object.assign({ livery: {}, plane: 'trainer', airport: 'KSFO', runway: '', start: 'runway', dest: '', time: 13, weather: 'few', wind: 'light', mode: 'free' }, store.get('setup', {}));
 const fmtLen = m => settings.units === 'metric' ? `${Math.round(m).toLocaleString()} m` : `${Math.round(m * FT).toLocaleString()} ft`;
 const pad3 = n => String(Math.round(wrap360(n)) % 360).padStart(3, '0');
 const apLine = ap => `<b>${ap.ident}</b> ${esc(ap.name)} <small>${esc(ap.city ? ap.city + ', ' : '')}${esc(ap.cc)}</small>`;
 
+// ---- a live 3D preview of the chosen plane: drawn by the game's own renderer, then copied into a small canvas ----
+const PlanePreview = (() => {
+  const cv = $('planePrev'), g2 = cv.getContext('2d');
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 2, 0.1, 400);
+  sc.add(new THREE.HemisphereLight(0xcfe4ff, 0x4a4036, 0.9));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.3); sun.position.set(-0.7, 0.9, 0.6); sc.add(sun);
+  const bg = document.createElement('canvas'); bg.width = 4; bg.height = 256; { const g = bg.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#24507d'); gr.addColorStop(1, '#9fc3e6'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); }
+  const bgTex = new THREE.CanvasTexture(bg); bgTex.colorSpace = THREE.SRGBColorSpace; sc.background = bgTex;
+  const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.65)'); r.addColorStop(0.6, 'rgba(0,0,0,.3)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  const floor = new THREE.Group(), disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x39434f })), rim = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb84d }));
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false })); shade.position.y = 0.01; rim.position.y = 0.012;
+  floor.add(disc, rim, shade); sc.add(floor);
+  let key = '', cur = null, def = null, yaw = 2.5, pitch = 0.2, drag = null, idle = 0, size = 10;
+  const dispose = () => { if (cur) { sc.remove(cur.root); PlaneModel.dispose(cur.root); cur = null; } };
+  function show(id, idx) {
+    const k = id + ':' + idx; if (k === key) return; key = k;
+    dispose(); def = PLANES.find(p => p.id === id); if (!def) return;
+    cur = PlaneModel.build(def, liveryOf(id, idx));
+    cur.parts.cockpit(false); cur.root.position.y = -def.main[1] + 0.02; sc.add(cur.root);
+    size = Math.max(def.model.len, def.model.span); floor.scale.setScalar(size * 0.72);
+    PlaneModel.lights(cur.root, cur.parts, true, 0.03, true, true, false);
+  }
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag.x) * 0.012; pitch = clamp(pitch + (e.clientY - drag.y) * 0.006, -0.1, 0.75); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
+  const up = () => { drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const vp = new THREE.Vector4(), tgt = new THREE.Vector3();
+  function draw(now, dt) {
+    if (!cur) return;
+    const pr = renderer.getPixelRatio(), w = Math.round(cv.clientWidth), h = Math.round(cv.clientHeight);
+    if (w < 8 || h < 8) return;
+    if (cv.width !== Math.round(w * pr) || cv.height !== Math.round(h * pr)) { cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); }
+    idle += dt; if (!drag && idle > 1.5) yaw += dt * 0.45;
+    const m = def.model; PlaneModel.spin(cur.parts, 1100, dt); for (const f of cur.parts.fans || []) f.rotation.z += dt * 6;
+    PlaneEnv.update(now); sc.environment = scene.environment;
+    cam.aspect = w / h; cam.fov = 28; cam.updateProjectionMatrix();
+    const tf = Math.tan(cam.fov * Math.PI / 360), r = Math.max(0.24 * size / (0.55 * tf), 0.5 * size / (0.65 * tf * cam.aspect)) + size * 0.05;
+    tgt.set(0, m.rad * 0.5 + (m.fin || 0) * 0.3, m.len * 0.02);
+    cam.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * r, tgt.y + Math.sin(pitch) * r + 0.2, tgt.z + Math.cos(yaw) * Math.cos(pitch) * r); cam.lookAt(tgt);
+    renderer.getViewport(vp); const st = renderer.getScissorTest();
+    renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.setScissorTest(true);
+    renderer.render(sc, cam);
+    g2.drawImage(renderer.domElement, 0, renderer.domElement.height - h * pr, w * pr, h * pr, 0, 0, cv.width, cv.height);
+    renderer.setViewport(vp); renderer.setScissorTest(st);
+  }
+  return { show, draw, dispose };
+})();
 function openSetup(mode) {
   setup.mode = mode;
   $('setupTitle').textContent = MODE_TITLES[mode];
@@ -97,7 +144,11 @@ function openSetup(mode) {
 }
 function renderPlanes() {
   $('planeCards').innerHTML = PLANES.map(p => `<button class="card${p.id === setup.plane ? ' sel' : ''}" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.kind)}</span><small>${esc(p.desc)}</small></button>`).join('');
+  const list = PLANE_LIVERIES[setup.plane] || [], cur = (setup.livery[setup.plane] | 0) % list.length;
+  $('liveryRow').innerHTML = list.map((l, i) => `<button class="sw${i === cur ? ' sel' : ''}" data-i="${i}" title="${esc(l.name)}"><i style="background:linear-gradient(135deg,${l.colors[0]} 0 38%,${l.colors[1]} 38% 72%,${l.colors[2]} 72%)"></i>${esc(l.name)}</button>`).join('');
+  PlanePreview.show(setup.plane, cur);
 }
+$('liveryRow').addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; setup.livery[setup.plane] = +b.dataset.i; renderPlanes(); });
 $('planeCards').addEventListener('click', e => { const b = e.target.closest('.card'); if (!b) return; setup.plane = b.dataset.id; renderPlanes(); chooseAirport(setup.airport); });
 function chooseAirport(ident) {
   const ap = Airports.byIdent.get(ident) || Airports.byIdent.get('KSFO') || Airports.list[0];
@@ -560,6 +611,7 @@ function frame(now) {
   AirportScene.update(t, camera.position, camGeo);
   updateEnv(Game.state === 'flying' && top ? 0 : dt * (Game.state === 'flying' ? +settings.rate || 1 : 1), camGeo.h, Terrain.heightAt(camGeo.lat, camGeo.lon).h);
   earth.matrixWorldNeedsUpdate = true;
+  if (top === 'setup') PlanePreview.draw(t, dt);
   renderer.render(scene, camera);
   Panel.draw(Game.state === 'flying' ? p : null, Game);
   Sound.update(Game.state === 'flying' ? p : null, !!top);
@@ -586,4 +638,4 @@ if (quick && MODE_TITLES[quick]) {
   if (params.has('auto')) $('setupGo').click();
 } else showOnly('menu');
 requestAnimationFrame(frame);
-if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
+if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, showResult, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
