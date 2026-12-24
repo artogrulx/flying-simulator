@@ -86,6 +86,20 @@ While Google's 3D is shown, the game hides its own photos, roads, buildings and 
 
 You can set the time of day (the sun is placed for the real place and date), the weather (clear, clouds, overcast, rain, thunderstorm, fog) and the wind. You can also change these during a flight from the pause menu.
 
+## The native Windows program (early version)
+
+A second Windows program, written from scratch in Rust with no web engine inside: `native/`. It draws with DirectX 12 (Vulkan if that is all the computer has) through wgpu and uses egui for the menu and the instruments. It is small (an installer of about 5 MB) and starts in a moment.
+
+- Installer: https://flying-simulator.onrender.com/downloads/native/Flying-Simulator-Native-Setup.exe. It asks where to put the game, makes shortcuts, and can be removed from Windows Settings.
+- Updates: the program asks `https://flying-simulator.onrender.com/downloads/native/latest.json` for a newer version, downloads it, checks its SHA-256 and installs it when the game is closed (or right away with the "Restart and update" button). It never fetches anything from GitHub.
+- GPU: the installer sets the Windows graphics preference to "High performance", and the program asks for the fastest graphics card it can find. All CPU cores load map tiles in parallel and the tiles are cached on disk, so a second start is quick.
+- What it has: the four planes with the same flight model as the web version (same numbers, same tests), real satellite photos and heights for the whole world, 4,484 airports with their real runways, free flight and landing challenge, chase, cockpit, orbit and fly-by cameras, wind, turbulence, time of day, autopilot, keyboard and game controllers.
+- What it does not have yet: sound, rings and race modes, buildings and roads, Google 3D, chat. The web version and the first Windows program (`desktop/`) still have those.
+
+How much of it is verified: the flight code has unit tests (`cd native && cargo test --release`), and the whole program was run on Linux with software Vulkan, with screenshots checked by eye, including a scripted take-off. The Windows exe is cross-compiled from Linux (`python3 tools/build_native.py`); it has **not** been run on Windows or on a real graphics card, and the installer has not been run either. The installer is not signed with a certificate, so Windows SmartScreen warns on the first run ("More info", then "Run anyway"). If something goes wrong the program shows a message and writes `%LOCALAPPDATA%\FlyingSimulator\log.txt`.
+
+Command-line options for testing: `--shot out.png --after 120 --airport LSZH --plane 2 --hour 9 --view 1 --start air|final --quality 0-3 --menu --script takeoff --selftest`.
+
 ## Controls
 
 The keys follow the usual desktop flight-sim layout:

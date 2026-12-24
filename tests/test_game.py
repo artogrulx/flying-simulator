@@ -179,6 +179,52 @@ class ChatCopy(unittest.TestCase):
         self.assertEqual(build.chat_server("http://localhost:8080/"), "http://localhost:8080")
 
 
+class NativeProgram(unittest.TestCase):
+    """The native Windows program (Rust): the pieces around the code. The code's own tests run with `cargo test` in native/."""
+    NATIVE = ROOT / "native"
+
+    def test_update_list_matches_the_installer(self):
+        import hashlib, json
+        down = ROOT / "public" / "downloads" / "native"
+        info = json.loads((down / "latest.json").read_text(encoding="utf-8"))
+        version = re.search(r'^version\s*=\s*"([^"]+)"', (self.NATIVE / "Cargo.toml").read_text(encoding="utf-8"), re.M).group(1)
+        self.assertEqual(info["version"], version, "latest.json is for another version than native/Cargo.toml: run python3 tools/build_native.py")
+        data = (down / info["file"]).read_bytes()
+        self.assertEqual(hashlib.sha256(data).hexdigest(), info["sha256"], "the installer changed without latest.json: run python3 tools/build_native.py")
+        self.assertEqual(len(data), info["size"])
+        self.assertLess(len(data), 95_000_000, "GitHub refuses files over 100 MB")
+        self.assertEqual(data[:2], b"MZ")
+
+    def test_installer_asks_where_to_install_and_can_uninstall(self):
+        nsi = (self.NATIVE / "installer" / "installer.nsi").read_text(encoding="utf-8")
+        for needle in ("MUI_PAGE_DIRECTORY", "WriteUninstaller", "GpuPreference=2", "/UPDATE", "RequestExecutionLevel user", "QuietUninstallString"):
+            self.assertIn(needle, nsi)
+
+    def test_no_secrets_and_no_chat_server_in_the_native_code(self):
+        bad = re.compile("|".join(["X-Chat" + "-Client", "messaging" + "-app", "AI" + r"za[0-9A-Za-z_-]{20}", "@" + "gmail"]), re.I)
+        for path in list((self.NATIVE / "src").glob("*")) + [self.NATIVE / "Cargo.toml", self.NATIVE / "build.rs"]:
+            self.assertIsNone(bad.search(path.read_text(encoding="utf-8", errors="ignore")), f"{path}")
+
+    def test_the_lock_file_is_kept_so_builds_repeat(self):
+        self.assertTrue((self.NATIVE / "Cargo.lock").exists())
+
+    def test_updates_only_come_from_the_games_own_site(self):
+        src = (self.NATIVE / "src" / "update.rs").read_text(encoding="utf-8")
+        self.assertIn("https://flying-simulator.onrender.com/downloads/native", src)
+        self.assertNotIn("github", src.lower())
+
+    def test_every_plane_has_the_same_numbers_as_the_web_version(self):
+        # the numbers that make the planes fly must be the same in both versions
+        js = (ROOT / "src" / "06-aircraft.js").read_text(encoding="utf-8")
+        rs = (self.NATIVE / "src" / "planes.rs").read_text(encoding="utf-8")
+        f = lambda x: x if "." in x else x + ".0"
+        for m in re.finditer(r"mass: ([\d.e]+), S: ([\d.]+), b: ([\d.]+), c: ([\d.]+)", js):
+            mass, area, span, chord = m.groups()
+            self.assertIn(f"mass: {f(mass)}, s: {f(area)}, b: {f(span)}, c: {f(chord)}", rs)
+        for rr in ("45.0", "360.0", "42.0", "20.0"):
+            self.assertIn(f"roll_rate: {rr}", rs)
+
+
 class NoPrivateData(unittest.TestCase):
     def test_no_emails_or_secrets(self):
         email = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(com|net|org|io|dev|edu|co)\b")

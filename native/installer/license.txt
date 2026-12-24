@@ -1,0 +1,19 @@
+FLYING SIMULATOR - LICENCE AND CREDITS
+
+Flying Simulator is free to use. It is provided "as is", with no promise that it is right for any particular purpose. It is a game: please do not use it to learn to fly, or to fly, a real aircraft.
+
+The program updates itself in the background, like a web browser does. It looks for a new version when it starts and every few hours, downloads it quietly, and installs it when you close the game. It only talks to the game's own website for this. It sends nothing about you except what every web request does (your internet address).
+
+This program includes free software, used under the licences of its makers:
+  - three.js (MIT licence): 3D drawing.
+  - 3D Tiles Renderer (Apache licence 2.0): Google Photorealistic 3D cities, if you turn them on with your own key.
+  - Draco (Apache licence 2.0): compressed 3D models.
+  - Electron and Chromium (MIT and BSD licences): the window and graphics engine under the game. Their full licence texts are in the program folder (LICENSE.electron.txt and LICENSES.chromium.html).
+
+The world comes from the internet while you play:
+  - Satellite photos: Sentinel-2 cloudless by EOX IT Services GmbH. Contains modified Copernicus Sentinel data 2016 (CC BY 4.0).
+  - Roads, buildings, forests and place names: (c) OpenStreetMap contributors (ODbL), as vector tiles from OpenFreeMap in the OpenMapTiles layout.
+  - Heights: AWS Terrain Tiles (Mapzen terrarium format), from SRTM, GMTED, ETOPO1, USGS NED and other public sources.
+  - Optional: Google Photorealistic 3D Tiles, with a Google Maps API key of your own. Google's terms apply, and Google may charge for its use.
+
+By installing you agree to these terms.
