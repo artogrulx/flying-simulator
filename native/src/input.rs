@@ -5,8 +5,13 @@ use gilrs::{Axis, Button, EventType, Gilrs};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action { Gear, FlapsUp, FlapsDown, FlapsSet(usize), Spoilers, Park, Ap, Lights, View(i32), Pause, Restart, Engine, Reverse }
 
+/// what a controller does in the menus
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Nav { Up, Down, Left, Right, Accept, Back, X, Y, Start }
+
 #[derive(Default)]
 pub struct Input {
+    pub nav: Vec<Nav>,
     pub e: f64, pub a: f64, pub r: f64, pub brake: bool,
     pub throttle_step: f64,       // per second, -1..1 (held keys and triggers)
     pub throttle_set: Option<f64>,
@@ -77,7 +82,21 @@ impl InputState {
 
         if let Some(g) = &mut self.gilrs {
             while let Some(ev) = g.next_event() {
-                if let EventType::ButtonPressed(b, _) = ev.event {
+                if let EventType::ButtonPressed(b, _) | EventType::ButtonRepeated(b, _) = ev.event {
+                    let repeat = matches!(ev.event, EventType::ButtonRepeated(..));
+                    match b {
+                        Button::DPadUp => o.nav.push(Nav::Up),
+                        Button::DPadDown => o.nav.push(Nav::Down),
+                        Button::DPadLeft => o.nav.push(Nav::Left),
+                        Button::DPadRight => o.nav.push(Nav::Right),
+                        Button::South if !repeat => o.nav.push(Nav::Accept),
+                        Button::East if !repeat => o.nav.push(Nav::Back),
+                        Button::West if !repeat => o.nav.push(Nav::X),
+                        Button::North if !repeat => o.nav.push(Nav::Y),
+                        Button::Start if !repeat => o.nav.push(Nav::Start),
+                        _ => {}
+                    }
+                    if repeat { continue; }
                     match b {
                         Button::East => o.actions.push(Action::FlapsDown),
                         Button::West => o.actions.push(Action::FlapsUp),

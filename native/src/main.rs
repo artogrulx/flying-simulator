@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod achievements;
 mod airports;
 mod app;
 mod autopilot;
@@ -11,6 +12,7 @@ mod physics;
 mod planes;
 mod render;
 mod settings;
+mod steam;
 mod terrain;
 mod update;
 
@@ -35,6 +37,7 @@ fn parse_args() -> app::Args {
             "--size" => { if let Some(s) = next(i) { let p: Vec<f32> = s.split('x').filter_map(|x| x.parse().ok()).collect(); if p.len() == 2 { a.size = Some((p[0], p[1])); } } i += 1; }
             "--wait-tiles" => a.wait_tiles = true,
             "--menu" => a.menu = true,
+            "--fullscreen" => a.fullscreen = true,
             "--selftest" => a.selftest = true,
             "--script" => { a.script = next(i); i += 1; }
             _ => {}
@@ -46,7 +49,9 @@ fn parse_args() -> app::Args {
 
 fn main() {
     diag::install_panic_hook();
-    let args = parse_args();
+    if steam::relaunch_through_steam() { return; }
+    let mut args = parse_args();
+    if args.shot.is_none() && !args.selftest && (settings::Settings::load().fullscreen || steam::on_deck_env()) { args.fullscreen = true; }
     let (w, h) = args.size.unwrap_or((1600.0, 900.0));
     let mut wgpu_cfg = egui_wgpu::WgpuConfiguration::default();
     wgpu_cfg.surface.desired_maximum_frame_latency = Some(1);
@@ -64,7 +69,7 @@ fn main() {
         }));
     }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default().with_inner_size([w, h]).with_min_inner_size([960.0, 540.0]).with_title("Flying Simulator"),
+        viewport: eframe::egui::ViewportBuilder::default().with_inner_size([w, h]).with_fullscreen(args.fullscreen).with_min_inner_size([960.0, 540.0]).with_title("Flying Simulator"),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: wgpu_cfg,
         ..Default::default()

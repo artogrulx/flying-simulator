@@ -225,6 +225,63 @@ class NativeProgram(unittest.TestCase):
             self.assertIn(f"roll_rate: {rr}", rs)
 
 
+class SteamVersion(unittest.TestCase):
+    """The Steam version of the native game: its scripts, its achievements and the rules it has to follow."""
+    STEAM = ROOT / "steam"
+    NATIVE = ROOT / "native"
+
+    def test_achievements_in_the_guide_match_the_code(self):
+        code = re.findall(r'Def \{ id: "([A-Z_]+)", title: "([^"]+)", text: "([^"]+)" \}', (self.NATIVE / "src" / "achievements.rs").read_text(encoding="utf-8"))
+        guide = (self.STEAM / "ACHIEVEMENTS.md").read_text(encoding="utf-8")
+        self.assertEqual(len(code), 9)
+        for ident, title, text in code:
+            self.assertIn(f"| `{ident}` | {title} | {text} |", guide)
+
+    def test_steam_is_a_feature_and_not_the_default(self):
+        cargo = (self.NATIVE / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertRegex(cargo, r"(?m)^steam = \[\"dep:steamworks\"\]")
+        self.assertNotRegex(cargo, r"(?m)^default\s*=")
+        self.assertRegex(cargo, r"steamworks = \{[^}]*optional = true")
+
+    def test_steam_version_does_not_update_itself(self):
+        src = (self.NATIVE / "src" / "update.rs").read_text(encoding="utf-8")
+        self.assertIn("crate::steam::ENABLED", src)
+
+    def test_the_program_is_started_through_steam_only_with_a_real_app_id(self):
+        src = (self.NATIVE / "src" / "steam.rs").read_text(encoding="utf-8")
+        self.assertIn("app_id.txt", src)
+        self.assertIn("TEST_APP_ID: u32 = 480", src)
+
+    def test_steam_scripts_name_both_depots_and_never_set_live(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import package_steam
+        for preview in (True, False):
+            vdf = package_steam.vdf_app_build(1234560, 1234561, 1234562, "x", preview)
+            self.assertIn('"AppID" "1234560"', vdf)
+            self.assertIn('"1234561"', vdf)
+            self.assertIn('"1234562"', vdf)
+            self.assertIn('"windows/*"', vdf)
+            self.assertIn('"linux/*"', vdf)
+            self.assertIn('"SetLive" ""', vdf)
+            self.assertIn(f'"Preview" "{1 if preview else 0}"', vdf)
+            self.assertEqual(vdf.count("{"), vdf.count("}"))
+
+    def test_valves_library_is_never_committed(self):
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("steam/content/", ignored)
+        self.assertIn("steam/prebuilt/", ignored)
+        tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
+        for name in tracked:
+            self.assertFalse(name.endswith(("steam_api64.dll", "libsteam_api.so", "steam_appid.txt")), name)
+            self.assertFalse(name.startswith("steam/content/"), name)
+
+    def test_the_guide_is_honest_about_what_was_not_tested(self):
+        guide = (self.STEAM / "README.md").read_text(encoding="utf-8")
+        self.assertIn("I have **not** run it on a Deck", guide)
+        self.assertIn("No sound yet", guide)
+
+
+
 class NoPrivateData(unittest.TestCase):
     def test_no_emails_or_secrets(self):
         email = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(com|net|org|io|dev|edu|co)\b")

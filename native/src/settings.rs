@@ -17,10 +17,16 @@ pub struct Settings {
     pub turbulence: f64,
     pub visibility_km: f64,
     pub auto_update: bool,
+    pub fullscreen: bool,
+    pub ui_scale: f32,
+    /// achievements the player has earned, the planes flown and the airports landed at (also sent to Steam)
+    pub unlocked: Vec<String>,
+    pub flown: Vec<usize>,
+    pub landed_at: Vec<String>,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { quality: 2, fov: 68.0, invert_pitch: false, trigger_layout: true, airport: "LSZH".into(), plane: 0, hour: 10.5, wind_kt: 6.0, wind_dir: 270.0, turbulence: 0.15, visibility_km: 45.0, auto_update: true }
+        Settings { quality: 2, fov: 68.0, invert_pitch: false, trigger_layout: true, airport: "LSZH".into(), plane: 0, hour: 10.5, wind_kt: 6.0, wind_dir: 270.0, turbulence: 0.15, visibility_km: 45.0, auto_update: true, fullscreen: false, ui_scale: 1.0, unlocked: vec![], flown: vec![], landed_at: vec![] }
     }
 }
 impl Settings {

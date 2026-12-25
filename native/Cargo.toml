@@ -1,6 +1,6 @@
 [package]
 name = "flysim"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 [dependencies]
@@ -16,6 +16,7 @@ serde_json = "1.0.157"
 sha2 = "0.11.3"
 ureq = { version = "2", default-features = false, features = ["tls", "gzip", "json"] }
 jpeg-decoder = { version = "0.3", default-features = false }
+steamworks = { version = "0.13.1", default-features = false, optional = true }
 
 [build-dependencies]
 winresource = "0.1"
@@ -32,3 +33,7 @@ opt-level = 1
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+
+[features]
+# The Steam version: the same game, with Steamworks (achievements, overlay, Steam Deck) and without the self-updater.
+steam = ["dep:steamworks"]

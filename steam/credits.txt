@@ -1,0 +1,12 @@
+FLYING SIMULATOR - CREDITS
+
+Flying Simulator is a game. Please do not use it to learn to fly, or to fly, a real aircraft.
+
+The world comes from the internet while you play:
+  - Satellite photos: Sentinel-2 cloudless by EOX IT Services GmbH (https://s2maps.eu). Contains modified Copernicus Sentinel data 2016 (CC BY 4.0).
+  - Heights: AWS Terrain Tiles (Mapzen terrarium format), from SRTM, GMTED, ETOPO1, USGS NED and other public sources.
+  - Airports and runways: OurAirports (public domain), https://ourairports.com
+
+Made with Rust, wgpu, egui and the Steamworks SDK. The Steamworks SDK library (steam_api64.dll / libsteam_api.so) belongs to Valve Corporation.
+
+Map tiles are saved in a cache folder (Windows: %LOCALAPPDATA%\FlyingSimulator\tiles) so a place loads quickly the next time. It can be deleted at any time. The game sends nothing about you except what every web request does (your internet address).
