@@ -130,6 +130,10 @@ def make_zip():
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in keep:
             z.write(os.path.join(ROOT, rel), "flying-simulator-steam/" + rel)
+        for root, _, files in os.walk(os.path.join(STEAM, "store")):  # screenshots for the store page, if there are any
+            for f in files:
+                p = os.path.join(root, f)
+                z.write(p, "flying-simulator-steam/" + os.path.relpath(p, ROOT).replace(os.sep, "/"))
         for root, _, files in os.walk(os.path.join(STEAM, "prebuilt")):
             for f in files:
                 p = os.path.join(root, f)
