@@ -24,7 +24,7 @@ pub enum Mode { Free, Landing }
 #[derive(Default, Clone)]
 pub struct Args {
     pub shot: Option<String>, pub after: u64, pub airport: Option<String>, pub plane: Option<usize>, pub hour: Option<f64>, pub view: Option<usize>,
-    pub start: Option<String>, pub size: Option<(f32, f32)>, pub wait_tiles: bool, pub menu: bool, pub selftest: bool, pub quality: Option<u8>, pub script: Option<String>, pub fullscreen: bool,
+    pub start: Option<String>, pub size: Option<(f32, f32)>, pub wait_tiles: bool, pub menu: bool, pub selftest: bool, pub quality: Option<u8>, pub script: Option<String>, pub fullscreen: bool, pub sound_wav: Option<String>, pub sound_test: bool,
 }
 
 pub struct App {
@@ -39,6 +39,7 @@ pub struct App {
     args: Args, frames: u64, shot_done: bool, quit: bool, gpu: String, last_leaves: Vec<Key>, threshold_t: f64,
     day: f64, started_at: f64, shot_flag: Arc<std::sync::atomic::AtomicBool>, next_check: f64,
     steam: crate::steam::Steam, ach: crate::achievements::Achievements,
+    audio: crate::audio::Audio, audio_on: bool, last_dist: f32, radial: f32, gear_moving: bool, was_ap: bool, last_flap_idx: usize,
     menu_row: usize, down_since: f64, pad: Option<String>, big_airports: Vec<usize>, applied_fullscreen: bool,
 }
 
@@ -78,13 +79,15 @@ impl App {
         // the airports a controller steps through: the large ones, by city
         let mut big_airports: Vec<usize> = airports.list.iter().enumerate().filter(|(_, a)| a.large && !a.runways.is_empty()).map(|(i, _)| i).collect();
         big_airports.sort_by(|a, b| airports.list[*a].city.cmp(&airports.list[*b].city).then(airports.list[*a].ident.cmp(&airports.list[*b].ident)));
+        let audio_on = !(args.selftest || args.shot.is_some()) || std::env::var_os("FLYSIM_AUDIO").is_some();
+        let audio = if audio_on { crate::audio::Audio::start() } else { crate::audio::Audio::off() };
         let mut app = App {
             terrain, airports, world, plane: Aircraft::new(defs[sel_plane].clone()), frame: Frame::new(47.0, 8.0), defs, sel_plane,
             screen: Screen::Menu, mode: Mode::Free, start: StartKind::Runway, settings, input, ap: Autopilot::default(), updater: Updater::new(auto && !args.selftest && args.shot.is_none()),
             search: String::new(), sel_airport, sel_end: 0, sel_rw: 0, view: args.view.unwrap_or(0), look: (0.0, 0.0), cam_pos: DVec3::ZERO, cam_hdg: 0.0, cam_pitch: 0.0, tower: None, orbit: 0.0,
             time: 0.0, fps: 60.0, prop_angle: 0.0, toast: None, down_text: String::new(), landed: None, args: args.clone(), frames: 0, shot_done: false, quit: false, gpu,
             last_leaves: vec![], threshold_t: 0.0, day: today(), started_at: 0.0, shot_flag: Arc::new(std::sync::atomic::AtomicBool::new(false)), next_check: 3.0 * 3600.0,
-            steam, ach, menu_row: 7, down_since: 0.0, pad: None, big_airports, applied_fullscreen: args.fullscreen,
+            steam, ach, audio, audio_on, last_dist: 0.0, radial: 0.0, gear_moving: false, was_ap: false, last_flap_idx: 0, menu_row: 7, down_since: 0.0, pad: None, big_airports, applied_fullscreen: args.fullscreen,
         };
         app.longest_runway();
         app.place(match args.start.as_deref() { Some("air") => StartKind::Air, Some("final") => StartKind::Final, _ => StartKind::Runway });
@@ -280,13 +283,14 @@ impl App {
                         on_rwy = Some((cr, (al + rw.len / 2.0 * if fwd { 1.0 } else { -1.0 }) * if fwd { 1.0 } else { -1.0 }));
                     }
                     let ident = self.airports.list[self.sel_airport].ident.clone();
+                    self.audio.cue(crate::audio::Cue::Touchdown(fpm as f32));
                     self.ach.touchdown(fpm, on_rwy, crate::achievements::is_night(self.settings.hour), &ident);
                     let msg = format!("{grade}: {fpm:.0} fpm, {:.0}° bank, {:.0} kt{where_}", bank.abs(), speed * KT);
                     self.landed = Some(msg.clone());
                     self.toast = Some((msg, self.time + 7.0));
                 }
-                Event::Crash(why) => { self.down_text = why; self.screen = Screen::Down; self.down_since = self.time; }
-                Event::Scrape => self.toast("Scraping along the ground", 1.5),
+                Event::Crash(why) => { self.audio.cue(crate::audio::Cue::Crash); self.down_text = why; self.screen = Screen::Down; self.down_since = self.time; }
+                Event::Scrape => { self.audio.cue(crate::audio::Cue::Scrape); self.toast("Scraping along the ground", 1.5) }
             }
         }
         let d = &self.plane.d;
@@ -307,11 +311,55 @@ impl App {
         if (ctx.zoom_factor() - z).abs() > 0.001 { ctx.set_zoom_factor(z); }
     }
 
+    /// tell the sound maker what is going on
+    fn update_audio(&mut self, cam: DVec3, dt: f64) {
+        if !self.audio_on { return; }
+        let p = &self.plane;
+        let d = &p.d;
+        let dist = (cam - p.pos).length() as f32;
+        if self.last_dist > 0.0 && dt > 0.0 { self.radial += (((dist - self.last_dist) / dt as f32) - self.radial) * 0.2; }
+        self.last_dist = dist;
+        let (cylinders, blades) = crate::audio::engine_kind(p.def.id);
+        let jet = p.def.engine == planes::Engine::Jet;
+        let flap_max = p.def.flaps.iter().cloned().fold(0.01, f64::max);
+        let flap_target = p.def.flaps.get(p.flap_idx).copied().unwrap_or(0.0);
+        let moving = (p.gear > 0.001 && p.gear < 0.999) || (p.flap - flap_target).abs() > 0.01;
+        // the gear reaching the end of its travel
+        let gear_moving = p.gear > 0.001 && p.gear < 0.999;
+        if self.gear_moving && !gear_moving { self.audio.cue(crate::audio::Cue::Thunk); }
+        self.gear_moving = gear_moving;
+        if p.flap_idx != self.last_flap_idx { self.audio.cue(crate::audio::Cue::Click); self.last_flap_idx = p.flap_idx; }
+        if self.was_ap && !self.ap.on && self.screen == Screen::Fly { self.audio.cue(crate::audio::Cue::ApOff); }
+        self.was_ap = self.ap.on;
+        self.audio.set(crate::audio::Params {
+            master: self.settings.volume.clamp(0.0, 1.0),
+            active: self.screen == Screen::Fly || self.screen == Screen::Down,
+            inside: self.view == 1,
+            jet, cylinders, blades,
+            engine_on: p.engine_on && p.crashed.is_none(),
+            rev_hz: (p.rpm / 60.0) as f32,
+            n1: (p.n1 / 100.0) as f32,
+            load: p.thr as f32,
+            reverse: p.reverse,
+            ias: d.ias as f32, gs: d.gs as f32,
+            on_ground: p.on_ground,
+            brake: p.brake as f32,
+            stall_warn: p.stall_warn,
+            overspeed: d.ias * KT > p.def.vne * 0.98,
+            buffet: p.buffet as f32,
+            motors: if moving { 1.0 } else { 0.0 },
+            drag_bits: ((p.gear as f32) * 0.5 + (p.flap / flap_max) as f32 * 0.5).clamp(0.0, 1.0),
+            gust: self.settings.turbulence as f32,
+            distance: dist, radial: self.radial,
+        });
+    }
+
     fn deliver_achievements(&mut self) {
         let new = self.ach.take_new();
         if new.is_empty() { return; }
         for d in &new {
             self.toast(&format!("Achievement: {} — {}", d.title, d.text), 6.0);
+            self.audio.cue(crate::audio::Cue::Chime);
             self.steam.unlock(d.id);
         }
         self.settings.unlocked = self.ach.done.clone();
@@ -418,7 +466,7 @@ impl App {
         egui::Panel::left("menu").exact_size(430.0).frame(egui::Frame::NONE.fill(Color32::from_rgba_unmultiplied(8, 13, 22, 225)).inner_margin(egui::Margin::same(22))).show(root, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.label(RichText::new("FLYING SIMULATOR").size(30.0).strong().color(Color32::from_rgb(235, 245, 255)));
-                ui.label(RichText::new(format!("{} · version {}", if crate::steam::ENABLED { "Steam" } else if cfg!(windows) { "Native for Windows" } else { "Native" }, update::VERSION)).size(12.0).color(Color32::from_rgb(130, 160, 190)));
+                ui.label(RichText::new(format!("{} · version {}", if crate::steam::ENABLED { "Steam" } else if cfg!(feature = "itch") { "itch.io" } else if cfg!(windows) { "Native for Windows" } else { "Native" }, update::VERSION)).size(12.0).color(Color32::from_rgb(130, 160, 190)));
                 ui.add_space(8.0);
                 if self.pad.is_some() || self.steam.on_deck { self.pad_card(ui); }
                 ui.label(RichText::new("AIRCRAFT").size(12.0).strong().color(Color32::from_rgb(110, 170, 230)));
@@ -463,6 +511,8 @@ impl App {
                 ui.label(RichText::new("GRAPHICS").size(12.0).strong().color(Color32::from_rgb(110, 170, 230)));
                 ui.horizontal(|ui| { for (i, n) in ["Low", "Medium", "High", "Ultra"].iter().enumerate() { ui.selectable_value(&mut self.settings.quality, i as u8, *n); } });
                 ui.add(egui::Slider::new(&mut self.settings.ui_scale, 0.8..=1.6).text("Interface size"));
+                ui.add(egui::Slider::new(&mut self.settings.volume, 0.0..=1.0).text("Sound volume"));
+                if self.audio_on && self.time > 4.0 && !self.audio.is_working() { ui.label(RichText::new("No sound output was found, so the game is silent.").size(11.0).color(Color32::from_rgb(230, 150, 120))); }
                 ui.checkbox(&mut self.settings.fullscreen, "Full screen (F11)");
                 ui.label(RichText::new(format!("Graphics card: {}", self.gpu)).size(11.0).color(Color32::from_rgb(130, 150, 170)));
                 ui.add_space(10.0);
@@ -591,6 +641,10 @@ impl App {
             ui.label(RichText::new(t).size(12.0).color(Color32::from_rgb(150, 170, 190)));
             return;
         }
+        if cfg!(feature = "itch") {
+            ui.label(RichText::new("The itch.io app keeps the game up to date (or download the new version from the game's page)").size(12.0).color(Color32::from_rgb(150, 170, 190)));
+            return;
+        }
         let st = self.updater.get();
         let (txt, col) = match &st {
             UpState::Off => ("Automatic updates are off".to_string(), Color32::GRAY),
@@ -620,6 +674,7 @@ impl App {
             ui.separator();
             ui.horizontal(|ui| { for (i, n) in ["Low", "Medium", "High", "Ultra"].iter().enumerate() { ui.selectable_value(&mut self.settings.quality, i as u8, *n); } });
             ui.add(egui::Slider::new(&mut self.settings.fov, 45.0..=100.0).text("Field of view"));
+            ui.add(egui::Slider::new(&mut self.settings.volume, 0.0..=1.0).text("Sound volume"));
             if ui.checkbox(&mut self.settings.invert_pitch, "Invert pitch").changed() { self.input.invert_pitch = self.settings.invert_pitch; }
             if ui.checkbox(&mut self.settings.trigger_layout, "Triggers = throttle, bumpers = rudder").changed() { self.input.trigger_layout = self.settings.trigger_layout; }
             self.update_ui(ui);
@@ -672,6 +727,7 @@ impl eframe::App for App {
         // the camera: in the menu the plane waits on the runway while the camera circles it
         if self.screen == Screen::Menu { self.view = 2; self.orbit += dt * 0.05; }
         let (cpos, cfwd, cup, fov) = self.camera(dt, &ctx);
+        self.update_audio(cpos, dt);
         let (scale, msaa, zmax) = self.settings.gfx();
         let leaves = self.update_terrain(cpos, zmax);
         self.last_leaves = leaves.clone();

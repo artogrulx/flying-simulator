@@ -1,7 +1,7 @@
 {
- "version": "0.1.1",
+ "version": "0.2.0",
  "file": "Flying-Simulator-Native-Setup.exe",
- "sha256": "8862d5e5ae99ec608817b96cb311e0613c39355154fa39aec01c13e0394c7f5c",
- "size": 4839611,
+ "sha256": "ea5e93346f985b807ae4f0573fe5153f3c9195a01c9f448961fdb2772920559b",
+ "size": 4875563,
  "notes": "A native Windows program: DirectX 12 / Vulkan graphics, no web engine inside."
 }

@@ -1,6 +1,6 @@
 [package]
 name = "flysim"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 
 [dependencies]
@@ -33,7 +33,13 @@ opt-level = 1
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+cpal = { version = "0.18", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.8"
 
 [features]
 # The Steam version: the same game, with Steamworks (achievements, overlay, Steam Deck) and without the self-updater.
 steam = ["dep:steamworks"]
+# the itch.io version: no built-in updater (the itch.io app brings the updates)
+itch = []

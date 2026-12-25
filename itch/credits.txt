@@ -1,0 +1,12 @@
+FLYING SIMULATOR - CREDITS
+
+Flying Simulator is a game. Please do not use it to learn to fly, or to fly, a real aircraft.
+
+The world comes from the internet while you play (you need to be online):
+  - Satellite photos: Sentinel-2 cloudless by EOX IT Services GmbH (https://s2maps.eu). Contains modified Copernicus Sentinel data 2016 (CC BY 4.0).
+  - Heights: AWS Terrain Tiles (Mapzen terrarium format), from SRTM, GMTED, ETOPO1, USGS NED and other public sources.
+  - Airports and runways: OurAirports (public domain), https://ourairports.com
+
+Made with Rust, wgpu and egui. Every sound is made by the program itself while you fly; there are no sound files.
+
+Map tiles are saved in a cache folder (Windows: %LOCALAPPDATA%\FlyingSimulator\tiles, Linux: ~/.cache/FlyingSimulator/tiles) so a place loads quickly the next time. It can be deleted at any time. Settings and achievements are in a small file next to it. If something goes wrong a log is written there too (log.txt). The game sends nothing about you except what every web request does (your internet address).

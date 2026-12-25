@@ -245,7 +245,8 @@ class SteamVersion(unittest.TestCase):
 
     def test_steam_version_does_not_update_itself(self):
         src = (self.NATIVE / "src" / "update.rs").read_text(encoding="utf-8")
-        self.assertIn("crate::steam::ENABLED", src)
+        self.assertIn('pub const STORE_BUILD: bool = cfg!(feature = "steam")', src)
+        self.assertEqual(src.count("STORE_BUILD"), 3)  # the definition and the two places that switch the updater off
 
     def test_the_program_is_started_through_steam_only_with_a_real_app_id(self):
         src = (self.NATIVE / "src" / "steam.rs").read_text(encoding="utf-8")
@@ -278,8 +279,109 @@ class SteamVersion(unittest.TestCase):
     def test_the_guide_is_honest_about_what_was_not_tested(self):
         guide = (self.STEAM / "README.md").read_text(encoding="utf-8")
         self.assertIn("I have **not** run it on a Deck", guide)
-        self.assertIn("No sound yet", guide)
+        self.assertIn("not heard on real speakers", guide)
 
+
+
+class Sound(unittest.TestCase):
+    """The sound of the native game is made by the program: no sound files, one place for it, tested, with a volume setting."""
+    NATIVE = ROOT / "native"
+
+    def test_no_sound_files_are_shipped(self):
+        for path in (ROOT / "native").rglob("*"):
+            if "target" in path.parts:
+                continue
+            self.assertNotIn(path.suffix.lower(), {".wav", ".mp3", ".ogg", ".flac"}, path)
+
+    def test_the_sound_maker_has_its_own_tests_and_both_backends(self):
+        src = (self.NATIVE / "src" / "audio.rs").read_text(encoding="utf-8")
+        self.assertGreaterEqual(src.count("#[test]"), 10)
+        self.assertIn("mod backend", src)
+        self.assertIn("libpulse-simple", src)
+        self.assertIn("default_output_device", src)
+
+    def test_sound_libraries_are_only_dependencies_where_they_are_used(self):
+        cargo = (self.NATIVE / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertRegex(cargo, r"(?s)\[target\.'cfg\(windows\)'\.dependencies\].*cpal = \{ version = \"0\.18\", default-features = false \}")
+        self.assertRegex(cargo, r"(?s)\[target\.'cfg\(target_os = \"linux\"\)'\.dependencies\]\s*libloading")
+
+    def test_there_is_a_volume_setting_that_the_menu_and_pause_window_show(self):
+        app = (self.NATIVE / "src" / "app.rs").read_text(encoding="utf-8")
+        self.assertIn("volume", (self.NATIVE / "src" / "settings.rs").read_text(encoding="utf-8"))
+        self.assertEqual(app.count('"Sound volume"'), 2)
+
+    def test_sound_is_off_in_automatic_test_runs(self):
+        app = (self.NATIVE / "src" / "app.rs").read_text(encoding="utf-8")
+        self.assertIn('args.selftest || args.shot.is_some()', app)
+        self.assertIn("FLYSIM_AUDIO", app)
+
+
+class ItchVersion(unittest.TestCase):
+    """The itch.io version of the native game: its script, its pages and the rules it has to follow."""
+    ITCH = ROOT / "itch"
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import package_itch
+        self.pi = package_itch
+
+    def test_itch_is_a_feature_and_switches_the_updater_off(self):
+        cargo = (ROOT / "native" / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertRegex(cargo, r"(?m)^itch = \[\]")
+        self.assertNotRegex(cargo, r"(?m)^default\s*=")
+        src = (ROOT / "native" / "src" / "update.rs").read_text(encoding="utf-8")
+        self.assertIn('cfg!(feature = "itch")', src)
+
+    def test_butler_commands_name_both_channels_and_hold_no_key(self):
+        cmds = self.pi.butler_commands("someone/flying-simulator", "0.2.0", "/x/content")
+        self.assertEqual(len(cmds), 2)
+        self.assertEqual([c[3] for c in cmds], ["someone/flying-simulator:windows", "someone/flying-simulator:linux"])
+        for c in cmds:
+            self.assertEqual(c[:2], ["butler", "push"])
+            self.assertEqual(c[-2:], ["--userversion", "0.2.0"])
+            self.assertNotIn("login", c)
+            self.assertFalse(any("key" in part.lower() for part in c))
+
+    def test_the_push_target_must_look_like_user_slash_game(self):
+        for ok in ("a/b", "my-name/flying_simulator", "A1/B2"):
+            self.assertTrue(self.pi.valid_target(ok), ok)
+        for bad in ("", None, "nogame", "a/b/c", "a b/c", "a/b;rm", "https://x.itch.io/g", "../x/y"):
+            self.assertFalse(self.pi.valid_target(bad), bad)
+
+    def test_itch_manifest_starts_the_right_program(self):
+        for exe in ("FlyingSimulator.exe", "FlyingSimulator"):
+            m = self.pi.itch_toml(exe)
+            self.assertIn("[[actions]]", m)
+            self.assertIn(f'path = "{exe}"', m)
+
+    def test_the_version_comes_from_cargo(self):
+        self.assertRegex(self.pi.version(), r"^\d+\.\d+\.\d+$")
+
+    def test_page_text_fits_itch_and_is_honest(self):
+        page = (self.ITCH / "PAGE.md").read_text(encoding="utf-8")
+        short = re.search(r"## Short description[^\n]*\n([^\n]+)", page).group(1)
+        self.assertLessEqual(len(short), 100)
+        self.assertIn("Honest limits", page)
+        self.assertIn("not signed", page)
+        self.assertIn("butler login", page)
+        # every aircraft named on the page exists in the game
+        planes = (ROOT / "native" / "src" / "planes.rs").read_text(encoding="utf-8")
+        self.assertEqual(len(re.findall(r'id: "(?:trainer|aero|bizjet|liner)"', planes)), 4)
+        self.assertNotIn("bush", page.lower())
+
+    def test_cover_images_have_the_size_itch_wants(self):
+        from PIL import Image
+        self.assertEqual(Image.open(self.ITCH / "store" / "cover-630x500.png").size, (630, 500))
+        self.assertEqual(Image.open(self.ITCH / "store" / "cover-1260x1000.png").size, (1260, 1000))
+        self.assertGreaterEqual(len(list((self.ITCH / "store" / "screenshots").glob("*.png"))), 3)
+
+    def test_the_programs_are_built_not_committed(self):
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        for folder in ("itch/prebuilt/", "itch/content/", "itch/output/"):
+            self.assertIn(folder, ignored)
+        tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
+        for name in tracked:
+            self.assertFalse(name.startswith(("itch/prebuilt/", "itch/content/", "itch/output/")), name)
 
 
 class NoPrivateData(unittest.TestCase):

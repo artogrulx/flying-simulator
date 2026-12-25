@@ -56,6 +56,6 @@ The Linux depot runs natively. I have **not** run it on a Deck or on Steam at al
 
 ## Before you charge money, think about
 
-- **No sound yet**, no rings or race modes, no buildings or roads. The web version and the Electron exe have those. Steam players will notice; "Early Access" or a free release may fit better.
+- **Sound is new and was not heard on real speakers** (it is made by the program; it was checked as a recording and through PulseAudio on Linux, not on Windows hardware), no rings or race modes, no buildings or roads. The web version and the Electron exe have those. Steam players will notice; "Early Access" or a free release may fit better.
 - **The world comes from free public servers** (EOX satellite photos, AWS heights). That is fine for a few testers. Thousands of players would be a lot of traffic for EOX's free server, and their terms apply (the 2016 layer is credited CC BY 4.0, and the credits are in `Credits.txt`). For a real release, host a copy of the tiles you pay for, or agree it with EOX. The tile addresses are in `native/src/terrain.rs`.
 - The game says it is not for real flying; keep that on the store page.

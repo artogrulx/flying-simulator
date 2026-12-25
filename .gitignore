@@ -7,3 +7,6 @@ steam/prebuilt/
 steam/build/
 steam/output/
 steam/store/
+itch/content/
+itch/prebuilt/
+itch/output/

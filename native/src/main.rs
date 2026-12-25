@@ -2,6 +2,7 @@
 mod achievements;
 mod airports;
 mod app;
+mod audio;
 mod autopilot;
 mod diag;
 mod geo;
@@ -38,6 +39,8 @@ fn parse_args() -> app::Args {
             "--wait-tiles" => a.wait_tiles = true,
             "--menu" => a.menu = true,
             "--fullscreen" => a.fullscreen = true,
+            "--sound-wav" => { a.sound_wav = next(i); i += 1; }
+            "--sound-test" => a.sound_test = true,
             "--selftest" => a.selftest = true,
             "--script" => { a.script = next(i); i += 1; }
             _ => {}
@@ -51,6 +54,13 @@ fn main() {
     diag::install_panic_hook();
     if steam::relaunch_through_steam() { return; }
     let mut args = parse_args();
+    // sound checks that need no window: write the demo flight's sound to a wav file, or play it
+    if let Some(path) = &args.sound_wav {
+        let samples = audio::render_demo(48_000.0, 50.0);
+        std::fs::write(path, audio::wav_bytes(&samples, 48_000)).expect("could not write the wav file");
+        return;
+    }
+    if args.sound_test { audio::play_demo(); return; }
     if args.shot.is_none() && !args.selftest && (settings::Settings::load().fullscreen || steam::on_deck_env()) { args.fullscreen = true; }
     let (w, h) = args.size.unwrap_or((1600.0, 900.0));
     let mut wgpu_cfg = egui_wgpu::WgpuConfiguration::default();

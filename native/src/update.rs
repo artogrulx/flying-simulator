@@ -61,17 +61,20 @@ fn work(state: Arc<Mutex<State>>) -> Result<(), String> {
     Ok(())
 }
 
+/// the Steam and itch.io versions are updated by their store, so the game does not update itself
+pub const STORE_BUILD: bool = cfg!(feature = "steam") || cfg!(feature = "itch");
+
 pub fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 
 impl Updater {
     pub fn new(on: bool) -> Updater {
-        let on = on && !crate::steam::ENABLED; // Steam brings the updates in the Steam version
+        let on = on && !STORE_BUILD; // the store brings the updates in the Steam and itch.io versions
         let u = Updater { state: Arc::new(Mutex::new(if on { State::Idle } else { State::Off })) };
         if on { u.check(); }
         u
     }
     pub fn check(&self) {
-        if crate::steam::ENABLED { return; }
+        if STORE_BUILD { return; }
         { let mut s = self.state.lock().unwrap(); if matches!(*s, State::Checking | State::Downloading(..) | State::Ready(..)) { return; } *s = State::Checking; }
         let st = self.state.clone();
         let _ = std::thread::Builder::new().name("updater".into()).spawn(move || {
