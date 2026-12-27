@@ -6,6 +6,7 @@
     python3 tools/package_itch.py --push YOURNAME/YOURGAME    # also upload with itch's `butler` (you must have logged in to butler yourself)
     python3 tools/package_itch.py --push YOURNAME/YOURGAME --dry-run   # show the butler commands without running them
     python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb  # ... and upload the .deb package too
+    python3 tools/package_itch.py --publish                   # also put the two downloads on the Render site (public/downloads/itch/)
     python3 tools/package_itch.py --handover                  # one zip with the programs, this script, the page text and the screenshots
 
 The itch.io version is the normal native game without the built-in updater: the itch.io app brings updates by itself (butler sends only
@@ -109,6 +110,19 @@ def zips(v, content):
     return win, lin
 
 
+PUBLIC = os.path.join(ROOT, "public", "downloads", "itch")
+
+
+def publish(win, lin):
+    """copy the two downloads to public/downloads/itch/ (the Render site), so they can be fetched with one click or a link; older versions are removed"""
+    os.makedirs(PUBLIC, exist_ok=True)
+    for f in os.listdir(PUBLIC):
+        os.remove(os.path.join(PUBLIC, f))
+    for p in (win, lin):
+        shutil.copy(p, os.path.join(PUBLIC, os.path.basename(p)))
+        print(f"published {os.path.basename(p)} to public/downloads/itch/")
+
+
 def handover():
     out = os.path.join(ITCH, "output", "Flying-Simulator-itch-package.zip")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -136,6 +150,7 @@ def main():
     ap.add_argument("--push", metavar="USER/GAME", help="upload with butler to https://USER.itch.io/GAME")
     ap.add_argument("--dry-run", action="store_true", help="with --push: only print the butler commands")
     ap.add_argument("--with-deb", action="store_true", help="with --push: also upload the .deb (make it first with tools/package_deb.py)")
+    ap.add_argument("--publish", action="store_true", help="copy the two downloads to public/downloads/itch/ so the Render site serves them")
     ap.add_argument("--handover", action="store_true", help="write one zip to give to someone who has no Rust installed")
     a = ap.parse_args()
     if a.push and not valid_target(a.push):
@@ -145,7 +160,9 @@ def main():
         build(env)
     v, content = layout()
     print(f"itch.io version {v}")
-    zips(v, content)
+    win, lin = zips(v, content)
+    if a.publish:
+        publish(win, lin)
     if a.handover:
         handover()
     if a.push:

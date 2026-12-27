@@ -553,6 +553,30 @@ class ItchHelperPage(unittest.TestCase):
         self.assertIn("navigator.clipboard", self.page)
         self.assertIn("execCommand", self.page)  # for browsers that do not allow the clipboard from this kind of page
 
+    def test_each_upload_file_has_a_download_button_and_a_copy_link_on_the_render_site(self):
+        v = self.m.package_itch.version()
+        for name, folder in ((f"Flying-Simulator-{v}-windows.zip", "itch"), (f"Flying-Simulator-{v}-linux.tar.gz", "itch"), (f"flying-simulator_{v}_amd64.deb", "linux")):
+            url = f"https://flying-simulator.onrender.com/downloads/{folder}/{name}"
+            self.assertIn(f'href="{url}" download="{name}"', self.page)
+            self.assertIn(f'data-copy="{url}"', self.page)
+            self.assertTrue((ROOT / "public" / "downloads" / folder / name).is_file(), f"{name} is not in public/downloads/{folder}/: run package_itch.py --publish")
+        self.assertNotIn("github", self.page.lower().replace("github.io", ""))
+
+    def test_the_published_itch_downloads_are_this_version_and_hold_no_steam_files(self):
+        import zipfile, tarfile
+        v = self.m.package_itch.version()
+        folder = ROOT / "public" / "downloads" / "itch"
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([f"Flying-Simulator-{v}-windows.zip", f"Flying-Simulator-{v}-linux.tar.gz"]))
+        with zipfile.ZipFile(folder / f"Flying-Simulator-{v}-windows.zip") as z:
+            names = z.namelist()
+        self.assertIn("Flying-Simulator/FlyingSimulator.exe", names)
+        self.assertIn("Flying-Simulator/.itch.toml", names)
+        with tarfile.open(folder / f"Flying-Simulator-{v}-linux.tar.gz") as tf:
+            members = {m.name: m for m in tf.getmembers()}
+        self.assertTrue(members["Flying-Simulator/FlyingSimulator"].mode & 0o111, "the Linux program must stay executable")
+        for n in names + list(members):
+            self.assertNotIn("steam", n.lower())
+
     def test_the_handover_zip_carries_the_helper(self):
         src = (ROOT / "tools" / "package_itch.py").read_text(encoding="utf-8")
         self.assertIn("make_itch_helper", src)

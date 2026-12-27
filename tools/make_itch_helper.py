@@ -99,8 +99,10 @@ def build(images=True):
     full_md = desc_md + "\n\n**Honest limits**\n" + limits_md
     full_html = md_to_html(desc_md) + "\n<p><strong>Honest limits</strong></p>\n" + md_to_html(limits_md)
     deb = f"flying-simulator_{v}_amd64.deb"
-    files = [(f"Flying-Simulator-{v}-windows.zip", "Windows", ""), (f"Flying-Simulator-{v}-linux.tar.gz", "Linux", ""),
-             (deb, "Linux", "Linux .deb (Debian, Ubuntu)")]
+    site = "https://flying-simulator.onrender.com/downloads"
+    files = [(f"Flying-Simulator-{v}-windows.zip", "Windows", "", f"{site}/itch/Flying-Simulator-{v}-windows.zip"),
+             (f"Flying-Simulator-{v}-linux.tar.gz", "Linux", "", f"{site}/itch/Flying-Simulator-{v}-linux.tar.gz"),
+             (deb, "Linux", "Linux .deb (Debian, Ubuntu)", f"{site}/linux/{deb}")]
 
     parts = []
     parts.append('<h2>1. The top of the form</h2>')
@@ -126,11 +128,13 @@ def build(images=True):
                  f'<div class="chips">{chips}</div><button class="copy second" data-copy="{html.escape(", ".join(tags), quote=True)}">Copy all, separated by commas</button></div>')
     parts.append('<h2>4. The three files to upload</h2>')
     rows = ""
-    for name, plat, disp in files:
+    for name, plat, disp, url in files:
         d = (f'<button class="copy small" data-copy="{html.escape(disp)}">Copy name</button> {html.escape(disp)}' if disp else '<span class="dim">leave empty</span>')
-        rows += (f'<tr><td><code>{html.escape(name)}</code></td><td>tick <b>{plat}</b></td><td>{d}</td></tr>')
+        get = (f'<a class="btn small" href="{html.escape(url)}" download="{html.escape(name)}">Download</a> '
+               f'<button class="copy small second" data-copy="{html.escape(url)}">Copy link</button>')
+        rows += (f'<tr><td><code>{html.escape(name)}</code><div class="get">{get}</div></td><td>tick <b>{plat}</b></td><td>{d}</td></tr>')
     parts.append('<div class="card" data-id="Files"><label class="done"><input type="checkbox"> done</label><h3>Uploads</h3>'
-                 '<div class="note">Use the files you downloaded from the chat. For each one, press Upload files, pick it, then tick the platform.</div>'
+                 '<div class="note">Press Download on a file (or copy its link into the browser), save it, then on the itch.io form press Upload files, pick it and tick the platform. The files come from the game\'s own site.</div>'
                  f'<table><tr><th>File</th><th>Platform</th><th>Display name</th></tr>{rows}</table>'
                  f'<div class="note">For people who install the .deb:</div><div class="box">sudo apt install ./{html.escape(deb)}</div>'
                  f'<button class="copy" data-copy="sudo apt install ./{html.escape(deb, quote=True)}">Copy install command</button></div>')
@@ -170,7 +174,7 @@ h1{font-size:26px;margin:0 0 4px} h2{margin:36px 0 10px;font-size:20px;color:#fa
 .preview ul{padding-left:22px}
 button,.btn{background:#fa5c5c;color:#fff;border:0;border-radius:7px;padding:9px 16px;font:600 15px system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-block}
 button:hover,.btn:hover{background:#ff7676} button.second{background:#3a3a3a} button.second:hover{background:#4a4a4a}
-button.small{padding:4px 10px;font-size:13px} button.ok{background:#2f9e5b!important} button.fail{background:#b8860b!important}
+button.small,.btn.small{padding:4px 10px;font-size:13px} .get{margin-top:6px} button.ok{background:#2f9e5b!important} button.fail{background:#b8860b!important}
 .chips{margin:4px 0 12px}.chip{background:#2d2d2d;border:1px solid #444;margin:3px 4px 3px 0;padding:5px 11px;font-weight:500}
 table{border-collapse:collapse;width:100%;margin:6px 0 10px}td,th{border-bottom:1px solid #333;padding:7px 8px;text-align:left;vertical-align:middle;font-size:14px}
 .dim{color:#777} code{background:#161616;padding:1px 5px;border-radius:4px} .pick{margin:6px 0;padding-left:20px}
