@@ -102,7 +102,8 @@ def build(images=True):
     site = "https://flying-simulator.onrender.com/downloads"
     files = [(package_itch.INSTALLER, "Windows", "Windows installer", f"{site}/native/{package_itch.INSTALLER}"),
              (f"Flying-Simulator-{v}-linux.tar.gz", "Linux", "Linux, any distribution (tar.gz)", f"{site}/itch/Flying-Simulator-{v}-linux.tar.gz"),
-             (deb, "Linux", "Linux .deb (Debian, Ubuntu)", f"{site}/linux/{deb}")]
+             (deb, "Linux", "Linux .deb (Debian, Ubuntu)", f"{site}/linux/{deb}"),
+             (package_itch.WEB_ZIP, "This file will be played in the browser", "Play in browser", f"{site}/itch/{package_itch.WEB_ZIP}")]
 
     parts = []
     parts.append('<h2>1. The top of the form</h2>')
@@ -110,7 +111,7 @@ def build(images=True):
     parts.append(copy_box("Project URL (just the end part)", "flying-simulator", "The page will be artogrulx.itch.io/flying-simulator"))
     parts.append(copy_box("Short description or tagline", short, f"{len(short)} characters"))
     parts.append('<div class="card"><h3>Pick from the lists (nothing to copy)</h3><ul class="pick">'
-                 '<li>Classification: <b>Games</b></li><li>Kind of project: <b>Downloadable</b></li><li>Pricing: <b>No payments</b> (you have no payment set up, and a price above 0 blocks all downloads)</li>'
+                 '<li>Classification: <b>Games</b></li><li>Kind of project: <b>HTML</b> (the game plays on the page, and the downloads still sit below it)</li><li>Pricing: <b>No payments</b> (you have no payment set up, and a price above 0 blocks all downloads)</li>'
                  '<li>Genre: <b>Simulation</b></li><li>Release status: <b>In development</b></li><li>Platforms: tick <b>Windows</b> and <b>Linux</b></li>'
                  '<li>Community: comments on</li><li>Visibility: <b>Draft</b> until you have tested it</li></ul></div>')
     parts.append('<h2>2. The big description</h2>')
@@ -126,7 +127,7 @@ def build(images=True):
     parts.append('<div class="card" data-id="Tags"><label class="done"><input type="checkbox"> done</label><h3>Tags</h3>'
                  '<div class="note">itch.io takes tags one at a time: click a tag to copy it, paste it in the tag box and press Enter. Or copy all of them.</div>'
                  f'<div class="chips">{chips}</div><button class="copy second" data-copy="{html.escape(", ".join(tags), quote=True)}">Copy all, separated by commas</button></div>')
-    parts.append('<h2>4. The three files to upload</h2>')
+    parts.append('<h2>4. The four files to upload</h2>')
     rows = ""
     for name, plat, disp, url in files:
         d = (f'<button class="copy small" data-copy="{html.escape(disp)}">Copy name</button> {html.escape(disp)}' if disp else '<span class="dim">leave empty</span>')
@@ -134,10 +135,14 @@ def build(images=True):
                f'<button class="copy small second" data-copy="{html.escape(url)}">Copy link</button>')
         rows += (f'<tr><td><code>{html.escape(name)}</code><div class="get">{get}</div></td><td>tick <b>{plat}</b></td><td>{d}</td></tr>')
     parts.append('<div class="card" data-id="Files"><label class="done"><input type="checkbox"> done</label><h3>Uploads</h3>'
-                 '<div class="note">Press Download on a file (or copy its link into the browser), save it, then on the itch.io form press Upload files, pick it and tick the platform. The files come from the game\'s own site.</div>'
+                 '<div class="note">Press Download on a file (or copy its link into the browser), save it, then on the itch.io form press Upload files, pick it and tick what the table says. The files come from the game\'s own site. itch.io needs the browser game as a zip (that is how it plays it), the other three are the real installers.</div>'
                  f'<table><tr><th>File</th><th>Platform</th><th>Display name</th></tr>{rows}</table>'
                  f'<div class="note">For people who install the .deb:</div><div class="box">sudo apt install ./{html.escape(deb)}</div>'
                  f'<button class="copy" data-copy="sudo apt install ./{html.escape(deb, quote=True)}">Copy install command</button></div>')
+    parts.append('<div class="card"><h3>Settings for the browser game (shown after you upload its zip)</h3><ul class="pick">'
+                 '<li>Tick <b>This file will be played in the browser</b> on <code>Flying-Simulator-browser.zip</code></li>'
+                 '<li>Viewport size: <b>1280</b> by <b>720</b></li><li>Tick <b>Fullscreen button</b>; leave "Click to launch in fullscreen" off</li>'
+                 '<li>Leave "Mobile friendly" off for now</li></ul></div>')
     parts.append('<h2>5. Cover image and screenshots</h2>')
     store = os.path.join(ROOT, "public", "store")
     if images:

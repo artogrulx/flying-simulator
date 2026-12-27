@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Prepares the itch.io downloads of the native game.
 
-The three files for the itch.io page:
+The four files for the itch.io page (three downloads and the game in the browser):
   Windows: the installer, Flying-Simulator-Native-Setup.exe (tools/build_native.py makes it; it asks where to install, makes shortcuts and
            updates itself). This script does not rebuild it, it only checks that it is the current version and offers it.
   Linux:   Flying-Simulator-VERSION-linux.tar.gz (the program built for itch.io, without the Windows updater)
   Linux:   flying-simulator_VERSION_amd64.deb (tools/package_deb.py makes it)
+  Browser: Flying-Simulator-browser.zip: the web version of the game (public/index.html and public/vendor/). itch.io plays a browser game
+           from a zip with index.html at its top, so this one has to be a zip.
 
     python3 tools/package_itch.py --build                     # compile the Linux program into itch/prebuilt/
-    python3 tools/package_itch.py                             # lay out itch/content/ and write the tar.gz in itch/output/
-    python3 tools/package_itch.py --publish                   # also put the tar.gz on the Render site (public/downloads/itch/)
-    python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb            # upload all three with itch's `butler` (you must have logged in to butler yourself)
+    python3 tools/package_itch.py                             # lay out itch/content/ and write the tar.gz and the browser zip in itch/output/
+    python3 tools/package_itch.py --publish                   # also put the tar.gz and the browser zip on the Render site (public/downloads/itch/)
+    python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb --with-web  # upload all four with itch's `butler` (you must have logged in to butler yourself)
     python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb --dry-run  # show the butler commands without running them
     python3 tools/package_itch.py --handover                  # one zip with the files, this script, the page text, the copy-button page and the screenshots
 
@@ -41,14 +43,17 @@ def itch_toml(exe):
     return f'[[actions]]\nname = "Play"\npath = "{exe}"\n'
 
 
-def butler_commands(target, ver, linux_dir, installer, deb=None):
-    """the butler commands for one upload (never includes a key): the Windows installer, the Linux folder and, with `deb`, the .deb package"""
+def butler_commands(target, ver, linux_dir, installer, deb=None, web=None):
+    """the butler commands for one upload (never includes a key): the Windows installer, the Linux folder and, with `deb`, the .deb package and,
+    with `web`, the browser zip (the channel name html5 tells itch.io it is played in the browser)"""
     cmds = [
         ["butler", "push", installer, f"{target}:windows", "--userversion", ver],
         ["butler", "push", linux_dir, f"{target}:linux", "--userversion", ver],
     ]
     if deb:
         cmds.append(["butler", "push", deb, f"{target}:linux-deb", "--userversion", ver])
+    if web:
+        cmds.append(["butler", "push", web, f"{target}:html5", "--userversion", ver])
     return cmds
 
 
@@ -114,13 +119,36 @@ def tarball(v, content):
     return lin
 
 
-def publish(lin):
-    """copy the Linux download to public/downloads/itch/ (the Render site), so it can be fetched with one click or a link; older versions are removed"""
+WEB_ZIP = "Flying-Simulator-browser.zip"
+
+
+def web_zip():
+    """the web version of the game for itch.io's browser player: index.html at the top of the zip, and the vendor/ folder it loads (three.js, the decoder).
+    Fixed file times, so the same page always gives the same zip."""
+    site = os.path.join(ROOT, "public")
+    out = os.path.join(ITCH, "output", WEB_ZIP)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    names = ["index.html"]
+    for root, _, files in os.walk(os.path.join(site, "vendor")):
+        names += [os.path.relpath(os.path.join(root, f), site).replace(os.sep, "/") for f in files]
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in sorted(names):
+            info = zipfile.ZipInfo(n, date_time=(2026, 12, 27, 12, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, open(os.path.join(site, n), "rb").read())
+    print(f"  {os.path.relpath(out, ROOT):55} {os.path.getsize(out):>12,}")
+    return out
+
+
+def publish(lin, web):
+    """copy the Linux download and the browser zip to public/downloads/itch/ (the Render site), so they can be fetched with one click or a link; older versions are removed"""
     os.makedirs(PUBLIC, exist_ok=True)
     for f in os.listdir(PUBLIC):
         os.remove(os.path.join(PUBLIC, f))
-    shutil.copy(lin, os.path.join(PUBLIC, os.path.basename(lin)))
-    print(f"published {os.path.basename(lin)} to public/downloads/itch/")
+    for p in (lin, web):
+        shutil.copy(p, os.path.join(PUBLIC, os.path.basename(p)))
+        print(f"published {os.path.basename(p)} to public/downloads/itch/")
 
 
 def handover(v):
@@ -128,7 +156,8 @@ def handover(v):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     import make_itch_helper  # the page with a Copy button for every field (made from itch/PAGE.md)
     make_itch_helper.main()
-    keep = ["itch/PAGE.md", "itch/credits.txt", "itch/README-linux.txt", "tools/package_itch.py", "tools/make_itch_helper.py", "itch/output/itch-page-helper.html"]
+    keep = ["itch/PAGE.md", "itch/credits.txt", "itch/README-linux.txt", "tools/package_itch.py", "tools/make_itch_helper.py", "itch/output/itch-page-helper.html",
+            "itch/output/" + WEB_ZIP]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in keep:
             z.write(os.path.join(ROOT, rel), "flying-simulator-itch/" + ("itch-page-helper.html" if rel.endswith("itch-page-helper.html") else rel))
@@ -153,7 +182,8 @@ def main():
     ap.add_argument("--push", metavar="USER/GAME", help="upload with butler to https://USER.itch.io/GAME")
     ap.add_argument("--dry-run", action="store_true", help="with --push: only print the butler commands")
     ap.add_argument("--with-deb", action="store_true", help="with --push: also upload the .deb (make it first with tools/package_deb.py)")
-    ap.add_argument("--publish", action="store_true", help="copy the Linux download to public/downloads/itch/ so the Render site serves it")
+    ap.add_argument("--with-web", action="store_true", help="with --push: also upload the browser zip (the web version, played on the page)")
+    ap.add_argument("--publish", action="store_true", help="copy the Linux download and the browser zip to public/downloads/itch/ so the Render site serves them")
     ap.add_argument("--handover", action="store_true", help="write one zip to give to someone who has no Rust installed")
     a = ap.parse_args()
     if a.push and not valid_target(a.push):
@@ -164,8 +194,9 @@ def main():
     v, content = layout()
     print(f"itch.io version {v}")
     lin = tarball(v, content)
+    web = web_zip()
     if a.publish:
-        publish(lin)
+        publish(lin, web)
     if a.handover:
         handover(v)
     if a.push:
@@ -175,14 +206,14 @@ def main():
         deb = find_deb(v) if a.with_deb else None
         if a.with_deb and not deb:
             sys.exit("no .deb for this version: run python3 tools/package_deb.py first")
-        for cmd in butler_commands(a.push, v, os.path.join(content, "linux"), installer, deb):
+        for cmd in butler_commands(a.push, v, os.path.join(content, "linux"), installer, deb, web if a.with_web else None):
             print("+", " ".join(cmd))
             if not a.dry_run:
                 if shutil.which("butler") is None:
                     sys.exit("butler is not installed: https://itch.io/docs/butler/ (then run `butler login` once)")
                 subprocess.check_call(cmd)
     else:
-        print("To upload: python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb   (after `butler login`), or by hand on the game's edit page: the Windows installer, the tar.gz in itch/output/ and the .deb from deb/output/.")
+        print("To upload: python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb --with-web   (after `butler login`), or by hand on the game's edit page: the Windows installer, the tar.gz and the browser zip in itch/output/ and the .deb from deb/output/.")
 
 
 if __name__ == "__main__":

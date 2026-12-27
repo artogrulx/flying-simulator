@@ -371,7 +371,7 @@ class ItchVersion(unittest.TestCase):
         self.assertEqual(len(re.findall(r'id: "(?:trainer|aero|bizjet|liner)"', planes)), 4)
         self.assertNotIn("bush", page.lower())
         self.assertIn("Flying-Simulator-Native-Setup.exe", page)
-        self.assertNotIn(".zip", page, "the Windows game is an installer, not a zip")
+        self.assertNotIn("windows.zip", page, "the Windows game is an installer, not a zip")
 
     def test_cover_images_have_the_size_itch_wants(self):
         from PIL import Image
@@ -488,7 +488,7 @@ class DebPackage(unittest.TestCase):
 
     def test_the_itch_page_text_lists_the_deb_as_a_linux_upload(self):
         page = (ROOT / "itch" / "PAGE.md").read_text(encoding="utf-8")
-        self.assertIn("add three files", page)
+        self.assertIn("add four files", page)
         self.assertIn("amd64.deb", page)
         self.assertIn("--with-deb", page)
         self.assertIn("linux-deb", page)
@@ -501,6 +501,8 @@ class DebPackage(unittest.TestCase):
         self.assertEqual(len(cmds), 3)
         self.assertEqual(cmds[2][3], "a/b:linux-deb")
         self.assertEqual(len(package_itch.butler_commands("a/b", "0.2.0", "/x", "/y/Setup.exe")), 2)
+        web = package_itch.butler_commands("a/b", "0.2.0", "/x", "/y/Setup.exe", None, "/y/g.zip")
+        self.assertEqual([c[3] for c in web], ["a/b:windows", "a/b:linux", "a/b:html5"])
 
 
 
@@ -558,12 +560,12 @@ class ItchHelperPage(unittest.TestCase):
 
     def test_each_upload_file_has_a_download_button_and_a_copy_link_on_the_render_site(self):
         v = self.m.package_itch.version()
-        for name, folder in (("Flying-Simulator-Native-Setup.exe", "native"), (f"Flying-Simulator-{v}-linux.tar.gz", "itch"), (f"flying-simulator_{v}_amd64.deb", "linux")):
+        for name, folder in (("Flying-Simulator-Native-Setup.exe", "native"), (f"Flying-Simulator-{v}-linux.tar.gz", "itch"), (f"flying-simulator_{v}_amd64.deb", "linux"), ("Flying-Simulator-browser.zip", "itch")):
             url = f"https://flying-simulator.onrender.com/downloads/{folder}/{name}"
             self.assertIn(f'href="{url}" download="{name}"', self.page)
             self.assertIn(f'data-copy="{url}"', self.page)
             self.assertTrue((ROOT / "public" / "downloads" / folder / name).is_file(), f"{name} is not in public/downloads/{folder}/")
-        self.assertNotIn(".zip", self.page.replace("itch-page-helper", ""), "the Windows game is an installer, not a zip")
+        self.assertNotIn("windows.zip", self.page, "the Windows game is an installer, not a zip")
         self.assertNotIn("github", self.page.lower().replace("github.io", ""))
 
     def test_the_windows_upload_is_the_installer_of_this_version(self):
@@ -575,17 +577,41 @@ class ItchHelperPage(unittest.TestCase):
         data = (ROOT / "public" / "downloads" / "native" / "Flying-Simulator-Native-Setup.exe").read_bytes()
         self.assertEqual(data[:2], b"MZ")  # a Windows program, not an archive
 
-    def test_the_published_itch_download_is_the_linux_tarball_only_and_holds_no_steam_files(self):
+    def test_the_published_itch_downloads_are_the_linux_tarball_and_the_browser_zip_only(self):
         import tarfile
         v = self.m.package_itch.version()
         folder = ROOT / "public" / "downloads" / "itch"
-        self.assertEqual([p.name for p in folder.iterdir()], [f"Flying-Simulator-{v}-linux.tar.gz"], "no Windows zip: Windows gets the installer")
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([f"Flying-Simulator-{v}-linux.tar.gz", "Flying-Simulator-browser.zip"]), "no Windows zip: Windows gets the installer")
         with tarfile.open(folder / f"Flying-Simulator-{v}-linux.tar.gz") as tf:
             members = {m.name: m for m in tf.getmembers()}
         self.assertTrue(members["Flying-Simulator/FlyingSimulator"].mode & 0o111, "the Linux program must stay executable")
         self.assertIn("Flying-Simulator/.itch.toml", members)
         for n in members:
             self.assertNotIn("steam", n.lower())
+
+    def test_the_browser_zip_is_the_current_web_game_with_index_html_at_the_top(self):
+        import zipfile
+        site = ROOT / "public"
+        with zipfile.ZipFile(ROOT / "public" / "downloads" / "itch" / "Flying-Simulator-browser.zip") as z:
+            names = z.namelist()
+            self.assertIn("index.html", names, "itch.io needs index.html at the top of the zip")
+            self.assertEqual(z.read("index.html"), (site / "index.html").read_bytes(), "the web game changed: run python3 tools/package_itch.py --publish")
+            for n in ("vendor/three.module.min.js", "vendor/draco/draco_decoder.wasm", "vendor/tiles3d-0.3.46.module.js"):
+                self.assertIn(n, names)
+                self.assertEqual(z.read(n), (site / n).read_bytes())
+            blob = b"".join(z.read(n) for n in names if n.endswith((".html", ".js")))
+        self.assertNotIn(b"X-Chat-" + b"Client", blob)
+        self.assertNotIn(("messaging" + "-app-").encode(), blob)
+        self.assertFalse(any(n.startswith("downloads/") for n in names), "the downloads must not be inside the browser game")
+        # the page loads three.js from its own folder, so it works from any address
+        self.assertIn(b"./vendor/three.module.min.js", blob)
+
+    def test_the_page_text_explains_the_browser_game(self):
+        page = (ROOT / "itch" / "PAGE.md").read_text(encoding="utf-8")
+        self.assertIn("Flying-Simulator-browser.zip", page)
+        self.assertIn("played in the browser", page)
+        self.assertIn("**HTML**", page)
+        self.assertIn("--with-web", page)
 
     def test_the_handover_zip_carries_the_helper(self):
         src = (ROOT / "tools" / "package_itch.py").read_text(encoding="utf-8")
