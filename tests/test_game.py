@@ -564,6 +564,40 @@ class ItchHelperPage(unittest.TestCase):
             self.assertIn(f"**{name}**", desc)
         self.assertNotIn("bush", desc.lower())
 
+    def test_the_install_instructions_match_the_real_files_and_commands(self):
+        secs = self.m.sections(self.md)
+        raw = self.m.section(secs, "Download and install")
+        v = self.m.package_itch.version()
+        text = raw.replace("<version>", v)
+        self.assertIn(text, self.copy_values(), "the helper must offer the instructions with the version filled in")
+        self.assertNotIn("<version>", text)
+        for needle in ("Flying-Simulator-Native-Setup.exe", f"flying-simulator_{v}_amd64.deb", f"Flying-Simulator-{v}-linux.tar.gz",
+                       f"sudo apt install ./flying-simulator_{v}_amd64.deb", "sudo apt remove flying-simulator", "./FlyingSimulator",
+                       "More info", "Run anyway", "log.txt"):
+            self.assertIn(needle, text)
+        self.assertNotIn("**", text, "plain text: no Markdown marks")
+        # what the installer script really does
+        nsi = (ROOT / "native" / "installer" / "installer.nsi").read_text(encoding="utf-8")
+        self.assertIn("RequestExecutionLevel user", nsi)       # no administrator password
+        self.assertIn("Add a shortcut on the desktop", nsi)
+        self.assertIn("Uninstall.exe", nsi)
+        deb = (ROOT / "tools" / "package_deb.py").read_text(encoding="utf-8")
+        self.assertIn('PKG = "flying-simulator"', deb)     # the package name in "sudo apt remove flying-simulator"
+        self.assertIn("usr/games/{PKG}", deb)             # the command name the instructions tell people to type
+
+    def test_the_tags_are_at_most_ten_and_not_repeated(self):
+        kind = self.m.section(self.m.sections(self.md), "Classification and tags")
+        tags = [x.strip() for x in re.search(r"- Tags: (.+)", kind).group(1).split(",")]
+        spare = [x.strip() for x in re.search(r"- Spare tags[^:]*: (.+)", kind).group(1).split(",")]
+        self.assertLessEqual(len(tags), 10)
+        self.assertEqual(len(tags), len(set(tags)))
+        self.assertFalse(set(tags) & set(spare))
+        for x in tags + spare:
+            self.assertRegex(x, r"^[a-z0-9-]+$")
+        values = self.copy_values()
+        for x in tags + spare:
+            self.assertIn(x, values)
+
     def test_the_description_is_also_there_as_formatted_text(self):
         self.assertIn('id="preview"', self.page)
         self.assertIn("<strong>Fly anywhere on Earth.</strong>", self.page)

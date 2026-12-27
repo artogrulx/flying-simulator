@@ -11,7 +11,8 @@ Fly anywhere on Earth over real satellite photos. Four aircraft, 4,000+ airports
 ## Classification and tags
 - Classification (the first drop-down): **Games**
 - Genre: **Simulation**
-- Tags: flight-simulator, simulation, flying, aircraft, 3d, open-world, controller-support, singleplayer, relaxing, realistic
+- Tags: flight-simulator, flight, flying, flight-sim, simulator, 3d, open-world, singleplayer, controller-support, relaxing
+- Spare tags (swap some in only if the tag box suggests them; itch.io lets you add about ten): aviation, airplane, aircraft, exploration, atmospheric, realistic, sandbox, webgl
 - Release status: **In development** (a first release, with more to come)
 - Kind of project (the second drop-down): **HTML**, so the game plays on the page. The downloads still show below it.
 - Platforms: **Windows, Linux** for the downloads (Windows gets the installer, Linux gets a .deb and a tar.gz, see below)
@@ -124,7 +125,7 @@ Whatever you choose, the world data the game loads comes from free public server
 - A **Windows installer** that asks where to install, adds shortcuts, and **updates itself** after that.
 - A real native program for your graphics card (DirectX 12 or Vulkan), not a web page in disguise.
 - **Nine achievements** to earn (smooth landing, night landing, a 100 km trip, 30,000 ft and more).
-- **Linux:** a **.deb** for Debian and Ubuntu (menu entry and icon included) and a **tar.gz** for any other Linux, including the Steam Deck.
+- **Linux:** a **.deb** for Debian and Ubuntu (menu entry and icon included) and a **tar.gz** for any other Linux. The tar.gz should also run on a Steam Deck in Desktop Mode, but I have not tried it on a real Deck.
 
 **What you need**
 - To play on this page: a recent Chrome, Edge or Opera on a computer with WebGL (most have it). Firefox should work too, but I have not tested it
@@ -140,6 +141,39 @@ Whatever you choose, the world data the game loads comes from free public server
 - The game in the browser can stutter on a weak computer: lower the graphics in its Settings, or use a download. Game controllers need a click on the game and a button press first. Touch and phone-tilt steering are built in. I could not test controllers, touch or tilt inside itch.io's frame, and the PlayStation-controller extra mode (WebHID) probably does not work there.
 - This is a first release: tested here on software graphics and in a test environment, so if it will not start on your computer, please post the file `log.txt` (Windows: `%LOCALAPPDATA%\FlyingSimulator\log.txt`, Linux: `~/.cache/FlyingSimulator/log.txt`) in the comments.
 
+## Download and install instructions (plain text: no stars or marks, so it reads right in any box)
+HOW TO PLAY
+
+In your browser: nothing to install. Click the game on this page, choose Free flight, pick a plane and an airport, then FLY. The Fullscreen button is under the game.
+
+On your computer (better graphics, game controller menus, achievements): download the file for your system below.
+
+WINDOWS (installer)
+1. Download "Windows installer" (Flying-Simulator-Native-Setup.exe) and double-click it.
+2. Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. Click "More info", then "Run anyway".
+3. Choose the folder to install in (the default is inside your user folder, so no administrator password is needed) and click Install. On the last page you can tick "Add a shortcut on the desktop". There is always an entry in the Start menu.
+4. Start "Flying Simulator". After that it updates itself when a new version is out.
+To remove it: Settings, Apps, Flying Simulator, or "Uninstall Flying Simulator" in the Start menu folder.
+
+LINUX, DEBIAN AND UBUNTU (.deb)
+1. Download "Linux .deb" (flying-simulator_<version>_amd64.deb).
+2. In the folder where you saved it, run: sudo apt install ./flying-simulator_<version>_amd64.deb
+3. Start "Flying Simulator" from your applications menu (Games), or type: flying-simulator
+To remove it: sudo apt remove flying-simulator
+It needs a 64-bit system with glibc 2.30 or newer (Ubuntu 20.04 or Debian 11, or newer) and a Vulkan graphics driver. apt normally adds the Mesa Vulkan driver for you.
+
+LINUX, ANY DISTRIBUTION (tar.gz)
+1. Download "Linux, any distribution (tar.gz)" (Flying-Simulator-<version>-linux.tar.gz).
+2. Unpack it: tar xzf Flying-Simulator-<version>-linux.tar.gz
+3. Open the Flying-Simulator folder and run: ./FlyingSimulator
+If it says "permission denied": chmod +x FlyingSimulator
+This one has no menu entry and does not update itself: download the new file when there is one. It should also run on a Steam Deck in Desktop Mode (not tried on a real Deck).
+
+GOOD TO KNOW
+- You need an internet connection while you fly: the satellite photos and heights are loaded as you go. The first flight in a new place loads a little slower, and what is loaded is kept in a cache folder so it is quicker the next time.
+- Press F11 for full screen, Esc or P to pause. The settings have graphics levels: choose Low if it is slow.
+- If it will not start, the file log.txt says what went wrong. Windows: %LOCALAPPDATA%\FlyingSimulator\log.txt. Linux: ~/.cache/FlyingSimulator/log.txt. Please post it in the comments.
+
 ## Cover image and screenshots
 - Cover (itch.io wants about 630x500, and a bigger copy for sharp screens): `itch/store/cover-630x500.png` and `itch/store/cover-1260x1000.png`
 - Screenshots (1920x1080): `itch/store/screenshots/*.png`, five of them, upload in order
@@ -149,7 +183,7 @@ Whatever you choose, the world data the game loads comes from free public server
   - `Flying-Simulator-browser.zip` → tick **This file will be played in the browser**. Viewport size 1280 x 720, tick **Fullscreen button**, leave "Mobile friendly" off. This is the web version of the game (the same one as https://flying-simulator.onrender.com). itch.io only plays a browser game from a zip, so this one is a zip.
   - Then the three downloads, with the right platform ticked on each:
     - `Flying-Simulator-Native-Setup.exe` (the Windows installer, version <version>) → **Windows**, display name "Windows installer". It asks where to install, makes shortcuts and Start menu entries, and the game updates itself after that.
-    - `Flying-Simulator-<version>-linux.tar.gz` → **Linux**, display name "Linux, any distribution (tar.gz)". Unpack it and run `./FlyingSimulator`. It also works on the Steam Deck.
+    - `Flying-Simulator-<version>-linux.tar.gz` → **Linux**, display name "Linux, any distribution (tar.gz)". Unpack it and run `./FlyingSimulator`. It should also run on a Steam Deck in Desktop Mode (not tried on a real Deck).
     - `flying-simulator_<version>_amd64.deb` → **Linux**, display name "Linux .deb (Debian, Ubuntu)". It adds a menu entry and icon. Install with `sudo apt install ./flying-simulator_<version>_amd64.deb`. The itch.io app can only download it, not start it.
 - Under "Community": comments on (the log file question above)
 - Visibility: **Draft** first. Check the page, download your own upload, start it, then set it to Public.

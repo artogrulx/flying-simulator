@@ -151,11 +151,17 @@ def build(images=True):
                  '<ul class="pick"><li><b>Top of the page:</b> paste the video link into <b>Gameplay video or trailer</b> (the box at the top right of the edit form, above the screenshots). It shows first on the page.</li>'
                  '<li><b>Inside the description:</b> click where you want it (for example above <i>The world</i>), press the <b>video button</b> in the toolbar (the one with the play icon), and paste the link.</li>'
                  '<li><b>Recording on Windows:</b> press <b>Win+G</b> for the Xbox Game Bar and use its record button, or use a free recorder such as OBS. A 1 to 2 minute flight is plenty: take off, a turn, a landing.</li></ul></div>')
+    install = section(secs, "Download and install").replace("<version>", v)
+    parts.append(copy_box("Download and install instructions", install,
+                          "Plain text with no marks, so it reads right in any box. Paste it where itch.io asks for download or install instructions.", big=True))
     parts.append('<h2>3. Tags</h2>')
+    spare = [x.strip() for x in re.search(r"- Spare tags[^:]*: (.+)", kind).group(1).split(",")]
     chips = "".join(f'<button class="chip copy" data-copy="{html.escape(t)}">{html.escape(t)}</button>' for t in tags)
+    spare_chips = "".join(f'<button class="chip copy" data-copy="{html.escape(t)}">{html.escape(t)}</button>' for t in spare)
     parts.append('<div class="card" data-id="Tags"><label class="done"><input type="checkbox"> done</label><h3>Tags</h3>'
                  '<div class="note">itch.io takes tags one at a time: click a tag to copy it, paste it in the tag box and press Enter. Or copy all of them.</div>'
-                 f'<div class="chips">{chips}</div><button class="copy second" data-copy="{html.escape(", ".join(tags), quote=True)}">Copy all, separated by commas</button></div>')
+                 f'<div class="chips">{chips}</div><button class="copy second" data-copy="{html.escape(", ".join(tags), quote=True)}">Copy all, separated by commas</button>'
+                 f'<div class="note" style="margin-top:12px">Spare tags: swap some in only if the tag box suggests them.</div><div class="chips">{spare_chips}</div></div>')
     parts.append('<h2>4. The four files to upload</h2>')
     rows = ""
     for name, plat, disp, url in files:
