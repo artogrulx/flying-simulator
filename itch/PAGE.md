@@ -13,7 +13,7 @@ Fly anywhere on Earth over real satellite photos. Four aircraft, 4,000+ airports
 - Genre: **Simulation**
 - Tags: flight-simulator, simulation, flying, aircraft, 3d, open-world, controller-support, singleplayer, relaxing, realistic
 - Release status: **In development** (a first release, with more to come)
-- Platforms: **Windows, Linux** (tick both and upload one file for each, see below; the .deb is a second Linux file)
+- Platforms: **Windows, Linux** (tick both; Linux gets two files, a tar.gz and a .deb, see below)
 
 ## Pricing
 Your choice. The game itself has no online shop, no ads and no accounts, so any of these works:
@@ -60,10 +60,10 @@ Whatever you choose, the world data the game loads comes from free public server
 
 ## Embed / download settings
 - "Kind of project": **Downloadable**
-- Under Uploads, add two files and tick the right platform on each:
-  - `Flying-Simulator-<version>-windows.zip` → Windows
-  - `Flying-Simulator-<version>-linux.tar.gz` → Linux
-  - Optional: `flying-simulator_<version>_amd64.deb` (from https://flying-simulator.onrender.com/downloads/linux/) → tick Linux and name it "Linux .deb (Debian, Ubuntu)". Install with `sudo apt install ./flying-simulator_<version>_amd64.deb`. It adds a menu entry and icon. The itch.io app can only download it, not start it, so keep the tar.gz as the main Linux file.
+- Under Uploads, add three files and tick the right platform on each:
+  - `Flying-Simulator-<version>-windows.zip` → **Windows**
+  - `Flying-Simulator-<version>-linux.tar.gz` → **Linux** (works on every Linux, including the Steam Deck)
+  - `flying-simulator_<version>_amd64.deb` → **Linux**, display name "Linux .deb (Debian, Ubuntu)". It adds a menu entry and icon. Install with `sudo apt install ./flying-simulator_<version>_amd64.deb`. The itch.io app can only download it, not start it, so the tar.gz stays the main Linux file.
 - Under "Community": comments on (the log file question above)
 - Visibility: **Draft** first. Check the page, download your own upload, start it, then set it to Public.
 
@@ -71,9 +71,8 @@ Whatever you choose, the world data the game loads comes from free public server
 1. Install butler from https://itch.io/docs/butler/ and run `butler login` once. It opens the browser and keeps its own key on your computer. Do not paste the key anywhere else and never send it to anyone.
 2. In this folder:
    ```
-   python3 tools/package_itch.py --push YOURNAME/YOURGAME --dry-run
-   python3 tools/package_itch.py --push YOURNAME/YOURGAME
+   python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb --dry-run
+   python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb
    ```
-   Add `--with-deb` to also upload the .deb (make it first with `python3 tools/package_deb.py`).
-   The first command only prints what it will do. Channels are named `windows` and `linux`, the version number is the game's version, and butler sends only the parts that changed the next time.
+   The first command only prints what it will do. With `--with-deb` the .deb goes up as well (it is in the handover zip under `deb/output/`; to make it yourself: `python3 tools/package_deb.py`). Channels are named `windows`, `linux` and `linux-deb`, the version number is the game's version, and butler sends only the parts that changed the next time. Your itch.io name is `artogrulx`, so the target is `artogrulx/flying-simulator` if the page URL ends in `flying-simulator`.
 3. Players who have the itch.io app get updates from it automatically. The game itself has no updater in this version.

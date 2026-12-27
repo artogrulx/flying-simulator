@@ -116,6 +116,9 @@ def handover():
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in keep:
             z.write(os.path.join(ROOT, rel), "flying-simulator-itch/" + rel)
+        deb = find_deb(open(os.path.join(ITCH, "prebuilt", "VERSION")).read().strip())
+        if deb:  # the .deb goes in as deb/output/, where --with-deb looks for it
+            z.write(deb, "flying-simulator-itch/deb/output/" + os.path.basename(deb))
         for sub in ("prebuilt", "store"):
             for root, _, files in os.walk(os.path.join(ITCH, sub)):
                 for f in files:
@@ -153,7 +156,7 @@ def main():
                     sys.exit("butler is not installed: https://itch.io/docs/butler/ (then run `butler login` once)")
                 subprocess.check_call(cmd)
     else:
-        print("To upload: python3 tools/package_itch.py --push YOURNAME/YOURGAME   (after `butler login`), or upload the two files by hand on the game's edit page.")
+        print("To upload: python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb   (after `butler login`), or upload the files by hand on the game's edit page: the two in itch/output/ and the .deb from deb/output/.")
 
 
 if __name__ == "__main__":

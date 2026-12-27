@@ -483,6 +483,15 @@ class DebPackage(unittest.TestCase):
         for name in tracked:
             self.assertFalse(name.startswith(("deb/prebuilt/", "deb/build/", "deb/output/")), name)
 
+    def test_the_itch_page_text_lists_the_deb_as_a_linux_upload(self):
+        page = (ROOT / "itch" / "PAGE.md").read_text(encoding="utf-8")
+        self.assertIn("add three files", page)
+        self.assertIn("amd64.deb", page)
+        self.assertIn("--with-deb", page)
+        self.assertIn("linux-deb", page)
+        self.assertNotIn("Optional: `flying-simulator", page)
+        self.assertIn("flying-simulator-itch/deb/output/", (ROOT / "tools" / "package_itch.py").read_text(encoding="utf-8"))  # the handover zip carries the .deb
+
     def test_the_itch_upload_can_include_the_deb(self):
         import package_itch
         cmds = package_itch.butler_commands("a/b", "0.2.0", "/x", "/y/p.deb")
