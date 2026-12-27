@@ -30,33 +30,114 @@ Whatever you choose, the world data the game loads comes from free public server
 
 **Play it right here, or download it.** The version on this page runs in your browser: free flight, rings, a landing challenge, races, and 3D buildings and roads on the ground. The downloads are a separate native program (Windows installer, Linux .deb and tar.gz): no browser inside, menus that work with only a game controller, and nine achievements. It does not have rings, races or buildings yet.
 
-**Four aircraft that feel different.** A forgiving light trainer, a quick aerobatic plane, a business jet and a big airliner. Each one has its own engine, stall, gear and flaps, and its own limits. Land them gently or break them.
+**Free to play. No ads, no accounts, no sign-up.** Press play, pick a plane and an airport, and go.
 
-**Everything you expect.**
-- Real runways: start on the runway or in the air, or straight on final approach
-- Pick the time of day and the wind
-- Cockpit and outside views, a head-up display, and an autopilot
-- Free flight and a landing challenge that scores your touchdown
-- Nine achievements to earn (smooth landing, night landing, a 100 km trip, 30,000 ft and more)
+### The world
+- **Real satellite photos** cover the ground, with **real mountain heights**, coasts and oceans, so a valley or a mountain range is where it is in real life.
+- **Roads, place names, 3D buildings, trees and forests** are drawn on the ground from the real map (browser version; you can switch each one off for speed).
+- **More than 4,000 real airports**, with runways, markings, threshold and runway-end lights, approach lights at the bigger airports, and PAPI lights that tell you if you are too high or too low on approach (browser version).
+- **Find an airport the fast way:** search by name, city, country or code (KSFO, London...), click it on the **world map**, press **Random**, or pick one of the featured airports.
+- **Choose your runway** and start **on the runway**, **on approach**, or **in the air**.
+- **Fly somewhere:** pick a destination and the game tells you when you have arrived, with your flight time.
 
-**Sound made while you fly.** There are no sound files. The engine, wind, tyres, stall horn and warnings are made by the program as you fly, so they follow what the plane is doing exactly: the note of the engine rises with the propeller, wind grows with speed, the runway thumps under the wheels.
+### Four aircraft that feel different
+| Aircraft | Type | What it is like |
+| --- | --- | --- |
+| **Sparrow T1** | Trainer, one propeller | Easy and forgiving. Best for learning, sightseeing and landings. |
+| **Kestrel X** | Aerobatic, one propeller | Light, powerful and very quick to roll. Made for rings and races. |
+| **Swift Jet** | Business jet, two engines | Fast and high. Gear, spoilers, reverse thrust and a full autopilot. |
+| **Albatross Liner** | Airliner, two engines | A big passenger jet. Heavy and slow to turn: fly it smoothly. |
 
-**Controls.**
-- Keyboard, or a game controller (Xbox, PlayStation and Steam Deck style pads; use the menus with the D-pad)
-- F11 for full screen, a size slider for the interface, and graphics settings from Low to Ultra
+- Each one has its own engine, stall, gear and flaps, and its own limits. Land them gently or break them.
+- **19 paint schemes** across the four planes, from a yellow flight-school checker to a black-and-gold executive jet (browser version). Turn the plane around in the preview before you fly.
+
+### Four ways to play (browser version)
+- **Free flight:** take off anywhere on Earth. Pick a destination and fly there, or just explore.
+- **Rings:** fly through the rings in order, as fast as you can.
+- **Landing challenge:** you start on final approach. You are scored on how **soft** the touchdown was, how close to the **centre line**, where on the runway you landed, and how **level** your wings were. You get a grade and up to **five stars**.
+- **Race:** race **three computer pilots** through the gates, with a results table of times.
+- The downloads have **Free flight** and the **Landing challenge** for now.
+
+### Weather, time and sky
+- **Any time of day** with a slider: sunrise, noon, sunset, night. There is a **moon** at night and a bright **sun glare** when you fly into the light.
+- **Seven kinds of weather:** clear, few clouds, scattered clouds, overcast, rain, **thunderstorm** (with lightning and thunder) and fog.
+- **Wind** from calm to light, moderate, strong and strong and gusty. Try a crosswind landing.
+- **Change the time and weather while you fly**, from the pause menu.
+- **Speed up time** to 2x, 4x or 8x for the long trips (browser version).
+
+### In the cockpit
+- **Instruments:** classic gauges (speed, horizon, altitude, turn, heading, climb rate, engine), a compact display, or hide them all for a clean view. Read-outs for **G-force** and **wind**. Aviation units (knots, feet) or metric.
+- **Everything a pilot touches:** flaps, landing gear, spoilers, **reverse thrust**, wheel brakes, parking brake, elevator trim, lights, engine start and stop, and airshow **smoke**.
+- **Autopilot:** heading hold, altitude hold, following your route to the destination, and an **auto-throttle** that holds the speed you choose (browser version).
+- **Four views:** cockpit, chase, orbit around the plane, and a tower or fly-by camera. Drag to look around and use the wheel to zoom.
+- **A moving map** while you fly (browser version).
+- **Choose how forgiving it is:** crashes can be switched to a bounce, and the rudder can steer for you.
+
+### Looks and effects (browser version)
+- **Wingtip vapour** in hard turns, **sparks** if you scrape the belly, **dust** kicked up off the grass, **spray** off the water, and your plane's **shadow** on the ground.
+- Pick **photo ground** or a **painted** ground coloured by height, and three graphics levels for slower computers.
+- **Optional real 3D cities:** if you have your own Google Maps key you can turn on Google's 3D city models. Google may charge your own account for that, so it is off by default and nothing is sent without your key.
+
+### Sound that is made while you fly
+- There are **no sound files**. The program makes the sound as you fly, so it follows what the plane does exactly.
+- **Engines** for each plane (the note rises with the propeller, jets roar and whine), **wind** that grows with speed, the **rumble of the runway**, **rain**, a **stall horn**, **tyre squeal**, the **landing gear**, warning beeps, a chime when you do well, **thunder** in a storm, and a bang if you crash.
+- The downloads add **runway joints under the wheels**, **brakes**, **flap motors**, an overspeed clacker and a thump at touchdown.
+- A **sound volume** slider in the settings.
+
+### Play it your way
+- **Keyboard**, or a **mouse yoke** (browser version).
+- **Game controllers:** PlayStation (PS5, PS4) and Xbox pads, and Steam Deck style pads. Use the menus with the D-pad. You can swap the triggers and bumpers in the settings.
+- **Touch screens** with an on-screen stick and levers, or **steer by tilting your phone** (browser version).
+- **Full screen** with F11, and settings for the size of the interface and for graphics from Low to Ultra (downloads).
+
+### The main keys
+| Do this | Keyboard |
+| --- | --- |
+| Pitch | W S or the up and down arrows |
+| Roll | A D or the left and right arrows |
+| Rudder | Q E |
+| Throttle | F1 idle, F2 less, F3 more, F4 full |
+| Flaps | F5 to F8, or [ and ] |
+| Landing gear | G |
+| Brakes | B (hold) |
+| Spoilers | / |
+| Trim | T and Y |
+| Autopilot | Z |
+| Lights | L |
+| Change view | C |
+| Pause | P or Esc |
+
+### Things to try
+- **Land the airliner at night in a thunderstorm.** Then try it in fog.
+- **Fly into Innsbruck (LOWI)**, an airport in a deep Alpine valley, and **Aspen (KASE)** and **Queenstown (NZQN)**, with mountains all around.
+- **Skim over the beach at Sint Maarten (TNCM)** on final approach.
+- **Go north to Longyearbyen (ENSB)** or **Reykjavik (BIKF)** and fly over ice and fjords.
+- **Hop between cities:** London (EGLL) to Paris (LFPG) with a destination set and the autopilot following the route.
+- **Cross a sea in the Albatross Liner** on autopilot at 4x speed.
+- **Show off in the Kestrel X** over the Alps, with the smoke on.
+- **Race three computer pilots at sunset.**
+- **Practise crosswinds** in the Sparrow T1 with strong, gusty wind.
+- **Fly the landing challenge** at ten different airports and chase five stars.
+- **Make the perfect picture:** sunset, orbit camera, a little fog.
+
+### In the downloads
+- A **Windows installer** that asks where to install, adds shortcuts, and **updates itself** after that.
+- A real native program for your graphics card (DirectX 12 or Vulkan), not a web page in disguise.
+- **Nine achievements** to earn (smooth landing, night landing, a 100 km trip, 30,000 ft and more).
+- **Linux:** a **.deb** for Debian and Ubuntu (menu entry and icon included) and a **tar.gz** for any other Linux, including the Steam Deck.
 
 **What you need**
-- To play on this page: a recent Chrome, Edge or Firefox on a computer with WebGL (most have it)
+- To play on this page: a recent Chrome, Edge or Opera on a computer with WebGL (most have it). Firefox should work too, but I have not tested it
 - For the downloads: Windows 10 or 11, or a 64-bit Linux, with a graphics card that supports DirectX 12 or Vulkan
 - An internet connection while you play (for the satellite photos and heights)
-- A little under 15 MB of space for the game, plus room for the picture cache (it grows as you fly, and you can delete it any time)
+- A little under 15 MB of space for the downloads, plus room for the picture cache (it grows as you fly, and you can delete it any time)
 
 **A game, not a trainer.** Please do not use this to learn to fly, or to fly, a real aircraft.
 
 ## Honest limits (keep these on the page, they are true)
 - The satellite photos are the free Sentinel-2 cloudless map (EOX, CC BY 4.0, shown in the credits) and the heights are the free AWS terrain tiles. If a lot of people play at once the free servers may be slow. A paid or own tile server (or an agreement with EOX) would be needed for a very big audience.
 - Windows will warn "Windows protected your PC" the first time you start the installer, because the program is not signed with a paid certificate. Click More info, then Run anyway. The installer has to be run once; after that the game starts like any other program.
-- The game in the browser can stutter on a weak computer: lower the graphics in its Settings, or use a download. Game controllers need a click on the game and a button press first, and I could not test controllers inside itch.io's frame. The PlayStation-controller extra mode (WebHID) probably does not work there.
+- The game in the browser can stutter on a weak computer: lower the graphics in its Settings, or use a download. Game controllers need a click on the game and a button press first. Touch and phone-tilt steering are built in. I could not test controllers, touch or tilt inside itch.io's frame, and the PlayStation-controller extra mode (WebHID) probably does not work there.
 - This is a first release: tested here on software graphics and in a test environment, so if it will not start on your computer, please post the file `log.txt` (Windows: `%LOCALAPPDATA%\FlyingSimulator\log.txt`, Linux: `~/.cache/FlyingSimulator/log.txt`) in the comments.
 
 ## Cover image and screenshots

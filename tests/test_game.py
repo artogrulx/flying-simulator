@@ -537,10 +537,40 @@ class ItchHelperPage(unittest.TestCase):
         self.assertTrue(any(v.startswith("sudo apt install ./flying-simulator_") for v in values))
         self.assertGreaterEqual(self.page.count("data-copy="), 17)
 
+    def test_the_long_description_matches_what_the_game_has(self):
+        desc = self.m.section(self.m.sections(self.md), "Description")
+        words = len(desc.split())
+        self.assertGreaterEqual(words, 1200, "the description is meant to be long")
+        self.assertGreaterEqual(desc.count("**"), 100, "and full of bold text")
+        src = ROOT / "src"
+        air = (src / "06-aircraft.js").read_text(encoding="utf-8")
+        lv = air[air.index("const PLANE_LIVERIES = {"):]
+        lv = lv[:lv.index("\n};")]
+        schemes = len(re.findall(r"\bname:", lv))
+        self.assertIn(f"**{schemes} paint schemes**", desc)
+        page = (src / "page.html").read_text(encoding="utf-8")
+        wx = re.search(r'id="wxSel">(.*?)</select>', page, re.S).group(1)
+        self.assertEqual(wx.count("<option"), 7)
+        self.assertIn("**Seven kinds of weather:**", desc)
+        airports = (src / "airports.txt").read_text(encoding="utf-8")
+        codes = re.findall(r"\(([A-Z]{4})\)", desc)
+        self.assertGreaterEqual(len(codes), 6)
+        for ident in codes:
+            self.assertRegex(airports, rf"(?m)^{ident};", ident + " is not in the game's airport list")
+        for key, label in (("free", "Free flight"), ("rings", "Rings"), ("landing", "Landing challenge"), ("race", "Race")):
+            self.assertIn(f'data-mode="{key}"', page)
+            self.assertIn(f"**{label}", desc)
+        for name in ("Sparrow T1", "Kestrel X", "Swift Jet", "Albatross Liner"):
+            self.assertIn(f"**{name}**", desc)
+        self.assertNotIn("bush", desc.lower())
+
     def test_the_description_is_also_there_as_formatted_text(self):
         self.assertIn('id="preview"', self.page)
         self.assertIn("<strong>Fly anywhere on Earth.</strong>", self.page)
-        self.assertIn("<li>Pick the time of day and the wind</li>", self.page)
+        self.assertIn("<h3>The world</h3>", self.page)
+        self.assertIn("<td><strong>Sparrow T1</strong></td>", self.page)
+        self.assertEqual(self.page.count("<table><thead>"), 2)  # the aircraft and the keys (the uploads table is a plain one)
+        self.assertGreaterEqual(self.page.count("<h3>"), 10)
         self.assertEqual(self.page.count('class="copyhtml"'), 1)
 
     def test_markdown_converter(self):
@@ -550,6 +580,10 @@ class ItchHelperPage(unittest.TestCase):
         self.assertIn('<a href="https://example.org/x">a link</a>', out)
         self.assertIn("<ul><li>one</li><li>two</li></ul>", out)
         self.assertIn("next &lt;b&gt;", out)
+        rich = self.m.md_to_html("### Head\n- one\n\n| A | B |\n| --- | --- |\n| **x** | y |\n\ntext\n---\nmore")
+        self.assertIn("<h3>Head</h3>", rich)
+        self.assertIn("<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td><strong>x</strong></td><td>y</td></tr></tbody></table>", rich)
+        self.assertIn("<hr>", rich)
 
     def test_the_page_is_one_file_that_loads_nothing_from_the_internet(self):
         self.assertNotRegex(self.page, r'(?i)<(script|link|img|iframe)[^>]+(src|href)="https?://')

@@ -46,28 +46,51 @@ def inline(text):
     return t
 
 
+def table_html(rows):
+    """a pipe table: first row the header, second row the dashes, then the body"""
+    cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
+    head, body = cells[0], cells[2:]
+    th = "".join(f"<th>{inline(c)}</th>" for c in head)
+    tr = "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body)
+    return f"<table><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table>"
+
+
 def md_to_html(md):
-    """the small part of Markdown used on the page: paragraphs, bullet lists, bold, code, links"""
-    out, para, items = [], [], []
+    """the small part of Markdown used on the page: paragraphs, ### headings, bullet lists, pipe tables, ---, bold, code, links"""
+    out, para, items, table = [], [], [], []
 
     def flush():
-        nonlocal para, items
+        nonlocal para, items, table
         if para:
             out.append("<p>" + "<br>".join(inline(x) for x in para) + "</p>")
         if items:
             out.append("<ul>" + "".join(f"<li>{inline(x)}</li>" for x in items) + "</ul>")
-        para, items = [], []
+        if table:
+            out.append(table_html(table))
+        para, items, table = [], [], []
 
     for line in md.split("\n"):
         if not line.strip():
             flush()
+        elif line.startswith("|"):
+            if para or items:
+                flush()
+            table.append(line)
+        elif line.startswith("### "):
+            flush()
+            out.append(f"<h3>{inline(line[4:])}</h3>")
+        elif line.strip() == "---":
+            flush()
+            out.append("<hr>")
         elif line.startswith("- "):
+            if table:
+                flush()
             if para and not items:
                 out.append("<p>" + "<br>".join(inline(x) for x in para) + "</p>")
                 para = []
             items.append(line[2:])
         else:
-            if items:
+            if items or table:
                 flush()
             para.append(line)
     flush()
@@ -117,11 +140,17 @@ def build(images=True):
     parts.append('<h2>2. The big description</h2>')
     parts.append(
         '<div class="card" data-id="Description"><label class="done"><input type="checkbox"> done</label><h3>Description (with the honest limits at the end)</h3>'
-        '<div class="note">Click <b>Copy formatted</b> and paste into the big box (bold and lists stay). If the box shows stars like **this**, '
-        'paste again with <b>Copy Markdown</b>, which is plain text.</div>'
+        '<div class="note">Click <b>Copy formatted</b>, click in the big box and press Ctrl+V: the headings, bold text, lists and the two tables stay. '
+        'If the box shows stars like **this** or | bars |, undo and paste again with <b>Copy Markdown</b>, which is plain text. '
+        'It is a long text (about 1,700 words with the limits): scroll the preview to read it first.</div>'
         f'<div class="preview" id="preview">{full_html}</div>'
         f'<button class="copyhtml" data-for="preview" data-plain="{html.escape(full_md, quote=True)}">Copy formatted</button> '
         f'<button class="copy second" data-copy="{html.escape(full_md, quote=True)}">Copy Markdown</button></div>')
+    parts.append('<div class="card" data-id="Video"><label class="done"><input type="checkbox"> done</label><h3>Video (optional, and it has to be yours)</h3>'
+                 '<div class="note">itch.io only plays videos from <b>YouTube or Vimeo</b>, so I cannot make one for you from here. Record the game, put it on YouTube (Unlisted is fine), then add it in one or both of the first two places below. The third is how to record it:</div>'
+                 '<ul class="pick"><li><b>Top of the page:</b> paste the video link into <b>Gameplay video or trailer</b> (the box at the top right of the edit form, above the screenshots). It shows first on the page.</li>'
+                 '<li><b>Inside the description:</b> click where you want it (for example above <i>The world</i>), press the <b>video button</b> in the toolbar (the one with the play icon), and paste the link.</li>'
+                 '<li><b>Recording on Windows:</b> press <b>Win+G</b> for the Xbox Game Bar and use its record button, or use a free recorder such as OBS. A 1 to 2 minute flight is plenty: take off, a turn, a landing.</li></ul></div>')
     parts.append('<h2>3. Tags</h2>')
     chips = "".join(f'<button class="chip copy" data-copy="{html.escape(t)}">{html.escape(t)}</button>' for t in tags)
     parts.append('<div class="card" data-id="Tags"><label class="done"><input type="checkbox"> done</label><h3>Tags</h3>'
@@ -175,8 +204,12 @@ h1{font-size:26px;margin:0 0 4px} h2{margin:36px 0 10px;font-size:20px;color:#fa
 .done{position:absolute;right:14px;top:12px;font-size:13px;color:#9a9a9a;cursor:pointer}
 .note{color:#a8a8a8;font-size:14px;margin:2px 0 8px}
 .box{background:#161616;border:1px solid #3a3a3a;border-radius:8px;padding:10px 12px;margin:6px 0 10px;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;user-select:all}
-.preview{background:#161616;border:1px solid #3a3a3a;border-radius:8px;padding:6px 16px;margin:6px 0 12px;max-height:340px;overflow:auto;font-size:15px}
+.preview{background:#161616;border:1px solid #3a3a3a;border-radius:8px;padding:6px 16px;margin:6px 0 12px;max-height:420px;overflow:auto;font-size:15px}
 .preview ul{padding-left:22px}
+.preview h3{margin:18px 0 6px;font-size:18px}
+.preview table{border-collapse:collapse;margin:8px 0}
+.preview th,.preview td{border:1px solid #444;padding:4px 10px;text-align:left}
+.preview hr{border:0;border-top:1px solid #444}
 button,.btn{background:#fa5c5c;color:#fff;border:0;border-radius:7px;padding:9px 16px;font:600 15px system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-block}
 button:hover,.btn:hover{background:#ff7676} button.second{background:#3a3a3a} button.second:hover{background:#4a4a4a}
 button.small,.btn.small{padding:4px 10px;font-size:13px} .get{margin-top:6px} button.ok{background:#2f9e5b!important} button.fail{background:#b8860b!important}
