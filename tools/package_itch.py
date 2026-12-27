@@ -112,10 +112,13 @@ def zips(v, content):
 def handover():
     out = os.path.join(ITCH, "output", "Flying-Simulator-itch-package.zip")
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    keep = ["itch/PAGE.md", "itch/credits.txt", "itch/README-windows.txt", "itch/README-linux.txt", "tools/package_itch.py"]
+    import make_itch_helper  # the page with a Copy button for every field (made from itch/PAGE.md)
+    make_itch_helper.main()
+    keep = ["itch/PAGE.md", "itch/credits.txt", "itch/README-windows.txt", "itch/README-linux.txt", "tools/package_itch.py", "tools/make_itch_helper.py",
+            "itch/output/itch-page-helper.html"]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in keep:
-            z.write(os.path.join(ROOT, rel), "flying-simulator-itch/" + rel)
+            z.write(os.path.join(ROOT, rel), "flying-simulator-itch/" + ("itch-page-helper.html" if rel.endswith("itch-page-helper.html") else rel))
         deb = find_deb(open(os.path.join(ITCH, "prebuilt", "VERSION")).read().strip())
         if deb:  # the .deb goes in as deb/output/, where --with-deb looks for it
             z.write(deb, "flying-simulator-itch/deb/output/" + os.path.basename(deb))

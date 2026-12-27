@@ -500,6 +500,65 @@ class DebPackage(unittest.TestCase):
         self.assertEqual(len(package_itch.butler_commands("a/b", "0.2.0", "/x")), 2)
 
 
+
+class ItchHelperPage(unittest.TestCase):
+    """The page with a Copy button for every field of the itch.io form."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import make_itch_helper
+        self.m = make_itch_helper
+        self.page = self.m.build(images=False)
+        self.md = (ROOT / "itch" / "PAGE.md").read_text(encoding="utf-8")
+
+    def copy_values(self):
+        import html as h
+        return [h.unescape(v) for v in re.findall(r'data-(?:copy|plain)="([^"]*)"', self.page)]
+
+    def test_every_field_of_the_form_has_a_copy_button_with_the_exact_text(self):
+        secs = self.m.sections(self.md)
+        values = self.copy_values()
+        self.assertIn(self.m.section(secs, "Title").strip(), values)
+        short = self.m.section(secs, "Short description").strip()
+        self.assertIn(short, values)
+        self.assertLessEqual(len(short), 100)
+        desc = self.m.section(secs, "Description").strip("\n")
+        limits = self.m.section(secs, "Honest limits").strip("\n")
+        self.assertIn(desc + "\n\n**Honest limits**\n" + limits, values)
+        for tag in ("flight-simulator", "controller-support", "singleplayer"):
+            self.assertIn(tag, values)
+        self.assertIn("flying-simulator", values)
+        self.assertIn("Linux .deb (Debian, Ubuntu)", values)
+        self.assertTrue(any(v.startswith("sudo apt install ./flying-simulator_") for v in values))
+        self.assertGreaterEqual(self.page.count("data-copy="), 17)
+
+    def test_the_description_is_also_there_as_formatted_text(self):
+        self.assertIn('id="preview"', self.page)
+        self.assertIn("<strong>Fly anywhere on Earth.</strong>", self.page)
+        self.assertIn("<li>Pick the time of day and the wind</li>", self.page)
+        self.assertEqual(self.page.count('class="copyhtml"'), 1)
+
+    def test_markdown_converter(self):
+        out = self.m.md_to_html("**Bold.** text with `code` and [a link](https://example.org/x)\n- one\n- two\n\nnext <b>")
+        self.assertIn("<strong>Bold.</strong>", out)
+        self.assertIn("<code>code</code>", out)
+        self.assertIn('<a href="https://example.org/x">a link</a>', out)
+        self.assertIn("<ul><li>one</li><li>two</li></ul>", out)
+        self.assertIn("next &lt;b&gt;", out)
+
+    def test_the_page_is_one_file_that_loads_nothing_from_the_internet(self):
+        self.assertNotRegex(self.page, r'(?i)<(script|link|img|iframe)[^>]+(src|href)="https?://')
+        self.assertNotIn("fetch(", self.page)
+        self.assertNotIn("XMLHttpRequest", self.page)
+        self.assertIn("navigator.clipboard", self.page)
+        self.assertIn("execCommand", self.page)  # for browsers that do not allow the clipboard from this kind of page
+
+    def test_the_handover_zip_carries_the_helper(self):
+        src = (ROOT / "tools" / "package_itch.py").read_text(encoding="utf-8")
+        self.assertIn("make_itch_helper", src)
+        self.assertIn("itch-page-helper.html", src)
+
+
 class NoPrivateData(unittest.TestCase):
     def test_no_emails_or_secrets(self):
         email = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(com|net|org|io|dev|edu|co)\b")

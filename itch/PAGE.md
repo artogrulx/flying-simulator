@@ -23,7 +23,7 @@ Your choice. The game itself has no online shop, no ads and no accounts, so any 
 
 Whatever you choose, the world data the game loads comes from free public servers (see "Honest limits" below), so a free or pay-what-you-want game is the best fit until there is a data agreement or your own tile server.
 
-## Description (paste this into the big description box; itch.io understands Markdown)
+## Description (paste this into the big description box; the copy-button helper page has a formatted copy and a Markdown copy)
 
 **Fly anywhere on Earth.** Take off from any of more than 4,000 real airports and fly over the real world: satellite photos for the ground, real mountain heights, and real runways. Cross a mountain range, follow a coast, land in a valley. The world is loaded while you fly, so it is never the same place twice.
 
