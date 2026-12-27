@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.artogrulx.FlyingSimulator</id>
+  <name>Flying Simulator</name>
+  <summary>Fly anywhere on Earth over real satellite photos</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <developer id="io.github.artogrulx">
+    <name>artogrulx</name>
+  </developer>
+  <description>
+    <p>Take off from any of more than 4,000 real airports and fly over the real world: satellite photos for the ground, real mountain heights and real runways. Cross a mountain range, follow a coast, land in a valley. The world is loaded while you fly, so you need an internet connection.</p>
+    <p>Four aircraft that feel different: a forgiving light trainer, a quick aerobatic plane, a business jet and a big airliner. Each has its own engine, stall, gear and flaps, and its own limits.</p>
+    <ul>
+      <li>Real runways: start on the runway, in the air, or straight on final approach</li>
+      <li>Pick the time of day and the wind</li>
+      <li>Cockpit, chase, orbit and tower views, a head-up display and an autopilot</li>
+      <li>Free flight and a landing challenge that scores your touchdown</li>
+      <li>Nine achievements to earn</li>
+      <li>Keyboard or game controller, including menus you can use with only a controller</li>
+    </ul>
+    <p>There are no sound files: the engines, wind, tyres, warnings and the rest are made by the program while you fly, so they follow exactly what the plane is doing.</p>
+    <p>This is a game, not a trainer. Please do not use it to learn to fly, or to fly, a real aircraft.</p>
+  </description>
+  <launchable type="desktop-id">flying-simulator.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Final approach to Geneva</caption>
+      <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-1.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Climbing out of Zurich</caption>
+      <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-2.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A business jet over a bay</caption>
+      <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-3.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Aerobatics in the Alps</caption>
+      <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-4.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Approaching Innsbruck between the mountains</caption>
+      <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-5.png</image>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://flying-simulator.onrender.com</url>
+  <categories>
+    <category>Game</category>
+    <category>Simulation</category>
+  </categories>
+  <keywords>
+    <keyword>flight</keyword>
+    <keyword>simulator</keyword>
+    <keyword>aircraft</keyword>
+    <keyword>flying</keyword>
+    <keyword>pilot</keyword>
+  </keywords>
+  <provides>
+    <binary>flying-simulator</binary>
+  </provides>
+  <supports>
+    <control>keyboard</control>
+    <control>gamepad</control>
+  </supports>
+  <requires>
+    <internet>always</internet>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <branding>
+    <color type="primary" scheme_preference="light">#9cc7f2</color>
+    <color type="primary" scheme_preference="dark">#16355c</color>
+  </branding>
+  <releases>
+    <release version="0.2.1" date="2026-12-27">
+      <description>
+        <p>First Debian package, with a menu entry, icons and a man page. New options --version and --help.</p>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-12-25">
+      <description>
+        <p>Sound: engines, wind, tyres, warnings and more are made by the program while you fly. A volume slider is in the menu and the pause window.</p>
+      </description>
+    </release>
+  </releases>
+</component>

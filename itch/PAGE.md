@@ -13,7 +13,7 @@ Fly anywhere on Earth over real satellite photos. Four aircraft, 4,000+ airports
 - Genre: **Simulation**
 - Tags: flight-simulator, simulation, flying, aircraft, 3d, open-world, controller-support, singleplayer, relaxing, realistic
 - Release status: **In development** (a first release, with more to come)
-- Platforms: **Windows, Linux** (tick both and upload one file for each, see below)
+- Platforms: **Windows, Linux** (tick both and upload one file for each, see below; the .deb is a second Linux file)
 
 ## Pricing
 Your choice. The game itself has no online shop, no ads and no accounts, so any of these works:
@@ -63,6 +63,7 @@ Whatever you choose, the world data the game loads comes from free public server
 - Under Uploads, add two files and tick the right platform on each:
   - `Flying-Simulator-<version>-windows.zip` → Windows
   - `Flying-Simulator-<version>-linux.tar.gz` → Linux
+  - Optional: `flying-simulator_<version>_amd64.deb` (from https://flying-simulator.onrender.com/downloads/linux/) → tick Linux and name it "Linux .deb (Debian, Ubuntu)". Install with `sudo apt install ./flying-simulator_<version>_amd64.deb`. It adds a menu entry and icon. The itch.io app can only download it, not start it, so keep the tar.gz as the main Linux file.
 - Under "Community": comments on (the log file question above)
 - Visibility: **Draft** first. Check the page, download your own upload, start it, then set it to Public.
 
@@ -73,5 +74,6 @@ Whatever you choose, the world data the game loads comes from free public server
    python3 tools/package_itch.py --push YOURNAME/YOURGAME --dry-run
    python3 tools/package_itch.py --push YOURNAME/YOURGAME
    ```
+   Add `--with-deb` to also upload the .deb (make it first with `python3 tools/package_deb.py`).
    The first command only prints what it will do. Channels are named `windows` and `linux`, the version number is the game's version, and butler sends only the parts that changed the next time.
 3. Players who have the itch.io app get updates from it automatically. The game itself has no updater in this version.

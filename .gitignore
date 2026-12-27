@@ -10,3 +10,6 @@ steam/store/
 itch/content/
 itch/prebuilt/
 itch/output/
+deb/prebuilt/
+deb/build/
+deb/output/

@@ -466,7 +466,7 @@ impl App {
         egui::Panel::left("menu").exact_size(430.0).frame(egui::Frame::NONE.fill(Color32::from_rgba_unmultiplied(8, 13, 22, 225)).inner_margin(egui::Margin::same(22))).show(root, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.label(RichText::new("FLYING SIMULATOR").size(30.0).strong().color(Color32::from_rgb(235, 245, 255)));
-                ui.label(RichText::new(format!("{} · version {}", if crate::steam::ENABLED { "Steam" } else if cfg!(feature = "itch") { "itch.io" } else if cfg!(windows) { "Native for Windows" } else { "Native" }, update::VERSION)).size(12.0).color(Color32::from_rgb(130, 160, 190)));
+                ui.label(RichText::new(format!("{} · version {}", if crate::steam::ENABLED { "Steam" } else if cfg!(feature = "itch") { "itch.io" } else if cfg!(feature = "deb") { "Linux package" } else if cfg!(windows) { "Native for Windows" } else { "Native" }, update::VERSION)).size(12.0).color(Color32::from_rgb(130, 160, 190)));
                 ui.add_space(8.0);
                 if self.pad.is_some() || self.steam.on_deck { self.pad_card(ui); }
                 ui.label(RichText::new("AIRCRAFT").size(12.0).strong().color(Color32::from_rgb(110, 170, 230)));
@@ -643,6 +643,10 @@ impl App {
         }
         if cfg!(feature = "itch") {
             ui.label(RichText::new("The itch.io app keeps the game up to date (or download the new version from the game's page)").size(12.0).color(Color32::from_rgb(150, 170, 190)));
+            return;
+        }
+        if cfg!(feature = "deb") {
+            ui.label(RichText::new("Updates come as a newer .deb package from the game's page").size(12.0).color(Color32::from_rgb(150, 170, 190)));
             return;
         }
         let st = self.updater.get();

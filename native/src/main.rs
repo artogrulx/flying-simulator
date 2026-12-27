@@ -20,6 +20,21 @@ mod update;
 use eframe::egui_wgpu::{self, WgpuSetup};
 use eframe::egui_wgpu::wgpu;
 
+const HELP: &str = "Flying Simulator
+
+Usage: flying-simulator [options]
+
+  --fullscreen          start in full screen (F11 switches while playing)
+  --quality 0-3         graphics: 0 low, 1 medium, 2 high, 3 ultra
+  --airport ICAO        start at this airport, for example LSZH
+  --plane 0-3           0 trainer, 1 aerobatic, 2 business jet, 3 airliner
+  --hour H              time of day, 0-24
+  --start runway|air|final
+  --version, --help
+
+Settings: ~/.config/FlyingSimulator/settings.json
+Map picture cache and log: ~/.cache/FlyingSimulator/";
+
 fn parse_args() -> app::Args {
     let mut a = app::Args::default();
     let v: Vec<String> = std::env::args().skip(1).collect();
@@ -42,6 +57,8 @@ fn parse_args() -> app::Args {
             "--sound-wav" => { a.sound_wav = next(i); i += 1; }
             "--sound-test" => a.sound_test = true,
             "--selftest" => a.selftest = true,
+            "--version" | "-V" => { println!("flying-simulator {}", update::VERSION); std::process::exit(0); }
+            "--help" | "-h" => { println!("{}", HELP); std::process::exit(0); }
             "--script" => { a.script = next(i); i += 1; }
             _ => {}
         }
@@ -79,7 +96,7 @@ fn main() {
         }));
     }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default().with_inner_size([w, h]).with_fullscreen(args.fullscreen).with_min_inner_size([960.0, 540.0]).with_title("Flying Simulator"),
+        viewport: eframe::egui::ViewportBuilder::default().with_inner_size([w, h]).with_fullscreen(args.fullscreen).with_min_inner_size([960.0, 540.0]).with_app_id("flying-simulator").with_title("Flying Simulator"),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: wgpu_cfg,
         ..Default::default()

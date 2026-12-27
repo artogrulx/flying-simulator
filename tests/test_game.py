@@ -1,5 +1,6 @@
 """Checks for the built page. Run from the repository root:  python3 -m unittest discover tests"""
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -23,9 +24,9 @@ MODULES = ["01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-sc
 
 
 def text_files():
-    for folder in ("src", "public", "tools", "tests"):
+    for folder in ("src", "public", "tools", "tests", "itch", "steam", "deb"):
         for path in (ROOT / folder).rglob("*"):
-            if path.is_file() and path.suffix in {".js", ".html", ".css", ".py", ".txt", ".md", ".yaml"} and path != VENDOR:
+            if path.is_file() and path.suffix in {".js", ".html", ".css", ".py", ".txt", ".md", ".yaml", ".xml", ".desktop"} and path != VENDOR:
                 yield path
     for name in ("README.md", "render.yaml"):
         yield ROOT / name
@@ -382,6 +383,112 @@ class ItchVersion(unittest.TestCase):
         tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
         for name in tracked:
             self.assertFalse(name.startswith(("itch/prebuilt/", "itch/content/", "itch/output/")), name)
+
+
+
+class DebPackage(unittest.TestCase):
+    """The Debian package: its menu entry, AppStream data (long description, screenshots), control file and the published file."""
+    DEB = ROOT / "deb"
+    LINUX = ROOT / "public" / "downloads" / "linux"
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import package_deb
+        self.pd = package_deb
+
+    def test_appstream_data_has_a_long_description_and_screenshots_from_the_render_site(self):
+        import xml.etree.ElementTree as ET
+        root = ET.parse(self.DEB / "io.github.artogrulx.FlyingSimulator.metainfo.xml").getroot()
+        self.assertEqual(root.findtext("id"), "io.github.artogrulx.FlyingSimulator")
+        self.assertTrue(root.findtext("summary"))
+        self.assertGreaterEqual(len(root.findall("description/p")), 3)
+        self.assertGreaterEqual(len(root.findall("description/ul/li")), 5)
+        shots = [i.text for i in root.findall("screenshots/screenshot/image")]
+        self.assertEqual(len(shots), 5)
+        for url in shots:
+            self.assertTrue(url.startswith("https://flying-simulator.onrender.com/store/"), url)
+            self.assertNotIn("github", url)
+            self.assertTrue((ROOT / "public" / "store" / url.rsplit("/", 1)[1]).is_file(), url)
+        self.assertEqual(root.find("releases/release").get("version"), self.pd.version())
+        self.assertEqual(len(root.findall("screenshots/screenshot[@type='default']")), 1)
+
+    def test_menu_entry_starts_the_installed_program_with_its_icon(self):
+        text = (self.DEB / "flying-simulator.desktop").read_text(encoding="utf-8")
+        self.assertIn("Exec=/usr/games/flying-simulator", text)
+        self.assertIn("Icon=flying-simulator", text)
+        self.assertRegex(text, r"Categories=Game;Simulation;")
+        self.assertIn("StartupWMClass=flying-simulator", text)
+        # the window must announce the same name, or the icon does not match in the task bar
+        self.assertIn('with_app_id("flying-simulator")', (ROOT / "native" / "src" / "main.rs").read_text(encoding="utf-8"))
+
+    def test_control_file_is_complete(self):
+        c = self.pd.control_text("1.2.3", 42)
+        for field in ("Package: flying-simulator", "Version: 1.2.3", "Section: games", "Architecture: amd64", "Installed-Size: 42",
+                      "Maintainer: ", "Depends: libc6 (>= 2.30)", "Recommends: ", "Homepage: https://flying-simulator.onrender.com", "Description: "):
+            self.assertIn(field, c)
+        body = c.split("Description: ", 1)[1].split("\n")[1:]
+        self.assertGreater(len(body), 8)
+        self.assertTrue(all(l.startswith(" ") for l in body if l), "every line of the long description starts with a space")
+        self.assertTrue(c.endswith("\n"))
+
+    def test_changelog_lines_are_short_and_the_newest_entry_is_this_version(self):
+        text = self.pd.changelog_text()
+        self.assertTrue(text.startswith(f"flying-simulator ({self.pd.version()}) unstable; urgency=low"))
+        self.assertLessEqual(max(len(l) for l in text.split("\n") if not l.startswith(" -- ")), 80)  # the signature line is allowed to be long
+
+    def test_the_package_has_no_updater_and_no_steam_files(self):
+        src = (ROOT / "native" / "src" / "update.rs").read_text(encoding="utf-8")
+        self.assertIn('cfg!(feature = "deb")', src)
+        self.assertRegex((ROOT / "native" / "Cargo.toml").read_text(encoding="utf-8"), r"(?m)^deb = \[\]")
+
+    def test_the_published_package_matches_latest_json_and_this_version(self):
+        info = json.loads((self.LINUX / "latest.json").read_text(encoding="utf-8"))
+        self.assertEqual(info["version"], self.pd.version(), "run python3 tools/package_deb.py --publish")
+        deb = self.LINUX / info["file"]
+        data = deb.read_bytes()
+        self.assertEqual(hashlib.sha256(data).hexdigest(), info["sha256"])
+        self.assertEqual(len(data), info["size"])
+        self.assertEqual([p.name for p in self.LINUX.glob("*.deb")], [info["file"]], "only the newest .deb is kept")
+        self.assertTrue(data.startswith(b"!<arch>\n"))
+
+    @unittest.skipUnless(shutil.which("dpkg-deb"), "dpkg-deb is not installed")
+    def test_the_published_package_has_the_right_files(self):
+        info = json.loads((self.LINUX / "latest.json").read_text(encoding="utf-8"))
+        deb = str(self.LINUX / info["file"])
+        field = lambda f: subprocess.run(["dpkg-deb", "-f", deb, f], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(field("Package"), "flying-simulator")
+        self.assertEqual(field("Version"), self.pd.version())
+        files = subprocess.run(["dpkg-deb", "-c", deb], capture_output=True, text=True).stdout
+        for want in ("./usr/games/flying-simulator", "./usr/share/applications/flying-simulator.desktop",
+                     "./usr/share/metainfo/io.github.artogrulx.FlyingSimulator.metainfo.xml", "./usr/share/man/man6/flying-simulator.6.gz",
+                     "./usr/share/doc/flying-simulator/copyright", "./usr/share/doc/flying-simulator/changelog.gz",
+                     "./usr/share/icons/hicolor/256x256/apps/flying-simulator.png", "./usr/share/icons/hicolor/16x16/apps/flying-simulator.png"):
+            self.assertIn(want, files)
+        self.assertRegex(files, r"-rwxr-xr-x root/root\s+\d+ [\d-]+ [\d:]+ \./usr/games/flying-simulator")
+        self.assertNotIn("steam_api", files)
+        self.assertNotIn("libsteam", files)
+
+    def test_man_page_and_licence_list_exist(self):
+        man = (self.DEB / "flying-simulator.6").read_text(encoding="utf-8")
+        self.assertTrue(man.startswith(".TH FLYING-SIMULATOR 6"))
+        for flag in ("--fullscreen", "--quality", "--airport", "--plane", "--version"):
+            self.assertIn(flag.replace("-", "\\-"), man)
+        self.assertIn("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/", (self.DEB / "copyright").read_text(encoding="utf-8"))
+
+    def test_built_files_are_not_committed_except_the_published_package(self):
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        for folder in ("deb/prebuilt/", "deb/build/", "deb/output/"):
+            self.assertIn(folder, ignored)
+        tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
+        for name in tracked:
+            self.assertFalse(name.startswith(("deb/prebuilt/", "deb/build/", "deb/output/")), name)
+
+    def test_the_itch_upload_can_include_the_deb(self):
+        import package_itch
+        cmds = package_itch.butler_commands("a/b", "0.2.0", "/x", "/y/p.deb")
+        self.assertEqual(len(cmds), 3)
+        self.assertEqual(cmds[2][3], "a/b:linux-deb")
+        self.assertEqual(len(package_itch.butler_commands("a/b", "0.2.0", "/x")), 2)
 
 
 class NoPrivateData(unittest.TestCase):

@@ -5,6 +5,7 @@
     python3 tools/package_itch.py                             # lay out itch/content/ and write the two zips in itch/output/
     python3 tools/package_itch.py --push YOURNAME/YOURGAME    # also upload with itch's `butler` (you must have logged in to butler yourself)
     python3 tools/package_itch.py --push YOURNAME/YOURGAME --dry-run   # show the butler commands without running them
+    python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb  # ... and upload the .deb package too
     python3 tools/package_itch.py --handover                  # one zip with the programs, this script, the page text and the screenshots
 
 The itch.io version is the normal native game without the built-in updater: the itch.io app brings updates by itself (butler sends only
@@ -34,12 +35,24 @@ def itch_toml(exe):
     return f'[[actions]]\nname = "Play"\npath = "{exe}"\n'
 
 
-def butler_commands(target, ver, content):
-    """the butler commands for one upload of both builds (never includes a key)"""
-    return [
+def butler_commands(target, ver, content, deb=None):
+    """the butler commands for one upload of both builds (never includes a key); with `deb`, the .deb package goes up too (itch.io shows it as a Linux download)"""
+    cmds = [
         ["butler", "push", os.path.join(content, "windows"), f"{target}:windows", "--userversion", ver],
         ["butler", "push", os.path.join(content, "linux"), f"{target}:linux", "--userversion", ver],
     ]
+    if deb:
+        cmds.append(["butler", "push", deb, f"{target}:linux-deb", "--userversion", ver])
+    return cmds
+
+
+def find_deb(ver):
+    """the .deb that tools/package_deb.py made for this version, if there is one"""
+    for folder in (os.path.join(ROOT, "deb", "output"), os.path.join(ROOT, "public", "downloads", "linux")):
+        p = os.path.join(folder, f"flying-simulator_{ver}_amd64.deb")
+        if os.path.isfile(p):
+            return p
+    return None
 
 
 def valid_target(t):
@@ -116,6 +129,7 @@ def main():
     ap.add_argument("--build", action="store_true", help="compile the programs first (needs Rust, mingw-w64, zig)")
     ap.add_argument("--push", metavar="USER/GAME", help="upload with butler to https://USER.itch.io/GAME")
     ap.add_argument("--dry-run", action="store_true", help="with --push: only print the butler commands")
+    ap.add_argument("--with-deb", action="store_true", help="with --push: also upload the .deb (make it first with tools/package_deb.py)")
     ap.add_argument("--handover", action="store_true", help="write one zip to give to someone who has no Rust installed")
     a = ap.parse_args()
     if a.push and not valid_target(a.push):
@@ -129,7 +143,10 @@ def main():
     if a.handover:
         handover()
     if a.push:
-        for cmd in butler_commands(a.push, v, content):
+        deb = find_deb(v) if a.with_deb else None
+        if a.with_deb and not deb:
+            sys.exit("no .deb for this version: run python3 tools/package_deb.py first")
+        for cmd in butler_commands(a.push, v, content, deb):
             print("+", " ".join(cmd))
             if not a.dry_run:
                 if shutil.which("butler") is None:

@@ -1,0 +1,28 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Flying Simulator
+Source: https://flying-simulator.onrender.com
+
+Files: *
+Copyright: 2026 artogrulx
+License: all-rights-reserved
+ All rights reserved by the author. The author distributes this package free
+ of charge from https://flying-simulator.onrender.com
+
+Files: usr/share/doc/flying-simulator/third-party-licenses.txt
+Copyright: the authors of the Rust libraries listed in that file
+License: MIT or Apache-2.0 or ISC or Zlib or Unicode-3.0
+ Every library linked into the program is under one of these permissive
+ licences (the exact one for each library is in that file). The full texts of
+ Apache-2.0 are in /usr/share/common-licenses/Apache-2.0. The MIT, ISC, Zlib
+ and Unicode terms are short: the licence notice and the copyright line of
+ each library, which are kept in the library's own source, must stay with
+ copies of it.
+
+Comment: Data the program loads or contains
+ - Satellite photos (loaded from the internet): Sentinel-2 cloudless by
+   EOX IT Services GmbH, https://s2maps.eu. Contains modified Copernicus
+   Sentinel data 2016. CC BY 4.0.
+ - Heights (loaded from the internet): AWS Terrain Tiles (Mapzen terrarium
+   format) from SRTM, GMTED, ETOPO1, USGS NED and other public sources.
+ - Airports and runways (inside the program): OurAirports, public domain,
+   https://ourairports.com

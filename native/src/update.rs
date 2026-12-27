@@ -61,8 +61,8 @@ fn work(state: Arc<Mutex<State>>) -> Result<(), String> {
     Ok(())
 }
 
-/// the Steam and itch.io versions are updated by their store, so the game does not update itself
-pub const STORE_BUILD: bool = cfg!(feature = "steam") || cfg!(feature = "itch");
+/// the Steam, itch.io and .deb versions are updated by their store or package, so the game does not update itself
+pub const STORE_BUILD: bool = cfg!(feature = "steam") || cfg!(feature = "itch") || cfg!(feature = "deb");
 
 pub fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 

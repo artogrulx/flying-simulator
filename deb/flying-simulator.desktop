@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Flying Simulator
+GenericName=Flight Simulator
+Comment=Fly anywhere on Earth over real satellite photos
+Comment[de]=Fliege überall auf der Erde über echten Satellitenbildern
+Comment[tr]=Gerçek uydu görüntüleri üzerinde Dünya'nın her yerinde uç
+Exec=/usr/games/flying-simulator
+TryExec=/usr/games/flying-simulator
+Icon=flying-simulator
+Terminal=false
+Categories=Game;Simulation;
+Keywords=flight;simulator;aircraft;airplane;flying;pilot;
+StartupNotify=true
+StartupWMClass=flying-simulator
+PrefersNonDefaultGPU=true
+SingleMainWindow=true

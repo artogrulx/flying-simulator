@@ -1,0 +1,96 @@
+.TH FLYING-SIMULATOR 6 "December 2026" "flying-simulator @VERSION@" "Games"
+.SH NAME
+flying-simulator \- fly anywhere on Earth over real satellite photos
+.SH SYNOPSIS
+.B flying-simulator
+[\fIoptions\fR]
+.SH DESCRIPTION
+Flying Simulator is a 3D flight game. It starts at one of more than 4,000 real airports and draws the real world under the plane: satellite photos for the ground and real heights for the mountains. The pictures and heights are loaded from the internet while you fly, so an internet connection is needed. There are four aircraft (a trainer, an aerobatic plane, a business jet and an airliner), free flight and a landing challenge, nine achievements, and sound made by the program itself.
+.PP
+It draws with Vulkan. A graphics driver with Vulkan support is needed (Mesa or the NVIDIA driver). Sound uses PulseAudio or PipeWire; without one the game is silent.
+.PP
+This is a game, not a trainer. Do not use it to learn to fly a real aircraft.
+.SH OPTIONS
+.TP
+.B \-\-fullscreen
+Start in full screen. F11 switches while playing.
+.TP
+.BI \-\-quality " 0-3"
+Graphics quality: 0 low, 1 medium, 2 high, 3 ultra.
+.TP
+.BI \-\-airport " ICAO"
+Start at this airport, for example LSZH.
+.TP
+.BI \-\-plane " 0-3"
+0 trainer, 1 aerobatic plane, 2 business jet, 3 airliner.
+.TP
+.BI \-\-hour " H"
+Time of day, 0 to 24.
+.TP
+.BI \-\-start " runway|air|final"
+Start on the runway, in the air, or on final approach.
+.TP
+.B \-\-version
+Print the version and exit.
+.TP
+.B \-\-help
+Print a short help text and exit.
+.SH CONTROLS
+.TP
+W, S or the arrow keys
+Pitch. A and D (or left and right) roll. Q and E use the rudder.
+.TP
+F1, F4
+Idle and full throttle. F2 and F3 (or \- and +) change it in steps.
+.TP
+G
+Landing gear.
+.TP
+[ and ] (or F6, F7)
+Flaps up and down. F5 retracts, F8 sets full flaps.
+.TP
+B or .
+Wheel brakes. Shift+B sets the parking brake.
+.TP
+R
+Reverse thrust (Shift+R restarts the flight).
+.TP
+/
+Spoilers.
+.TP
+Z
+Autopilot.
+.TP
+T, Y
+Trim.
+.TP
+L
+Lights.
+.TP
+C
+Change view (Shift+C goes back). 1, 2 and 3 pick a view.
+.TP
+P or Esc
+Pause.
+.TP
+F11 or Alt+Enter
+Full screen.
+.PP
+A game controller works too: the left stick flies, the triggers are the throttle, the bumpers are the rudder, A brakes, X and B move the flaps, Y is the gear, Start pauses. In the menus use the D-pad and A.
+.SH FILES
+.TP
+.I ~/.config/FlyingSimulator/settings.json
+Settings and achievements.
+.TP
+.I ~/.cache/FlyingSimulator/tiles
+The map picture cache. It can be deleted at any time.
+.TP
+.I ~/.cache/FlyingSimulator/log.txt
+A log. If the game will not start, this says why.
+.SH NOTES
+The satellite photos are the Sentinel-2 cloudless map by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016, CC BY 4.0). Heights are AWS Terrain Tiles. Airports and runways come from OurAirports (public domain). See
+.IR /usr/share/doc/flying-simulator/ .
+.SH AUTHOR
+artogrulx.
+.SH SEE ALSO
+https://flying-simulator.onrender.com

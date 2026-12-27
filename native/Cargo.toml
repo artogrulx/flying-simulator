@@ -1,6 +1,6 @@
 [package]
 name = "flysim"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 
 [dependencies]
@@ -43,3 +43,5 @@ libloading = "0.8"
 steam = ["dep:steamworks"]
 # the itch.io version: no built-in updater (the itch.io app brings the updates)
 itch = []
+# the Linux .deb package: no built-in updater (a newer .deb is installed over the old one)
+deb = []

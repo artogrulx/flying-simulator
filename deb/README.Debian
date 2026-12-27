@@ -1,0 +1,16 @@
+Flying Simulator for Debian, Ubuntu and systems based on them (64-bit PC)
+=================================================================
+
+Install:   sudo apt install ./flying-simulator_VERSION_amd64.deb
+Start:     "Flying Simulator" in the games menu, or  flying-simulator  in a terminal
+Remove:    sudo apt remove flying-simulator
+
+Needs a 64-bit PC with a Vulkan graphics driver (Mesa, or the NVIDIA driver) and an
+internet connection while you play: the satellite photos and heights are loaded as you
+fly. They are saved in ~/.cache/FlyingSimulator/tiles so a place loads fast the next
+time (delete the folder to get the space back).
+
+If the game will not start, ~/.cache/FlyingSimulator/log.txt says why. Try
+"flying-simulator --quality 0" and update the graphics driver.
+
+There is no built-in updater in this package: install the newer .deb over the old one.
