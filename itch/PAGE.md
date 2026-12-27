@@ -13,7 +13,7 @@ Fly anywhere on Earth over real satellite photos. Four aircraft, 4,000+ airports
 - Genre: **Simulation**
 - Tags: flight-simulator, simulation, flying, aircraft, 3d, open-world, controller-support, singleplayer, relaxing, realistic
 - Release status: **In development** (a first release, with more to come)
-- Platforms: **Windows, Linux** (tick both; Linux gets two files, a tar.gz and a .deb, see below)
+- Platforms: **Windows, Linux** (tick both; Windows gets the installer, Linux gets a .deb and a tar.gz, see below)
 
 ## Pricing
 Your choice. The game itself has no online shop, no ads and no accounts, so any of these works:
@@ -51,7 +51,7 @@ Whatever you choose, the world data the game loads comes from free public server
 
 ## Honest limits (keep these on the page, they are true)
 - The satellite photos are the free Sentinel-2 cloudless map (EOX, CC BY 4.0, shown in the credits) and the heights are the free AWS terrain tiles. If a lot of people play at once the free servers may be slow. A paid or own tile server (or an agreement with EOX) would be needed for a very big audience.
-- Windows will warn "Windows protected your PC" the first time you start it from a zip, because the program is not signed with a paid certificate. Click More info, then Run anyway. If you install through the itch.io app it asks less.
+- Windows will warn "Windows protected your PC" the first time you start the installer, because the program is not signed with a paid certificate. Click More info, then Run anyway. The installer has to be run once; after that the game starts like any other program.
 - This is a first release: tested here on software graphics and in a test environment, so if it will not start on your computer, please post the file `log.txt` (Windows: `%LOCALAPPDATA%\FlyingSimulator\log.txt`, Linux: `~/.cache/FlyingSimulator/log.txt`) in the comments.
 
 ## Cover image and screenshots
@@ -61,9 +61,9 @@ Whatever you choose, the world data the game loads comes from free public server
 ## Embed / download settings
 - "Kind of project": **Downloadable**
 - Under Uploads, add three files and tick the right platform on each:
-  - `Flying-Simulator-<version>-windows.zip` → **Windows**
-  - `Flying-Simulator-<version>-linux.tar.gz` → **Linux** (works on every Linux, including the Steam Deck)
-  - `flying-simulator_<version>_amd64.deb` → **Linux**, display name "Linux .deb (Debian, Ubuntu)". It adds a menu entry and icon. Install with `sudo apt install ./flying-simulator_<version>_amd64.deb`. The itch.io app can only download it, not start it, so the tar.gz stays the main Linux file.
+  - `Flying-Simulator-Native-Setup.exe` (the Windows installer, version <version>) → **Windows**, display name "Windows installer". It asks where to install, makes shortcuts and Start menu entries, and the game updates itself after that.
+  - `Flying-Simulator-<version>-linux.tar.gz` → **Linux**, display name "Linux, any distribution (tar.gz)". Unpack it and run `./FlyingSimulator`. It also works on the Steam Deck.
+  - `flying-simulator_<version>_amd64.deb` → **Linux**, display name "Linux .deb (Debian, Ubuntu)". It adds a menu entry and icon. Install with `sudo apt install ./flying-simulator_<version>_amd64.deb`. The itch.io app can only download it, not start it.
 - Under "Community": comments on (the log file question above)
 - Visibility: **Draft** first. Check the page, download your own upload, start it, then set it to Public.
 
@@ -74,5 +74,5 @@ Whatever you choose, the world data the game loads comes from free public server
    python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb --dry-run
    python3 tools/package_itch.py --push YOURNAME/YOURGAME --with-deb
    ```
-   The first command only prints what it will do. With `--with-deb` the .deb goes up as well (it is in the handover zip under `deb/output/`; to make it yourself: `python3 tools/package_deb.py`). Channels are named `windows`, `linux` and `linux-deb`, the version number is the game's version, and butler sends only the parts that changed the next time. Your itch.io name is `artogrulx`, so the target is `artogrulx/flying-simulator` if the page URL ends in `flying-simulator`.
-3. Players who have the itch.io app get updates from it automatically. The game itself has no updater in this version.
+   The first command only prints what it will do. With `--with-deb` the .deb goes up as well (it is in the handover zip under `deb/output/`; to make it yourself: `python3 tools/package_deb.py`). Channels are named `windows` (the installer), `linux` and `linux-deb`, the version number is the game's version, and butler sends only the parts that changed the next time. Your itch.io name is `artogrulx`, so the target is `artogrulx/flying-simulator` if the page URL ends in `flying-simulator`.
+3. The Windows installer updates itself from the game's own site after it is installed. The Linux downloads have no updater: upload a newer file here and tell people, or they install the newer `.deb`.

@@ -100,8 +100,8 @@ def build(images=True):
     full_html = md_to_html(desc_md) + "\n<p><strong>Honest limits</strong></p>\n" + md_to_html(limits_md)
     deb = f"flying-simulator_{v}_amd64.deb"
     site = "https://flying-simulator.onrender.com/downloads"
-    files = [(f"Flying-Simulator-{v}-windows.zip", "Windows", "", f"{site}/itch/Flying-Simulator-{v}-windows.zip"),
-             (f"Flying-Simulator-{v}-linux.tar.gz", "Linux", "", f"{site}/itch/Flying-Simulator-{v}-linux.tar.gz"),
+    files = [(package_itch.INSTALLER, "Windows", "Windows installer", f"{site}/native/{package_itch.INSTALLER}"),
+             (f"Flying-Simulator-{v}-linux.tar.gz", "Linux", "Linux, any distribution (tar.gz)", f"{site}/itch/Flying-Simulator-{v}-linux.tar.gz"),
              (deb, "Linux", "Linux .deb (Debian, Ubuntu)", f"{site}/linux/{deb}")]
 
     parts = []

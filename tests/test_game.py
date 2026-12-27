@@ -333,10 +333,11 @@ class ItchVersion(unittest.TestCase):
         src = (ROOT / "native" / "src" / "update.rs").read_text(encoding="utf-8")
         self.assertIn('cfg!(feature = "itch")', src)
 
-    def test_butler_commands_name_both_channels_and_hold_no_key(self):
-        cmds = self.pi.butler_commands("someone/flying-simulator", "0.2.0", "/x/content")
+    def test_butler_commands_name_the_channels_and_hold_no_key(self):
+        cmds = self.pi.butler_commands("someone/flying-simulator", "0.2.0", "/x/content/linux", "/x/Flying-Simulator-Native-Setup.exe")
         self.assertEqual(len(cmds), 2)
         self.assertEqual([c[3] for c in cmds], ["someone/flying-simulator:windows", "someone/flying-simulator:linux"])
+        self.assertEqual(cmds[0][2], "/x/Flying-Simulator-Native-Setup.exe", "Windows gets the installer, not a zip or a folder")
         for c in cmds:
             self.assertEqual(c[:2], ["butler", "push"])
             self.assertEqual(c[-2:], ["--userversion", "0.2.0"])
@@ -369,6 +370,8 @@ class ItchVersion(unittest.TestCase):
         planes = (ROOT / "native" / "src" / "planes.rs").read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r'id: "(?:trainer|aero|bizjet|liner)"', planes)), 4)
         self.assertNotIn("bush", page.lower())
+        self.assertIn("Flying-Simulator-Native-Setup.exe", page)
+        self.assertNotIn(".zip", page, "the Windows game is an installer, not a zip")
 
     def test_cover_images_have_the_size_itch_wants(self):
         from PIL import Image
@@ -494,10 +497,10 @@ class DebPackage(unittest.TestCase):
 
     def test_the_itch_upload_can_include_the_deb(self):
         import package_itch
-        cmds = package_itch.butler_commands("a/b", "0.2.0", "/x", "/y/p.deb")
+        cmds = package_itch.butler_commands("a/b", "0.2.0", "/x", "/y/Setup.exe", "/y/p.deb")
         self.assertEqual(len(cmds), 3)
         self.assertEqual(cmds[2][3], "a/b:linux-deb")
-        self.assertEqual(len(package_itch.butler_commands("a/b", "0.2.0", "/x")), 2)
+        self.assertEqual(len(package_itch.butler_commands("a/b", "0.2.0", "/x", "/y/Setup.exe")), 2)
 
 
 
@@ -555,26 +558,33 @@ class ItchHelperPage(unittest.TestCase):
 
     def test_each_upload_file_has_a_download_button_and_a_copy_link_on_the_render_site(self):
         v = self.m.package_itch.version()
-        for name, folder in ((f"Flying-Simulator-{v}-windows.zip", "itch"), (f"Flying-Simulator-{v}-linux.tar.gz", "itch"), (f"flying-simulator_{v}_amd64.deb", "linux")):
+        for name, folder in (("Flying-Simulator-Native-Setup.exe", "native"), (f"Flying-Simulator-{v}-linux.tar.gz", "itch"), (f"flying-simulator_{v}_amd64.deb", "linux")):
             url = f"https://flying-simulator.onrender.com/downloads/{folder}/{name}"
             self.assertIn(f'href="{url}" download="{name}"', self.page)
             self.assertIn(f'data-copy="{url}"', self.page)
-            self.assertTrue((ROOT / "public" / "downloads" / folder / name).is_file(), f"{name} is not in public/downloads/{folder}/: run package_itch.py --publish")
+            self.assertTrue((ROOT / "public" / "downloads" / folder / name).is_file(), f"{name} is not in public/downloads/{folder}/")
+        self.assertNotIn(".zip", self.page.replace("itch-page-helper", ""), "the Windows game is an installer, not a zip")
         self.assertNotIn("github", self.page.lower().replace("github.io", ""))
 
-    def test_the_published_itch_downloads_are_this_version_and_hold_no_steam_files(self):
-        import zipfile, tarfile
+    def test_the_windows_upload_is_the_installer_of_this_version(self):
+        v = self.m.package_itch.version()
+        info = json.loads((ROOT / "public" / "downloads" / "native" / "latest.json").read_text(encoding="utf-8"))
+        self.assertEqual(info["version"], v, "run python3 tools/build_native.py")
+        self.assertEqual(self.m.package_itch.find_installer(v), str(ROOT / "public" / "downloads" / "native" / "Flying-Simulator-Native-Setup.exe"))
+        self.assertIsNone(self.m.package_itch.find_installer("9.9.9"))
+        data = (ROOT / "public" / "downloads" / "native" / "Flying-Simulator-Native-Setup.exe").read_bytes()
+        self.assertEqual(data[:2], b"MZ")  # a Windows program, not an archive
+
+    def test_the_published_itch_download_is_the_linux_tarball_only_and_holds_no_steam_files(self):
+        import tarfile
         v = self.m.package_itch.version()
         folder = ROOT / "public" / "downloads" / "itch"
-        self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([f"Flying-Simulator-{v}-windows.zip", f"Flying-Simulator-{v}-linux.tar.gz"]))
-        with zipfile.ZipFile(folder / f"Flying-Simulator-{v}-windows.zip") as z:
-            names = z.namelist()
-        self.assertIn("Flying-Simulator/FlyingSimulator.exe", names)
-        self.assertIn("Flying-Simulator/.itch.toml", names)
+        self.assertEqual([p.name for p in folder.iterdir()], [f"Flying-Simulator-{v}-linux.tar.gz"], "no Windows zip: Windows gets the installer")
         with tarfile.open(folder / f"Flying-Simulator-{v}-linux.tar.gz") as tf:
             members = {m.name: m for m in tf.getmembers()}
         self.assertTrue(members["Flying-Simulator/FlyingSimulator"].mode & 0o111, "the Linux program must stay executable")
-        for n in names + list(members):
+        self.assertIn("Flying-Simulator/.itch.toml", members)
+        for n in members:
             self.assertNotIn("steam", n.lower())
 
     def test_the_handover_zip_carries_the_helper(self):
