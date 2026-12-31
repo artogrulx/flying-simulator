@@ -1,0 +1,80 @@
+# Missions, ranks and achievements. One file for both games: the web page and the Windows/Linux program read it.
+# rank;XP needed;name
+rank;0;Student pilot
+rank;300;Private pilot
+rank;900;Display pilot
+rank;1800;Commercial pilot
+rank;3200;First officer
+rank;5000;Captain
+rank;7500;Senior captain
+rank;11000;Chief pilot
+rank;16000;Legend of the skies
+# chapter;number;name;about
+chapter;1;Flight school;Learn to climb, turn, land and stay calm when the engine stops.
+chapter;2;Display pilot;Low, fast and tight: rings, races, sights and crates.
+chapter;3;Private jet;Higher and faster, by night, in storms and in snow.
+chapter;4;Airline captain;Sixty-four tonnes and a cabin full of people.
+# mission;id;chapter;title;kind;plane;airport;runway;destination;hour;weather;wind;goal;XP;points;text
+# kinds: climb (goal = feet above the airport), circuit (take off and land back here, goal = landing score), land (goal = landing score),
+#   route (fly to the destination and stop), rings (goal = seconds for three stars), race (goal = place), glide (start this many feet up with no engine, land),
+#   tour (points = name,lat,lon,feet above the ground; fly near each), drop (points = name,lat,lon; goal = metres for a good drop)
+mission;first-climb;1;First take-off;climb;trainer;LSMP;;;10;few;calm;1500;60;;Full power, pull gently at 55 knots and climb 1,500 feet above the airfield.
+mission;first-landing;1;First landing;land;trainer;LSMP;;;11;clear;calm;35;80;;You are lined up. Follow the two white and two red lights down and stop on the runway.
+mission;circuit;1;Round the pattern;circuit;trainer;LSMP;;;15;few;light;40;120;;Take off, fly a circle around the airfield and land back where you began.
+mission;bay-tour;1;Bridges of the bay;tour;trainer;KOAK;;;17.5;few;light;0;120;Bay Bridge,37.7983,-122.3778,900|Alcatraz,37.8270,-122.4230,900|Golden Gate Bridge,37.8199,-122.4783,900;A sunset flight from Oakland past the bridges and the island.
+mission;ring-school;1;Ring school;rings;trainer;NZQN;;;13;few;light;230;120;;Twelve rings between the mountains of Queenstown.
+mission;quiet-engine;1;The quiet engine;glide;trainer;LSMP;;;14;clear;light;3200;160;;The engine has stopped 3,200 feet above the airfield. Glide down and land.
+mission;alpine-rings;2;Alpine slalom;rings;aero;LOWI;;;9;few;light;185;160;;Twelve small rings over Innsbruck in the quickest plane.
+mission;neon-race;2;Desert race;race;aero;KLAS;;;19;clear;light;3;180;;Ten gates, three computer pilots and the last light over Las Vegas.
+mission;paris-low;2;Low over Paris;tour;aero;LFPB;;;10;scattered;light;0;160;Sacre-Coeur,48.8867,2.3431,700|Eiffel Tower,48.8584,2.2945,1300|Arc de Triomphe,48.8738,2.2950,700|Versailles,48.8049,2.1204,700;Four sights in one flight. Mind the tower.
+mission;lake-drop;2;Supplies for the valley;drop;trainer;NZQN;;;12;few;light;250;180;Kelvin Heights,-45.0440,168.6930|Lake Hayes,-44.9800,168.8130|Arrowtown,-44.9389,168.8350;Three villages need crates. Fly low and slow, and drop each one (X) close to its marker.
+mission;island-race;2;Island sprint;race;aero;TNCM;;;15;scattered;moderate;1;220;;Turquoise water, gusts and no mercy: come first.
+mission;inverted-show;2;Airfield display;rings;aero;LSMP;;;18.5;clear;calm;170;200;;Twelve rings in the evening sun. Press O for smoke.
+mission;jet-climb;3;Above the weather;climb;bizjet;LSGG;;;8;overcast;moderate;10000;160;;Take off into low cloud and climb out on top, 10,000 feet above Geneva.
+mission;lake-hop;3;Lake to lake;route;bizjet;LSZH;;LSGG;16;scattered;light;0;260;;Zurich to Geneva, over the middle of Switzerland. The autopilot (Z, then N) knows the way.
+mission;harbour-night;3;Harbour lights;land;bizjet;VHHH;;;21;few;light;45;200;;A night landing in Hong Kong, with only the lights to guide you.
+mission;storm-arrival;3;London in a storm;land;bizjet;EGLL;;;17;storm;gusty;35;240;;Thunder, rain and gusts on the way down to Heathrow.
+mission;arctic-snow;3;Arctic snowfall;land;bizjet;ENTC;;;11;snow;moderate;40;240;;Tromso lies north of the Arctic Circle. Find the runway in the snow.
+mission;aspen;3;Down into Aspen;land;bizjet;KASE;15;;15;few;light;45;240;;A high airfield at the end of a mountain valley. Thin air means a faster landing.
+mission;silent-jet;3;Both engines out;glide;bizjet;KDEN;;;12;few;light;9000;300;;Two dead engines and 9,000 feet over Denver. Every turn costs height.
+mission;first-airliner;4;The big one;climb;liner;KJFK;;;7;few;light;5000;200;;Lift sixty-four tonnes off a New York runway and climb 5,000 feet.
+mission;desert-dust;4;Desert dust;land;liner;OMDB;;;13;dust;strong;40;280;;Dubai is somewhere behind the dust. Trust the lights.
+mission;channel;4;Across the Channel;route;liner;EGLL;;LFPG;9;scattered;light;0;400;;London to Paris with passengers. Smooth turns, please.
+mission;golden-fog;4;Fog on the bay;land;liner;KSFO;;;7;fog;light;45;300;;San Francisco has vanished. Follow the slope and wait for the lights.
+mission;cliff-runway;4;The runway on stilts;land;liner;LPMA;;;16;scattered;gusty;45;320;;Madeira: a short runway above the sea, and a wind that never makes up its mind.
+mission;silent-giant;4;The silent giant;glide;liner;KLAS;;;17;clear;light;12000;450;;No engines, 12,000 feet, and Las Vegas below. Bring everybody down.
+mission;final-check;4;The final check;land;liner;VHHH;;;20.5;rain;strong;65;500;;Night, rain and a strong wind. Land it well and you are a captain.
+# award;ID;title;how
+award;FIRST_FLIGHT;First flight;Take off and get airborne.
+award;SMOOTH_LANDING;Smooth landing;Touch down gently, under 150 feet per minute.
+award;GREASER;Greaser;Touch down so softly you barely notice: under 60 feet per minute.
+award;ON_THE_LINE;On the line;Land within 3 metres of the runway centreline, past the threshold.
+award;NIGHT_LANDING;Night landing;Land at night.
+award;ALL_AIRCRAFT;Hangar full;Take off in every aircraft.
+award;LONG_HAUL;Long haul;Fly 100 kilometres in one flight.
+award;HIGH_FLYER;High flyer;Climb above 30,000 feet.
+award;AIRPORT_HOPPER;Airport hopper;Land at 5 different airports.
+award;PASSPORT;Passport stamps;Land in 5 different countries.
+award;FULL_MARKS;Full marks;Score 95 or more for a landing.
+award;STORM_PILOT;Storm pilot;Land in a thunderstorm.
+award;SNOW_BOOTS;Snow boots;Land while it is snowing.
+award;DEAD_STICK;Dead stick;Land with no engine running.
+award;UPSIDE_DOWN;Upside down;Fly upside down for 10 seconds.
+award;LOOPER;Looping;Fly a full loop.
+award;BARREL;Round and round;Roll all the way around three times in a row.
+award;TREETOPS;Treetops;Stay below 100 feet at over 100 knots for 20 seconds.
+award;NEARLY_MACH;Nearly supersonic;Reach Mach 0.80.
+award;BALLOONIST;Hello up there;Fly within 120 metres of a hot-air balloon.
+award;RING_MASTER;Ring master;Finish a rings course.
+award;RACE_WINNER;Race winner;Win a race.
+award;TOUR_GUIDE;Tour guide;Finish a sightseeing flight.
+award;SPECIAL_DELIVERY;Special delivery;Drop a crate within 40 metres of its marker.
+award;GRADUATE;Graduate;Finish every Flight school mission.
+award;FULL_LOGBOOK;Every page filled;Finish every mission.
+award;DAILY_PILOT;Daily pilot;Finish three daily challenges.
+award;CAPTAIN;Four stripes;Reach the rank of Captain.
+award;PHOTOGRAPHER;Photographer;Save a picture in photo mode.
+award;ENCORE;Encore;Watch a replay of your flight.
+# daily;runways;airports: the daily challenge picks from these (any plane, or long runways for the jets), the same in both games
+daily;any;KSFO,LOWI,NZQN,LSZH,VQPR,LPMA,TNCM,PHNL,KASE,BIKF,FACT,SBGL,CYVR,LSGG,YSSY,EGLC
+daily;long;KSFO,KJFK,EGLL,LFPG,EDDF,LSZH,LIRF,OMDB,WSSS,VHHH,RJTT,YSSY,PHNL,KLAS,CYVR,SBGL,SCEL,FACT,HECA,BIKF

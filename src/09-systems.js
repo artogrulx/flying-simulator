@@ -191,6 +191,9 @@ const Sound = (() => {
     thunder() { setTimeout(() => burst(3.5, 120, 0.9), 600 + Math.random() * 2500); },
     apOff() { [0, 0.18, 0.36].forEach((t, i) => setTimeout(() => tone([988, 784, 659][i], 0.16, 'triangle', 0.14), t * 1000)); },
     gear() { burst(2.5, 300, 0.08, 'bandpass'); },
+    award(big) { [659, 784, 988, big ? 1319 : 1175].forEach((f, i) => setTimeout(() => tone(f, 0.28, 'triangle', 0.13), i * 95)); },
+    squelch() { burst(0.09, 2600, 0.07, 'bandpass'); }, shutter() { burst(0.05, 5000, 0.25, 'bandpass'); setTimeout(() => burst(0.06, 3500, 0.2, 'bandpass'), 70); },
+    firework() { burst(0.9, 420, 0.28); setTimeout(() => burst(0.7, 5200, 0.05, 'highpass'), 250); },
     warn() { tone(660, 0.12, 'square', 0.08); setTimeout(() => tone(660, 0.12, 'square', 0.08), 200); },
     win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.15), i * 120)); },
   };

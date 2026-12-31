@@ -108,6 +108,8 @@ const WEATHER = {
   overcast: { cover: 0.35, vis: 30e3, layer: true, base: 900, thick: 600, rain: 0, turb: 0.25, gray: 0.55 },
   rain: { cover: 0.4, vis: 9e3, layer: true, base: 700, thick: 900, rain: 1, turb: 0.45, gray: 0.7 },
   storm: { cover: 0.7, vis: 5e3, layer: true, base: 600, thick: 2500, rain: 2, turb: 1.1, gray: 0.85 },
+  snow: { cover: 0.4, vis: 4.5e3, layer: true, base: 750, thick: 900, rain: 0, snow: 1, turb: 0.25, gray: 0.72 },
+  dust: { cover: 0, vis: 2.6e3, layer: false, base: 1800, thick: 400, rain: 0, turb: 0.6, gray: 0.35, tint: [0.62, 0.40, 0.19] },
   fog: { cover: 0, vis: 1.4e3, layer: false, base: 1500, thick: 300, rain: 0, turb: 0.02, gray: 0.45, fogTop: 350 },
 };
 const WINDS = { calm: [0, 0], light: [4, 0.1], moderate: [9, 0.25], strong: [15, 0.45], gusty: [14, 1] };
@@ -181,12 +183,44 @@ function layerTexture() {
 }
 const layer = new THREE.Mesh(new THREE.CircleGeometry(70000, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: layerTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true }));
 layer.visible = false; scene.add(layer);
-// rain streaks around the camera
-const RAIN_N = 2200;
+// rain and snow round the camera: each drop stays where it is in the air and falls, so flying fast makes streaks that come at you
+const RAIN_N = 2600, FALL_BOX = 70;
 const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_N * 6), 3));
 const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaabbcc, transparent: true, opacity: 0.35, fog: false }));
 rain.frustumCulled = false; rain.visible = false; scene.add(rain);
-const rainDrops = new Float32Array(RAIN_N * 3).map(() => (Math.random() * 2 - 1) * 40);
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_N * 3), 3));
+const snowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const flakes = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: snowTex, color: 0xffffff, size: 0.16, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+flakes.frustumCulled = false; flakes.visible = false; scene.add(flakes);
+const rainDrops = new Float32Array(RAIN_N * 3).map(() => Math.random() * FALL_BOX);
+const fallen = new THREE.Vector3(), camLast = new THREE.Vector3(), camVel = new THREE.Vector3();
+function updateFalling(dt, cp, W, day) {
+  const wet = W.rain > 0, on = (wet || W.snow > 0) && camGeoAlt < Env.cloudBase;
+  rain.visible = on && wet; flakes.visible = on && !wet;
+  if (dt > 0) { camVel.copy(cp).sub(camLast).divideScalar(dt); if (camVel.lengthSq() > 4e5) camVel.set(0, 0, 0); }
+  camLast.copy(cp);
+  if (!on) return;
+  fallen.x += Env.wind.x * dt; fallen.y -= (wet ? 9 : 1.6) * dt; fallen.z += Env.wind.z * dt;
+  const wrap = (v, c) => { const x = (v - c) % FALL_BOX; return c - FALL_BOX / 2 + (x < 0 ? x + FALL_BOX : x); };
+  if (wet) {
+    const a = rainGeo.attributes.position.array, k = 0.016 + 0.006 * W.rain;
+    const dx = (Env.wind.x - camVel.x) * k, dy = (-9 - camVel.y) * k, dz = (Env.wind.z - camVel.z) * k;
+    for (let i = 0; i < RAIN_N; i++) {
+      const x = wrap(rainDrops[i * 3] + fallen.x, cp.x), y = wrap(rainDrops[i * 3 + 1] + fallen.y, cp.y), z = wrap(rainDrops[i * 3 + 2] + fallen.z, cp.z);
+      a[i * 6] = x; a[i * 6 + 1] = y; a[i * 6 + 2] = z; a[i * 6 + 3] = x - dx; a[i * 6 + 4] = y - dy; a[i * 6 + 5] = z - dz;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+    rain.material.opacity = (0.16 + 0.1 * W.rain) * (0.35 + 0.65 * day);
+  } else {
+    const a = snowGeo.attributes.position.array, t = performance.now() / 1000;
+    for (let i = 0; i < RAIN_N; i++) {
+      a[i * 3] = wrap(rainDrops[i * 3] + fallen.x + Math.sin(t * 0.9 + i) * 0.7, cp.x); a[i * 3 + 1] = wrap(rainDrops[i * 3 + 1] + fallen.y, cp.y); a[i * 3 + 2] = wrap(rainDrops[i * 3 + 2] + fallen.z + Math.cos(t * 0.7 + i * 1.7) * 0.7, cp.z);
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+    flakes.material.opacity = 0.35 + 0.55 * day;
+  }
+}
+let camGeoAlt = 0;
 
 function setWeather(name, windName, rng = Math.random) {
   Env.weather = name in WEATHER ? name : 'clear'; Env.W = WEATHER[Env.weather];
@@ -196,7 +230,24 @@ function setWeather(name, windName, rng = Math.random) {
   Env.cloudBase = Env.baseElev + Env.W.base;
   makeClouds(rng);
   layer.visible = Env.W.layer;
+  GroundFx.snow.value = Env.W.snow ? 1 : 0; Env.live = null;
 }
+// the weather at a place right now, from the Norwegian weather service (open data, CC BY 4.0). Gives null when it cannot be reached
+const LiveWeather = {
+  cache: new Map(),
+  async get(lat, lon) {
+    const key = lat.toFixed(2) + ',' + lon.toFixed(2), had = this.cache.get(key); if (had && Date.now() - had.at < 18e5) return had.w;
+    try {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 6000);
+      const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`, { signal: stop.signal }); clearTimeout(timer);
+      if (!r.ok) return null;
+      const s = (await r.json()).properties.timeseries[0].data, i = s.instant.details, code = ((s.next_1_hours || s.next_6_hours || {}).summary || {}).symbol_code || '', c = i.cloud_area_fraction || 0;
+      const weather = /thunder/.test(code) ? 'storm' : /snow|sleet/.test(code) ? 'snow' : /rain/.test(code) ? 'rain' : /fog/.test(code) ? 'fog' : c < 12 ? 'clear' : c < 40 ? 'few' : c < 82 ? 'scattered' : 'overcast';
+      const ws = i.wind_speed || 0, w = { weather, wind: ws < 1.5 ? 'calm' : ws < 6 ? 'light' : ws < 12 ? 'moderate' : 'strong', speed: ws, dir: i.wind_from_direction || 0, temp: i.air_temperature };
+      this.cache.set(key, { at: Date.now(), w }); return w;
+    } catch { return null; }
+  },
+};
 Events.on('rebase', xf => { for (const g of clouds.children) xf.point(g.position); });
 
 // ---- sun glare: a bright bloom and a chain of soft rings across the view when you look towards the sun ----
@@ -237,7 +288,8 @@ let flashTimer = 5;
 function updateEnv(dt, camAlt, groundAlt) {
   Env.time = (Env.time + dt / 3600 + 24) % 24;
   updateSun(Frame.lat);
-  const W = Env.W, el = Env.sunEl;
+  const W = Env.W, el = Env.sunEl, wf = Env.windDir * DEG;
+  Env.wind.set(-Math.sin(wf) * Env.windSpeed, 0, Math.cos(wf) * Env.windSpeed); // the clouds, rain and snow drift with the wind
   skyColors(el, skyMat.uniforms.zenith.value, skyMat.uniforms.horizon.value, skyMat.uniforms.sunColor.value);
   // clouds grey the sky; above the layer it is clear again
   const above = W.layer && camAlt > Env.cloudBase + W.thick * 0.6;
@@ -246,6 +298,10 @@ function updateEnv(dt, camAlt, groundAlt) {
   tmpC.setRGB(0.5, 0.52, 0.55).multiplyScalar(clamp((el + 8) / 30, 0.05, 1));
   skyMat.uniforms.zenith.value.lerp(tmpC, gray * 0.8).multiplyScalar(dim);
   skyMat.uniforms.horizon.value.lerp(tmpC, gray * 0.7).multiplyScalar(dim);
+  if (W.tint && !above) { // blowing dust colours the light
+    const k = (1 - smooth(300, 2600, camAlt - groundAlt)) * 0.85, lit = clamp((el + 8) / 30, 0.04, 1);
+    tmpC.setRGB(...W.tint).multiplyScalar(lit); skyMat.uniforms.horizon.value.lerp(tmpC, k); skyMat.uniforms.zenith.value.lerp(tmpC, k * 0.8);
+  }
   skyMat.uniforms.cover.value = above ? 0 : W.layer ? 0.9 : W.cover * 0.3;
   skyMat.uniforms.sunDir.value.copy(Env.sunDir);
   skyMat.uniforms.moonDir.value.set(-Env.sunDir.x + 0.28, -Env.sunDir.y * 0.9 + 0.12, -Env.sunDir.z + 0.2).normalize();
@@ -299,20 +355,10 @@ function updateEnv(dt, camAlt, groundAlt) {
     if (g.position.x - cp.x > CLOUD_SPAN) g.position.x -= 2 * CLOUD_SPAN; else if (cp.x - g.position.x > CLOUD_SPAN) g.position.x += 2 * CLOUD_SPAN;
     if (g.position.z - cp.z > CLOUD_SPAN) g.position.z -= 2 * CLOUD_SPAN; else if (cp.z - g.position.z > CLOUD_SPAN) g.position.z += 2 * CLOUD_SPAN;
   }
-  // rain
   Env.raining = W.rain > 0 && camAlt < Env.cloudBase;
-  rain.visible = Env.raining;
-  if (rain.visible) {
-    const a = rainGeo.attributes.position.array, fall = 9 * dt, len = 1.2 + W.rain * 0.6;
-    for (let i = 0; i < RAIN_N; i++) {
-      let y = rainDrops[i * 3 + 1] - fall; if (y < -40) y += 80; rainDrops[i * 3 + 1] = y;
-      const x = rainDrops[i * 3], z = rainDrops[i * 3 + 2];
-      a[i * 6] = cp.x + x; a[i * 6 + 1] = cp.y + y; a[i * 6 + 2] = cp.z + z;
-      a[i * 6 + 3] = cp.x + x + Env.wind.x * 0.05; a[i * 6 + 4] = cp.y + y + len; a[i * 6 + 5] = cp.z + z + Env.wind.z * 0.05;
-    }
-    rainGeo.attributes.position.needsUpdate = true;
-    rain.material.opacity = 0.18 + 0.1 * W.rain;
-  }
+  camGeoAlt = camAlt; updateFalling(dt, cp, W, day);
+  GroundFx.time.value = (GroundFx.time.value + dt) % 3600; GroundFx.sun.value.copy(Env.sunDir);
+  GroundFx.sunC.value.copy(sunLight.color).multiplyScalar(sunLight.intensity * 0.8); GroundFx.sky.value.copy(skyMat.uniforms.zenith.value).lerp(skyMat.uniforms.horizon.value, 0.45);
   sky.position.copy(cp);
   Flare.update(dt, el, 1 - skyMat.uniforms.cover.value);
 }

@@ -1,6 +1,8 @@
 // ===== Terrain: the real Earth, streamed as map tiles =====
 // Heights: AWS Terrain Tiles (terrarium PNG). Photos: Sentinel-2 cloudless by EOX. Both allow use from web pages.
 // If either cannot be reached (school filter, offline), the game paints the ground itself or makes up the land.
+// shared by the ground, the trees and the buildings: how much snow lies, the time for the waves, the light and the sky colour
+const GroundFx = { snow: { value: 0 }, time: { value: 0 }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 1, 1) }, sky: { value: new THREE.Color(0.5, 0.65, 0.85) }, lights: { value: 0 } };
 const Terrain = (() => {
   // Photos stop at zoom 14 (Sentinel-2 is 10 m data); finer tiles reuse their zoom-14 photo with finer heights.
   const N = 32, ROOT_Z = 6, DEM_MAX_Z = 14, IMG_MAX_Z = 14, DETAIL_Z = 18;
@@ -15,41 +17,84 @@ const Terrain = (() => {
   const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
   let anisotropy = 4;
 
-  // ---- fine grain on the ground close up: a repeating noise pattern that fades out with distance ----
+  // ---- textures of the ground close up ----
+  // One repeating picture with four patterns: R soft patches, G grass and leaves, B rock and gravel, A ripples of water.
+  // The photo says which one shows: green land gets grass, grey and brown land rock and soil, water its waves.
   const detail = { value: 1 };
   const detailTex = (() => {
-    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
-    const cx = c.getContext('2d'), im = cx.createImageData(S, S);
+    const S = 256, data = new Uint8Array(S * S * 4);
     const hash = (i, j, o) => { let h = (i * 374761393 + j * 668265263 + o * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     const sm = u => u * u * (3 - 2 * u);
-    const val = new Float32Array(S * S); let lo = 1e9, hi = -1e9;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      let v = 0, amp = 1;
-      for (let o = 0; o < 5; o++) { // periodic, so the pattern repeats without seams
-        const per = 4 << o, fx = x / S * per, fy = y / S * per, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), w = sm(fy - j);
-        const a = hash(i % per, j % per, o), b = hash((i + 1) % per, j % per, o), c2 = hash(i % per, (j + 1) % per, o), d = hash((i + 1) % per, (j + 1) % per, o);
-        v += amp * lerp(lerp(a, b, u), lerp(c2, d, u), w); amp *= 0.6;
-      }
-      val[y * S + x] = v; lo = Math.min(lo, v); hi = Math.max(hi, v);
-    }
-    for (let k = 0; k < S * S; k++) { const g = Math.round((val[k] - lo) / (hi - lo) * 255); im.data[k * 4] = im.data[k * 4 + 1] = im.data[k * 4 + 2] = g; im.data[k * 4 + 3] = 255; }
-    cx.putImageData(im, 0, 0);
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const cell = (x, y, px, py, o) => { // periodic, so the pattern repeats without seams
+      const fx = x / S * px, fy = y / S * py, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), w = sm(fy - j);
+      return lerp(lerp(hash(i % px, j % py, o), hash((i + 1) % px, j % py, o), u), lerp(hash(i % px, (j + 1) % py, o), hash((i + 1) % px, (j + 1) % py, o), u), w);
+    };
+    const layer = (ch, f) => {
+      const val = new Float32Array(S * S); let lo = 1e9, hi = -1e9;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = f(x, y); val[y * S + x] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      for (let k = 0; k < S * S; k++) data[k * 4 + ch] = Math.round((val[k] - lo) / (hi - lo) * 255);
+    };
+    const oct = (x, y, p0, n, k, o0) => { let v = 0, amp = 1; for (let o = 0; o < n; o++) { v += amp * cell(x, y, p0 << o, p0 << o, o0 + o); amp *= k; } return v; };
+    layer(0, (x, y) => oct(x, y, 4, 5, 0.6, 0));
+    layer(1, (x, y) => oct(x, y, 8, 3, 0.7, 10) * 0.5 + cell(x, y, 128, 32, 14) * 0.9 + cell(x, y, 32, 128, 15) * 0.6 + cell(x, y, 128, 128, 16) * 0.5); // blades both ways
+    layer(2, (x, y) => { let v = 0, amp = 1; for (let o = 0; o < 5; o++) { v += amp * (1 - Math.abs(cell(x, y, 6 << o, 6 << o, 20 + o) * 2 - 1)); amp *= 0.62; } return v; }); // ridges and cracks
+    layer(3, (x, y) => oct(x, y, 8, 4, 0.55, 30));
+    const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
     return t;
   })();
+  GroundFx.detail = { value: detailTex };
   function withDetail(mat) {
     mat.onBeforeCompile = sh => {
-      sh.uniforms.detailMap = { value: detailTex }; sh.uniforms.detailK = detail;
+      Object.assign(sh.uniforms, { detailMap: { value: detailTex }, detailK: detail, snowK: GroundFx.snow, wTime: GroundFx.time, sunW: GroundFx.sun, sunC: GroundFx.sunC, skyC: GroundFx.sky });
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 duv;\nvarying vec2 vDuv;\nvarying float vDDist;')
+        .replace('#include <common>', '#include <common>\nattribute vec3 duv;\nvarying vec3 vDuv;\nvarying float vDDist;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n  vDuv = duv; vDDist = -mvPosition.z;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nuniform float detailK;\nvarying vec2 vDuv;\nvarying float vDDist;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nuniform float detailK, snowK, wTime;\nuniform vec3 sunW, sunC, skyC;\nvarying vec3 vDuv;\nvarying float vDDist;')
         .replace('#include <map_fragment>', `#include <map_fragment>
+  float wet = smoothstep(0.55, 0.95, vDuv.z);
   { float f = (1.0 - smoothstep(600.0, 4500.0, vDDist)) * detailK;
-    if (f > 0.004) diffuseColor.rgb *= mix(1.0, 0.7 + texture2D(detailMap, vDuv).r * 0.6, f); }`);
+    vec2 d0 = vDuv.xy;
+    if (f > 0.004) {
+      vec4 a = texture2D(detailMap, d0);
+      diffuseColor.rgb *= mix(1.0, 0.7 + a.r * 0.6, f * (1.0 - wet));
+      float n = (1.0 - smoothstep(80.0, 900.0, vDDist)) * detailK * (1.0 - wet);
+      if (n > 0.01) {
+        vec3 c = diffuseColor.rgb; float green = smoothstep(-0.004, 0.02, c.g - max(c.r, c.b));
+        vec4 b = texture2D(detailMap, d0 * 7.3 + 0.37), e = texture2D(detailMap, d0 * 41.0 + a.rg * 0.2);
+        float near = 1.0 - smoothstep(25.0, 220.0, vDDist);
+        float g = mix(b.b, b.g, green) * 0.5 + mix(mix(b.b, b.g, green), mix(e.b, e.g, green), near) * 0.5;
+        diffuseColor.rgb *= mix(1.0, 0.5 + g * 1.05, n * 0.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(1.06, 1.0, 0.9), vec3(0.92, 1.08, 0.78), green), n * b.r);
+      }
+    }
+    if (snowK > 0.001) {
+      float up = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), pat = texture2D(detailMap, d0 * 0.61).r * 0.6 + texture2D(detailMap, d0 * 5.1).b * 0.4;
+      float s = snowK * (1.0 - wet) * smoothstep(0.42, 0.75, up + (pat - 0.5) * 0.5);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.83, 0.9) * (0.86 + 0.2 * pat), s * 0.92);
+    } }`)
+        .replace('#include <opaque_fragment>', `
+  if (wet > 0.01) { // waves: the sky in the water, and glitter towards the sun
+    vec3 E = (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz, U = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, Sz = (viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
+    vec3 V = normalize(vViewPosition); vec2 w0 = vDuv.xy;
+    float far = smoothstep(300.0, 9000.0, vDDist);
+    // four sizes of wave, each turned differently so that no pattern repeats, and the small ones fade out first
+    const mat2 T1 = mat2(0.8, 0.6, -0.6, 0.8), T2 = mat2(0.28, -0.96, 0.96, 0.28);
+    vec2 r0 = texture2D(detailMap, T2 * w0 * 0.083 + wTime * 0.0004).ra - 0.5, r2 = texture2D(detailMap, T1 * w0 * 0.61 - vec2(wTime * 0.003, -wTime * 0.004)).ar - 0.5;
+    vec2 r1 = texture2D(detailMap, T2 * w0 * 4.3 + vec2(wTime * 0.021, wTime * 0.013)).ra - 0.5, r3 = texture2D(detailMap, w0 * 23.0 + vec2(-wTime * 0.05, wTime * 0.08)).ra - 0.5;
+    vec2 sl = r0 * 0.22 + r2 * 0.3 * (1.0 - smoothstep(1200.0, 9000.0, vDDist)) + r1 * 0.34 * (1.0 - smoothstep(250.0, 2200.0, vDDist)) + r3 * 0.35 * (1.0 - smoothstep(60.0, 500.0, vDDist));
+    vec3 Nw = normalize(U + E * sl.x + Sz * sl.y), Ls = normalize((viewMatrix * vec4(sunW, 0.0)).xyz);
+    float fr = 0.03 + 0.97 * pow(1.0 - max(dot(Nw, V), 0.0), 5.0), nh = max(dot(Nw, normalize(V + Ls)), 0.0);
+    vec3 sea = outgoingLight * (0.8 + sl.x * 0.5);
+    sea = mix(sea, skyC, clamp(fr, 0.0, 0.75));
+    sea += sunC * (pow(nh, mix(420.0, 90.0, far)) * mix(1.6, 0.55, far) + pow(nh, 40.0) * 0.06) * step(0.0, sunW.y);
+    sea += vec3(0.5, 0.55, 0.6) * smoothstep(0.36, 0.55, r2.x + r1.y * 0.7 + r0.x * 0.4) * (1.0 - smoothstep(200.0, 3500.0, vDDist)) * 0.12 * detailK * dot(sunC, vec3(0.33));
+    outgoingLight = mix(outgoingLight, sea, wet);
+  }
+#include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'terrain-detail';
+    mat.customProgramCacheKey = () => 'terrain-detail-2';
     return mat;
   }
   const paintedMat = withDetail(new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -214,7 +259,7 @@ const Terrain = (() => {
     const B = Geo.basis(t.clat, t.clon), C = t.cE;
     const skirt = Math.max(25, t.size / N * 0.35);
     const nv = V * V + 4 * V;
-    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), duv = new Float32Array(nv * 2);
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), duv = new Float32Array(nv * 3);
     // a tile finer than the photos uses its part of the zoom-14 photo
     const dzI = Math.max(0, t.z - IMG_MAX_Z), sc = 1 / (1 << dzI), ax = t.x - ((t.x >> dzI) << dzI), ay = t.y - ((t.y >> dzI) << dzI);
     // the grain pattern repeats once per zoom-18 tile, the same on every tile, so it has no seams
@@ -230,7 +275,7 @@ const Terrain = (() => {
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const k = j * V + i; put(k, lats[j], lons[i], H[k]);
       uv[k * 2] = (ax + i / N) * sc; uv[k * 2 + 1] = 1 - (ay + j / N) * sc;
-      duv[k * 2] = dox + i / N * ds; duv[k * 2 + 1] = doy + j / N * ds;
+      duv[k * 3] = dox + i / N * ds; duv[k * 3 + 1] = doy + j / N * ds; duv[k * 3 + 2] = W[k];
     }
     // normals from neighbours
     const p = (i, j) => { i = clamp(i, 0, N); j = clamp(j, 0, N); return (j * V + i) * 3; };
@@ -257,7 +302,7 @@ const Terrain = (() => {
       for (const k of e) {
         const i = k % V, j = (k / V) | 0;
         put(sk, lats[j], lons[i], H[k] - skirt);
-        uv[sk * 2] = uv[k * 2]; uv[sk * 2 + 1] = uv[k * 2 + 1]; duv[sk * 2] = duv[k * 2]; duv[sk * 2 + 1] = duv[k * 2 + 1];
+        uv[sk * 2] = uv[k * 2]; uv[sk * 2 + 1] = uv[k * 2 + 1]; for (let c = 0; c < 3; c++) duv[sk * 3 + c] = duv[k * 3 + c];
         for (let c = 0; c < 3; c++) { col[sk * 3 + c] = col[k * 3 + c]; nor[sk * 3 + c] = nor[k * 3 + c]; }
         sk++;
       }
@@ -276,7 +321,7 @@ const Terrain = (() => {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geo.setAttribute('duv', new THREE.BufferAttribute(duv, 2));
+    geo.setAttribute('duv', new THREE.BufferAttribute(duv, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(idx);
     geo.computeBoundingSphere();
@@ -391,7 +436,42 @@ const Terrain = (() => {
     const conifer = new THREE.ConeGeometry(0.5, 1, 6, 1, true); conifer.translate(0, 0.5, 0);
     const broadleaf = new THREE.OctahedronGeometry(0.5, 0); broadleaf.scale(1, 0.75, 1); broadleaf.translate(0, 0.62, 0);
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); box.setIndex([...box.index.array.slice(0, 18), ...box.index.array.slice(24)]); box.clearGroups(); // no floor: never seen
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    // leaves and needles: light and dark clumps, darker near the ground, snow on top. Houses: brick or plaster, windows, a tiled roof
+    const objMat = (kind, code) => {
+      const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      m.onBeforeCompile = sh => {
+        sh.uniforms.snowK = GroundFx.snow; sh.uniforms.lightsOn = GroundFx.lights;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL, vSc, vUp;\nvarying float vId;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vL = position; vUp = normal; vSc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vId = fract(instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071);');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float snowK, lightsOn; varying vec3 vL, vSc, vUp; varying float vId; float winOn = 0.0;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+          .replace('#include <color_fragment>', '#include <color_fragment>\n' + code)
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.74, 0.42) * winOn * lightsOn * 0.6;');
+      };
+      m.customProgramCacheKey = () => 'scenery-' + kind;
+      return m;
+    };
+    const mat = objMat('tree', `
+  { vec3 q = vL * vSc; float a = atan(vL.z, vL.x) * 5.0;
+    float c1 = h2(floor(vec2(a + vId * 9.0, q.y * 1.1))), c2 = h2(floor(vec2(a * 2.3, q.y * 2.7)) + 3.7), n = c1 * 0.6 + c2 * 0.4;
+    diffuseColor.rgb *= (0.55 + n * 0.8) * (0.62 + 0.55 * clamp(vL.y, 0.0, 1.0)) * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), vId);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.92), snowK * step(0.35, n) * 0.75); }`);
+    const houseMat = objMat('house', `
+  { vec3 q = vL * vSc; bool roof = vUp.y > 0.5;
+    if (roof) {
+      vec2 t = vec2(q.x / 0.35, q.z / 0.45); float row = floor(t.y), tile = h2(vec2(floor(t.x + mod(row, 2.0) * 0.5), row)), edge = smoothstep(0.0, 0.18, fract(t.y));
+      vec3 rc = vId < 0.6 ? vec3(0.34, 0.12, 0.07) : vId < 0.85 ? vec3(0.12, 0.125, 0.14) : vec3(0.2, 0.17, 0.13);
+      diffuseColor.rgb = mix(rc * (0.75 + 0.45 * tile) * (0.65 + 0.35 * edge), vec3(0.82, 0.86, 0.92), snowK * 0.95);
+    } else {
+      vec2 w = vec2(abs(vUp.x) > 0.5 ? q.z : q.x, q.y), br = vec2(w.x / 0.5, w.y / 0.25); br.x += mod(floor(br.y), 2.0) * 0.5;
+      vec2 fb = fract(br), fw = fwidth(br); float mortar = max(smoothstep(0.9, 0.96, fb.x), smoothstep(0.8, 0.92, fb.y)) * (1.0 - smoothstep(0.3, 0.9, max(fw.x, fw.y)));
+      if (vId < 0.45) diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.95, 0.62, 0.48) * (0.8 + 0.35 * h2(floor(br))), vec3(0.5, 0.47, 0.42), mortar * 0.7);
+      vec2 c = w / vec2(3.1, 2.9), f = fract(c), id = floor(c);
+      float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.78), frame = step(0.26, f.x) * step(f.x, 0.74) * step(0.26, f.y) * step(f.y, 0.82);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75), frame * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.07, 0.1) * (1.0 + h2(id)), win);
+      winOn = win * step(0.55, h2(id + vId * 31.0));
+    } }`);
     let radius = 2000, density = 0.8, cap = 20000, budgetAt = 0;
     const G = 64; // blocks across a photo: about 30 m each
     function quality(q) {
@@ -456,9 +536,9 @@ const Terrain = (() => {
       }
       for (const list of [trees, houses]) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
       const meshes = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v = new THREE.Vector3(), sv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-      const make = (geo, list, shape) => {
+      const make = (geo, list, shape, mt = mat) => {
         if (!list.length) return;
-        const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+        const mesh = new THREE.InstancedMesh(geo, mt, list.length);
         list.forEach((it, i) => {
           shape(it, sv, col);
           q4.setFromAxisAngle(up, it.k * Math.PI * 2);
@@ -475,7 +555,7 @@ const Terrain = (() => {
         s.set(9 + it.k * 14, tall * (0.6 + ((it.k * 7.3) % 1) * 0.9), 9 + ((it.k * 3.7) % 1) * 12);
         const gr = 0.55 + ((it.k * 5.1) % 1) * 0.35;
         c.setRGB(lerp(it.r / 255 * 1.3, gr, 0.6), lerp(it.g / 255 * 1.3, gr * 0.97, 0.6), lerp(it.b / 255 * 1.3, gr * 0.92, 0.6), THREE.SRGBColorSpace);
-      });
+      }, houseMat);
       return meshes;
     }
     function update(lat, lon, agl) {

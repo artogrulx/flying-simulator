@@ -17,10 +17,10 @@ PAGE = ROOT / "public" / "index.html"
 VENDOR = ROOT / "public" / "vendor" / "three.module.min.js"
 # sha256 of build/three.module.min.js from the npm package three@0.160.1
 THREE_SHA256 = "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6"
-ALLOWED_HOSTS = {"cdn.jsdelivr.net", "unpkg.com", "s3.amazonaws.com", "tiles.maps.eox.at",
+ALLOWED_HOSTS = {"api.met.no", "cdn.jsdelivr.net", "unpkg.com", "s3.amazonaws.com", "tiles.maps.eox.at",
                  "tiles.openfreemap.org", "maps.gstatic.com"}
-MODULES = ["01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "05b-real3d.js", "06-aircraft.js",
-           "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js", "12b-desktop.js"]
+MODULES = ["01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "05b-real3d.js", "06-aircraft.js", "06b-life.js",
+           "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "11b-career.js", "11c-cockpit.js", "12-ui.js", "12b-desktop.js"]
 
 
 def text_files():
@@ -30,6 +30,55 @@ def text_files():
                 yield path
     for name in ("README.md", "render.yaml"):
         yield ROOT / name
+
+
+class CareerData(unittest.TestCase):
+    """src/career.txt: the missions, ranks and achievements that both games read."""
+    KINDS = {"climb", "circuit", "land", "route", "rings", "race", "glide", "tour", "drop"}
+
+    def setUp(self):
+        self.rows = [l.split(";") for l in (ROOT / "src" / "career.txt").read_text(encoding="utf-8").splitlines() if l.strip() and l[0] != "#"]
+        self.airports = {l.split(";")[0]: l for l in (ROOT / "src" / "airports.txt").read_text(encoding="utf-8").splitlines() if ";" in l}
+
+    def test_every_mission_can_be_flown(self):
+        page = (ROOT / "src" / "page.html").read_text(encoding="utf-8")
+        weather = set(re.findall(r'value="(\w+)"', re.search(r'id="wxSel">(.*?)</select>', page, re.S).group(1)))
+        winds = set(re.findall(r'value="(\w+)"', re.search(r'id="windSel">(.*?)</select>', page, re.S).group(1)))
+        chapters = {r[1] for r in self.rows if r[0] == "chapter"}
+        missions = [r for r in self.rows if r[0] == "mission"]
+        self.assertEqual(len({m[1] for m in missions}), len(missions), "mission names must differ")
+        for m in missions:
+            self.assertEqual(len(m), 16, m[1])
+            self.assertIn(m[2], chapters)
+            self.assertIn(m[4], self.KINDS)
+            self.assertIn(m[5], {"trainer", "aero", "bizjet", "liner"})
+            self.assertIn(m[6], self.airports, m[1])
+            if m[7]:
+                self.assertRegex(self.airports[m[6]], rf"(?<![0-9A-Z]){m[7]}(?![0-9A-Z])", m[1] + " runway")
+            if m[8]:
+                self.assertIn(m[8], self.airports)
+            self.assertEqual(bool(m[8]), m[4] == "route", m[1])
+            self.assertTrue(0 <= float(m[9]) <= 24)
+            self.assertIn(m[10], weather - {"live"})
+            self.assertIn(m[11], winds)
+            self.assertGreater(int(m[13]), 0)
+            self.assertEqual(bool(m[14]), m[4] in ("tour", "drop"), m[1])
+
+    def test_ranks_rise_and_awards_are_used(self):
+        xp = [int(r[1]) for r in self.rows if r[0] == "rank"]
+        self.assertEqual(xp, sorted(set(xp)))
+        self.assertEqual(xp[0], 0)
+        ids = [r[1] for r in self.rows if r[0] == "award"]
+        self.assertEqual(len(ids), len(set(ids)))
+        code = "".join((ROOT / "src" / n).read_text(encoding="utf-8") for n in MODULES)
+        used = set(re.findall(r"unlock\('([A-Z_]+)'\)", code))
+        self.assertEqual(used, set(ids), "every achievement can be earned, and every one the game gives is in the list")
+
+    def test_daily_airports_exist(self):
+        for r in self.rows:
+            if r[0] == "daily":
+                for ident in r[2].split(","):
+                    self.assertIn(ident, self.airports)
 
 
 class BuiltPage(unittest.TestCase):
@@ -550,8 +599,12 @@ class ItchHelperPage(unittest.TestCase):
         self.assertIn(f"**{schemes} paint schemes**", desc)
         page = (src / "page.html").read_text(encoding="utf-8")
         wx = re.search(r'id="wxSel">(.*?)</select>', page, re.S).group(1)
-        self.assertEqual(wx.count("<option"), 7)
-        self.assertIn("**Seven kinds of weather:**", desc)
+        self.assertEqual(wx.count("<option") - wx.count('value="live"'), 9)
+        self.assertIn("**Nine kinds of weather:**", desc)
+        career = (src / "career.txt").read_text(encoding="utf-8")
+        for kind, words in (("mission", "missions"), ("award", "achievements"), ("rank", "ranks")):
+            n = len(re.findall(rf"(?m)^{kind};", career))
+            self.assertIn(f"**{n} {words}**", desc)
         airports = (src / "airports.txt").read_text(encoding="utf-8")
         codes = re.findall(r"\(([A-Z]{4})\)", desc)
         self.assertGreaterEqual(len(codes), 6)

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b1726">
-<meta name="description" content="Fly anywhere on the real Earth: real terrain, satellite photos and thousands of real airports. Free flight, rings, landing challenge and races.">
+<meta name="description" content="Fly anywhere on the real Earth: real terrain, satellite photos and thousands of real airports. Missions, free flight, rings, landing challenge and races.">
 <title>Flying Simulator</title>
 <style>
 :root{--bg:#0b1726;--glass:rgba(10,20,34,.78);--glass2:rgba(18,32,52,.9);--line:rgba(160,200,255,.18);--text:#e8f1ff;--dim:#9fb3cc;--accent:#ffb84d;--green:#4dff88;--blue:#59b8ff;--red:#ff5d5d;--ui:clamp(11px,1.15vmin + 4px,15px)}
@@ -90,7 +90,7 @@ input[type=range]{accent-color:var(--accent);vertical-align:middle}
 .toast.warn{border-color:var(--red);color:#ffd0d0}
 .toast.good{border-color:var(--green);color:#d9ffe6}
 @keyframes pop{from{transform:translateY(-6px);opacity:0}}
-#quick{position:absolute;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:46vw}
+#quick{position:absolute;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:max(170px,calc(50vw - 150px))}
 #apbar{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));display:flex;gap:5px;align-items:flex-start;max-width:52vw;flex-wrap:wrap}
 #apbar .apbody{display:flex;gap:5px;flex-wrap:wrap;align-items:center;background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:4px}
 #apbar.closed .apbody{display:none}
@@ -203,6 +203,97 @@ button.primary:hover{box-shadow:0 8px 28px rgba(243,154,31,.6);filter:brightness
 body.lowq #vignette{display:none}
 body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:none}
 
+/* ---- career, notices, cockpit extras ---- */
+.menuwrap{width:min(860px,100%)}
+.pilot{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 16px;margin-bottom:10px;border-radius:14px;background:linear-gradient(100deg,rgba(243,154,31,.28),rgba(14,28,46,.88) 55%);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.pilot .badge{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:50%;font-size:1.35em;font-weight:900;color:#1b1200;background:conic-gradient(from 200deg,#ffd27a,#f39a1f,#fff1cf,#f39a1f,#ffd27a);box-shadow:0 0 0 3px rgba(0,0,0,.35),0 0 22px rgba(255,184,77,.4)}
+.pilot .who{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pilot .who b{font-size:1.2em}
+.pilot small{color:var(--dim)}
+.pilot .tot{text-align:center;display:flex;flex-direction:column}
+.pilot .tot b{font-size:1.2em;color:var(--accent);font-variant-numeric:tabular-nums}
+.xpbar{display:block;height:8px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.xpbar i{display:block;height:100%;background:linear-gradient(90deg,#f39a1f,#ffd27a);border-radius:5px}
+.heroes{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-bottom:10px}
+.hero{position:relative;overflow:hidden;text-align:left;padding:16px 18px;border-radius:16px;min-height:104px;background:radial-gradient(120% 160% at 100% 0,rgba(255,184,77,.5),transparent 55%),linear-gradient(120deg,#17406b,#0c1c30);transition:transform .15s,box-shadow .15s}
+.hero::before{content:"";position:absolute;right:-30px;bottom:-46px;width:190px;height:190px;border-radius:50%;border:2px dashed rgba(255,255,255,.18);box-shadow:0 0 0 22px rgba(255,255,255,.035),0 0 0 48px rgba(255,255,255,.025)}
+.hero.daily{background:radial-gradient(120% 160% at 100% 0,rgba(89,184,255,.5),transparent 55%),linear-gradient(120deg,#39225e,#101a36)}
+.hero:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.hero small{display:block;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);font-weight:700;font-size:.78em}
+.hero.daily small{color:#9fd8ff}
+.hero b{display:block;font-size:1.7em;margin:.1em 0}
+.hero span{color:#cfe0f5}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tabs button.sel{background:linear-gradient(#ffc56b,#f39a1f);color:#1b1200;border-color:transparent;font-weight:700}
+.chapter{margin:14px 0 6px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.chapter b{font-size:1.15em}.chapter small{color:var(--dim)}
+.missions{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.mis{text-align:left;padding:10px 12px;border-radius:12px;position:relative}
+.mis.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;background:#2a3b52}
+.mis.done{background:linear-gradient(140deg,rgba(20,83,45,.6),rgba(18,32,52,.9))}
+.mis b{display:block;font-size:1.05em;margin:2px 0}
+.mis small{color:var(--dim)}
+.tag{display:inline-block;font-size:.72em;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:.15em .6em;border-radius:10px;background:rgba(255,184,77,.16);color:var(--accent)}
+.st3{color:var(--accent);letter-spacing:.06em}.st3 i{font-style:normal;color:rgba(255,255,255,.18)}
+.mis .st3{position:absolute;right:10px;top:9px;font-size:.95em}
+.brief{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:rgba(8,18,32,.6)}
+.brief canvas{width:100%;height:100%;min-height:190px;border-radius:10px;display:block;background:#16314f}
+.brief h3{margin:.2em 0;font-size:1.3em;color:#fff;text-transform:none;letter-spacing:0}
+.brief dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:8px 0 0}
+.brief dt{color:var(--dim)}.brief dd{margin:0}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.award{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(10,20,34,.6);opacity:.62}
+.award.has{opacity:1;background:linear-gradient(120deg,rgba(243,154,31,.26),rgba(14,28,46,.85));border-color:rgba(255,184,77,.5)}
+.award i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;flex:none;font-style:normal;font-size:1.2em;background:#1d2b40;color:#5c6f89}
+.award.has i{background:conic-gradient(from 200deg,#ffd27a,#f39a1f,#ffd27a);color:#1b1200}
+.award b{display:block}.award small{color:var(--dim)}
+.logt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.logt th{color:var(--dim);font-weight:600;font-size:.85em}
+.logt th,.logt td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--line)}
+.logt td:nth-child(n+4),.logt th:nth-child(n+4){text-align:right}
+.scroller{max-height:58vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.tile{padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(10,20,34,.6)}
+.tile b{display:block;font-size:1.5em;color:#fff;font-variant-numeric:tabular-nums}.tile small{color:var(--dim)}
+.ranks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ranks span{padding:.3em .8em;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
+.ranks span.on{color:#1b1200;background:linear-gradient(#ffc56b,#f39a1f);border-color:transparent;font-weight:700}
+#notice{position:fixed;z-index:30;left:50%;top:max(64px,9vh);transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:12px 22px 12px 14px;border-radius:16px;border:1px solid rgba(255,184,77,.6);background:linear-gradient(110deg,rgba(80,48,8,.94),rgba(12,22,38,.95) 60%);box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 40px rgba(255,184,77,.25);pointer-events:none;animation:notice 4.2s both;max-width:92vw}
+@keyframes notice{0%{transform:translate(-50%,-30px);opacity:0}8%{transform:translate(-50%,0);opacity:1}90%{opacity:1}100%{opacity:0;transform:translate(-50%,-12px)}}
+#notice i{display:grid;place-items:center;width:50px;height:50px;flex:none;border-radius:50%;font-style:normal;font-size:1.7em;color:#1b1200;background:conic-gradient(from 200deg,#ffd27a,#f39a1f,#fff1cf,#f39a1f,#ffd27a)}
+#notice small{display:block;color:var(--accent);text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+#notice b{display:block;font-size:1.3em}#notice span{color:#cddcf0}
+#xpPop{position:fixed;z-index:29;left:50%;top:26%;font-size:1.7em;font-weight:900;color:var(--accent);text-shadow:0 2px 12px #000;pointer-events:none;animation:xp 2.4s both}
+@keyframes xp{0%{transform:translate(-50%,20px);opacity:0}15%{opacity:1;transform:translate(-50%,0)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-34px)}}
+.medal{text-align:center;display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}
+.medal b{font-size:1.25em}.medal span{color:var(--dim)}.medal em{font-style:normal;color:var(--accent);font-weight:800;font-size:1.3em}
+.mstars{font-size:3em;line-height:1;display:flex;justify-content:center;gap:8px}
+.mstars i{font-style:normal;color:rgba(255,255,255,.14)}
+.mstars i.on{color:var(--accent);text-shadow:0 0 26px rgba(255,184,77,.7);animation:pop2 .5s both cubic-bezier(.2,1.4,.4,1)}
+.mstars i:nth-child(2){animation-delay:.25s}.mstars i:nth-child(3){animation-delay:.5s}
+#mini{position:absolute;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 46px);width:clamp(104px,21vmin,190px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:3px solid #10161f;box-shadow:0 0 0 1px rgba(200,220,255,.35),0 8px 26px rgba(0,0,0,.5);cursor:pointer}
+#mini canvas{width:100%;height:100%;display:block}
+#mini b{position:absolute;top:3px;left:50%;transform:translateX(-50%);font-size:.8em;color:#fff;text-shadow:0 0 4px #000,0 0 4px #000}
+#check{position:absolute;right:max(8px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 84px);display:flex;flex-direction:column;gap:3px;min-width:190px;padding:9px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line);pointer-events:none!important}
+#check b{color:var(--accent);margin-bottom:2px}#check span{color:var(--dim)}#check span.ok{color:var(--green)}
+#radio{display:inline-block;margin-top:6px;max-width:100%;padding:6px 14px;border-radius:10px;background:rgba(6,18,14,.82);border:1px solid rgba(77,255,136,.35);color:#d5ffe4;text-align:center;pointer-events:none!important}
+#radio b{color:var(--green)}
+.overlay.clear{background:none;pointer-events:none;align-items:flex-end;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.dock{pointer-events:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:min(820px,100%);padding:10px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.dock #rpSeek{flex:1;min-width:140px}
+.dock #rpTime{font-variant-numeric:tabular-nums;min-width:7.4em;text-align:center}
+.dock.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.dock.grid label{display:flex;flex-direction:column;gap:3px;color:var(--dim)}
+.dock.grid small{color:var(--dim)}
+#photo.flash::before{content:"";position:fixed;inset:0;background:#fff;pointer-events:none;animation:flash .45s both}
+@keyframes flash{from{opacity:.9}to{opacity:0}}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.overlay button.padfocus,.overlay select.padfocus,.overlay input.padfocus{outline:3px solid var(--accent);outline-offset:2px}
+@media (max-width:900px),(max-height:520px){#mini{width:92px;top:calc(max(8px,env(safe-area-inset-top)) + 34px)}#check{min-width:0;font-size:.8em;top:calc(max(8px,env(safe-area-inset-top)) + 62px)}#radio{font-size:.85em}}
+@media (max-width:620px){.heroes,.brief{grid-template-columns:1fr}.pilot .tot:nth-of-type(4){display:none}.hero{min-height:0;padding:12px 14px}}
+.mode{display:flex;flex-direction:column;justify-content:flex-start}
+#career .actions{position:sticky;bottom:-1px;padding:10px 0 2px;background:linear-gradient(transparent,rgba(9,19,33,.96) 30%)}
+
 </style>
 </head>
 <body>
@@ -210,10 +301,14 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
 <canvas id="ov"></canvas>
 
 <div id="hud" hidden>
-  <div id="topbar"><div id="modeInfo"></div><div id="toasts"></div></div>
+  <div id="topbar"><div id="modeInfo"></div><div id="toasts"></div><div id="radio" hidden></div></div>
   <div id="quick">
     <button data-act="view" title="Change view (C)">VIEW</button>
     <button data-act="map" title="Map (M)">MAP</button>
+    <button data-act="check" id="checkBtn" title="Checklist (J)">CHECKLIST</button>
+    <button data-act="photo" title="Photo mode (K or F9)">PHOTO</button>
+    <button data-act="replay" title="Watch the flight again (V)">REPLAY</button>
+    <button data-act="speed" id="speedBtn" title="Simulation speed">1×</button>
     <button data-act="tilt" class="touchonly" id="tiltBtn" title="Steer by tilting the phone">TILT</button>
     <button data-act="panel" title="Instruments (I)">GAUGES</button>
     <button data-act="mute" id="muteBtn" title="Sound">SOUND</button>
@@ -244,31 +339,71 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
         <button data-act="engine" id="engBtn">ENGINE</button>
         <button data-act="lights" id="lightBtn">LIGHTS</button>
         <button data-act="smoke" id="smokeBtn">SMOKE</button>
+        <button data-act="drop" id="dropBtn" title="Drop a crate on a parachute (X)">DROP</button>
+        <button data-act="minimap" id="miniBtn" title="Small map">MINI MAP</button>
         <button data-act="rudL" class="hold touchonly">◀ RUDDER</button>
         <button data-act="rudR" class="hold touchonly">RUDDER ▶</button>
       </div>
     </div>
   </div>
+  <div id="mini" title="Open the map"><canvas id="miniCanvas"></canvas><b>N</b></div>
+  <div id="check" hidden></div>
   <div id="stick" class="touchonly"><div class="knob"></div><span>PITCH / ROLL</span></div>
   <div id="credits">Imagery: Sentinel‑2 cloudless by EOX (Copernicus Sentinel data 2016) · Terrain: AWS Terrain Tiles · Roads, buildings, names: © OpenStreetMap contributors, OpenFreeMap, OpenMapTiles · Airports: OurAirports</div>
 </div>
 
 <div id="vignette"></div>
 <div id="bigmsg" hidden></div>
+<div id="notice" hidden></div>
+<div id="xpPop" hidden></div>
 
 <div id="loading" class="overlay"><div class="box"><div class="spinner"></div><div id="loadText">Loading the 3D engine…</div><div class="bar"><i id="loadBar"></i></div><button id="loadSkip" hidden>Start now</button></div></div>
 
 <div id="menu" class="overlay" hidden>
   <div class="menuwrap">
     <header class="brand"><div class="logo"><svg viewBox="0 0 24 24" width="54" height="54" aria-hidden="true"><path fill="currentColor" d="M12 1.5 13.6 8l8.4 4.6v2.2l-8.4-2.4-.5 5.9 2.6 1.9v1.6L12 20.6l-3.7 1.2v-1.6l2.6-1.9-.5-5.9L2 14.8v-2.2L10.4 8z"/></svg></div><h1>FLYING<br><span>SIMULATOR</span></h1><p>The real Earth: real mountains, oceans and cities from space photos, and 4,000+ real airports.</p></header>
+    <button id="pilot" class="pilot" title="Your logbook"><span class="badge" id="pilotBadge"></span><span class="who"><b id="pilotRank"></b><span class="xpbar"><i id="pilotBar"></i></span><small id="pilotXp"></small></span><span class="tot"><b id="pilotStars"></b><small>stars</small></span><span class="tot"><b id="pilotAwards"></b><small>awards</small></span></button>
+    <div class="heroes">
+      <button class="hero" id="mMissions"><small>Career</small><b>Missions</b><span id="heroNext"></span></button>
+      <button class="hero daily" id="mDaily"><small id="heroDay">Today</small><b>Daily challenge</b><span id="heroDaily"></span></button>
+    </div>
     <div class="modes">
       <button class="mode" data-mode="free"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><b>Free flight</b><span>Take off anywhere on Earth. Pick a destination and fly there, or just explore.</span></button>
       <button class="mode" data-mode="rings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="4" ry="9"/><ellipse cx="12" cy="12" rx="2" ry="5" opacity=".55"/><path d="M2 12h3M19 12h3" /></svg><b>Rings</b><span>Fly through the rings in order, as fast as you can.</span></button>
       <button class="mode" data-mode="landing"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l5 18H4z"/><path d="M12 6v2.5M12 11v3M12 16.5V19" /></svg><b>Landing challenge</b><span>Start on final approach. Land softly, on the centre line, in the touchdown zone.</span></button>
       <button class="mode" data-mode="race"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V3"/><path d="M5 4h13l-2.5 4 2.5 4H5"/></svg><b>Race</b><span>Race three computer pilots through the gates.</span></button>
     </div>
-    <div class="menurow"><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
-    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Roads, 3D buildings, forests and place names on the ground © OpenStreetMap contributors, from OpenFreeMap (OpenMapTiles schema) · Airports from OurAirports (public domain).</p>
+    <div class="menurow"><button id="mLog">📖 Logbook</button><button id="mAwards">🏅 Achievements</button><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
+    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Roads, 3D buildings, forests and place names on the ground © OpenStreetMap contributors, from OpenFreeMap (OpenMapTiles schema) · Airports from OurAirports (public domain) · “Real weather now” from MET Norway (CC BY 4.0).</p>
+  </div>
+</div>
+
+<div id="career" class="overlay" hidden>
+  <div class="sheet wide">
+    <div class="tabs" id="careerTabs"><button data-tab="missions">Missions</button><button data-tab="daily">Daily challenge</button><button data-tab="log">Logbook</button><button data-tab="awards">Achievements</button><button data-tab="stats">Statistics</button></div>
+    <div id="careerBody"></div>
+    <div class="actions"><button id="careerBack">← Back</button><button id="careerFly" class="primary" hidden>FLY ✈</button></div>
+  </div>
+</div>
+
+<div id="replay" class="overlay clear" hidden>
+  <div class="dock">
+    <button id="rpPlay" title="Play or pause">▶</button><input type="range" id="rpSeek" min="0" max="100" step="0.05" aria-label="Place in the replay"><span id="rpTime"></span>
+    <label>Speed <select id="rpSpeed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <button id="rpView">Camera</button><button id="rpExit" class="primary">Back to flying</button>
+  </div>
+</div>
+
+<div id="photo" class="overlay clear" hidden>
+  <div class="dock grid">
+    <label>Zoom <input type="range" id="phFov" min="12" max="100" step="1" value="45"></label>
+    <label>Tilt <input type="range" id="phRoll" min="-45" max="45" step="1" value="0"></label>
+    <label>Left / right <input type="range" id="phX" min="-1" max="1" step="0.01" value="0"></label>
+    <label>Up / down <input type="range" id="phY" min="-1" max="1" step="0.01" value="0"></label>
+    <label>Time of day <input type="range" id="phTime" min="0" max="24" step="0.1"></label>
+    <label>Look <select id="phLook"><option value="none">Natural</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="vivid">Vivid</option><option value="mono">Black and white</option><option value="old">Old photo</option><option value="drama">Drama</option></select></label>
+    <div class="row"><button id="phSave" class="primary">📷 Save picture</button><button id="phExit">Close</button></div>
+    <small>Drag the view to move round the plane. Scroll to go closer.</small>
   </div>
 </div>
 
@@ -293,7 +428,7 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
     <section><h3>Time and weather</h3>
       <div class="row"><label class="grow">Time of day <input type="range" id="timeSel" min="0" max="24" step="0.25" value="13"> <b id="timeVal">13:00</b></label></div>
       <div class="row">
-        <label>Weather <select id="wxSel"><option value="clear">Clear</option><option value="few">Few clouds</option><option value="scattered">Scattered clouds</option><option value="overcast">Overcast</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="fog">Fog</option></select></label>
+        <label>Weather <select id="wxSel"><option value="live">Real weather now</option><option value="clear">Clear</option><option value="few">Few clouds</option><option value="scattered">Scattered clouds</option><option value="overcast">Overcast</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="snow">Snow</option><option value="fog">Fog</option><option value="dust">Blowing dust</option></select></label>
         <label>Wind <select id="windSel"><option value="calm">Calm</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="strong">Strong</option><option value="gusty">Strong and gusty</option></select></label>
       </div>
     </section>
@@ -307,8 +442,9 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
     <div class="stack">
       <button id="pResume" class="primary">Resume</button>
       <button id="pRestart">Restart this flight</button>
-      <button id="pSettings">Settings</button>
-      <button id="pHelp">Controls</button>
+      <div class="pair"><button id="pReplay">Watch replay</button><button id="pPhoto">Photo mode</button></div>
+      <div class="pair"><button id="pCheck">Checklist</button><button id="pMap">Map</button></div>
+      <div class="pair"><button id="pSettings">Settings</button><button id="pHelp">Controls</button></div>
       <button id="pMenu">Main menu</button>
     </div>
     <div class="row"><label>Time of day <input type="range" id="pTime" min="0" max="24" step="0.25"> <b id="pTimeVal"></b></label></div>
@@ -319,22 +455,46 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
 <div id="settings" class="overlay" hidden>
   <div class="sheet">
     <h2>Settings</h2>
+    <h3>Flying</h3>
     <div class="grid2">
       <label>Units <select data-set="units"><option value="avia">Aviation (knots, feet)</option><option value="metric">Metric (km/h, metres)</option></select></label>
+      <label>Fuel <select data-set="fuel"><option value="on">Burns as you fly</option><option value="off">Never runs out</option></select></label>
+      <label>Failures <select data-set="failures"><option value="off">Off</option><option value="rare">Now and then</option><option value="often">Often</option></select></label>
+      <label>Crashes <select data-set="crashes"><option value="on">On</option><option value="off">Off (bounce instead)</option></select></label>
+      <label>Auto-rudder <select data-set="autorudder"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Simulation speed <select data-set="rate"><option value="1">1× (real time)</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+    </div>
+    <h3>Screen</h3>
+    <div class="grid2">
+      <label>Instruments <select data-set="panel"><option value="classic">Classic gauges</option><option value="compact">Compact display</option><option value="off">Hidden</option></select></label>
+      <label>Small map <select data-set="minimap"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Checklist <select data-set="check"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Tower radio messages <select data-set="radio"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Spoken radio <select data-set="voice"><option value="off">Off</option><option value="on">On: your browser’s voice</option></select></label>
+    </div>
+    <h3>World</h3>
+    <div class="grid2">
       <label>Graphics <select data-set="quality"><option value="low">Low (fast)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+      <label>Ground look <select data-set="look"><option value="photo">Satellite photos</option><option value="painted">Painted (colours by height)</option></select></label>
       <label>3D buildings and trees <select data-set="scenery"><option value="on">On</option><option value="off">Off (faster)</option></select></label>
       <label>Roads and place names <select data-set="mapGround"><option value="on">On, like the map</option><option value="off">Off (photos only)</option></select></label>
-      <label>Ground look <select data-set="look"><option value="photo">Satellite photos</option><option value="painted">Painted (colours by height)</option></select></label>
-      <label>Instruments <select data-set="panel"><option value="classic">Classic gauges</option><option value="compact">Compact display</option><option value="off">Hidden</option></select></label>
-      <label>Pitch <select data-set="invert"><option value="yoke">Like a yoke: up arrow = nose down</option><option value="inverted">Inverted: up arrow = nose up</option></select></label>
-      <label>Auto-rudder <select data-set="autorudder"><option value="on">On</option><option value="off">Off</option></select></label>
-      <label>Crashes <select data-set="crashes"><option value="on">On</option><option value="off">Off (bounce instead)</option></select></label>
-      <label>Mouse yoke <select data-set="mouse"><option value="off">Off</option><option value="on">On: click the view, then move the mouse</option></select></label>
-      <label>Phone tilt steering <select data-set="tilt"><option value="off">Off</option><option value="on">On</option></select></label>
-      <label>Simulation speed <select data-set="rate"><option value="1">1× (real time)</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+      <label>Other planes <select data-set="traffic"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Balloons and birds <select data-set="life"><option value="on">On</option><option value="off">Off</option></select></label>
+    </div>
+    <h3>Real 3D cities</h3>
+    <div class="grid2">
       <label>Real 3D cities <select data-set="real3d"><option value="off">Off</option><option value="on">On: Google Photorealistic 3D</option></select></label>
       <label>Google Maps API key <input type="password" data-set="gkey" autocomplete="off" spellcheck="false" placeholder="Your own key, kept on this device"></label>
       <p class="fine span2" id="real3dNote">Real 3D cities shows Google’s 3D photo models of the world instead of this game’s ground. It needs your own Google Maps API key with the Map Tiles API turned on, and a Google billing account: Google may charge you once the free monthly allowance is used. The key stays in this browser and is only sent to Google. <b id="real3dStatus"></b></p>
+    </div>
+    <h3>Steering</h3>
+    <div class="grid2">
+      <label>Pitch <select data-set="invert"><option value="yoke">Like a yoke: up arrow = nose down</option><option value="inverted">Inverted: up arrow = nose up</option></select></label>
+      <label>Mouse yoke <select data-set="mouse"><option value="off">Off</option><option value="on">On: click the view, then move the mouse</option></select></label>
+      <label>Phone tilt steering <select data-set="tilt"><option value="off">Off</option><option value="on">On</option></select></label>
+    </div>
+    <h3>Sound</h3>
+    <div class="grid2">
       <label class="span2">Sound volume <input type="range" data-set="volume" min="0" max="1" step="0.05"></label>
     </div>
     <h3>Controller</h3>
@@ -375,6 +535,8 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
         <tr><td>C, or 1 2 3 4</td><td>Views: cockpit, chase, orbit, tower / fly-by</td></tr>
         <tr><td>Mouse drag · wheel</td><td>Look around · zoom</td></tr>
         <tr><td>M · I · P or Esc</td><td>Map · instruments · pause</td></tr>
+        <tr><td>J · V · K (or F9)</td><td>Checklist · watch the flight again · photo mode</td></tr>
+        <tr><td>X</td><td>Drop a crate on a parachute</td></tr>
       </table></div>
       <div><h3>Controller (PS5, PS4, Xbox…)</h3><table>
         <tr><td>Left stick</td><td>Pitch and roll</td></tr>
@@ -388,6 +550,7 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
         <tr><td>D-pad ← →</td><td>Change view</td></tr>
         <tr><td>L3</td><td>Autopilot</td></tr>
         <tr><td>Options (Menu) · Create (View)</td><td>Pause · map</td></tr>
+        <tr><td>In the menus</td><td>D-pad or left stick moves, ✕ (A) chooses, ○ (B) goes back</td></tr>
       </table>
       <h3>Touch</h3><table>
         <tr><td>Stick (bottom left)</td><td>Pitch and roll. Or press TILT to steer by tilting the phone</td></tr>
@@ -399,6 +562,8 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
         <p><b>Take off:</b> full throttle (F4 or hold =). At the rotate speed shown in the bottom left, pull back gently. Raise the gear (G) once you are climbing.</p>
         <p><b>Land:</b> line up with the runway early. Lower the flaps step by step as you slow down, and lower the gear. The four lights to the left of the runway (PAPI) show two white and two red when you are on the right slope. Close to the ground, idle the throttle and raise the nose a little. Then brake.</p>
         <p><b>Stall:</b> fly too slow and the wing stops lifting. A horn sounds. Push the nose down and add power.</p>
+        <p><b>Fuel:</b> the tanks empty as you fly. Stop on any runway and a truck fills them. You can turn this off in Settings.</p>
+        <p><b>Engine dead?</b> Lower the nose to keep your speed, turn to the nearest runway and use the flaps only when you are sure to reach it.</p>
         <p><b>Autopilot:</b> press Z. It holds your heading and height. Change them with the + and − buttons. NAV flies to your destination.</p>
       </div>
     </div>
@@ -415,10 +580,92 @@ body.lowq .sheet,body.lowq .mode{backdrop-filter:none;-webkit-backdrop-filter:no
   <div class="sheet small">
     <h2 id="resTitle">Result</h2>
     <div id="resBody"></div>
-    <div class="stack"><button id="resRetry" class="primary">Try again</button><button id="resFly">Keep flying</button><button id="resMenu">Main menu</button></div>
+    <div class="stack"><button id="resNext" class="primary" hidden>Next mission</button><button id="resRetry" class="primary">Try again</button><button id="resReplay">Watch replay</button><button id="resFly">Keep flying</button><button id="resMenu">Main menu</button></div>
   </div>
 </div>
 
+<script type="text/plain" id="careerData">
+# Missions, ranks and achievements. One file for both games: the web page and the Windows/Linux program read it.
+# rank;XP needed;name
+rank;0;Student pilot
+rank;300;Private pilot
+rank;900;Display pilot
+rank;1800;Commercial pilot
+rank;3200;First officer
+rank;5000;Captain
+rank;7500;Senior captain
+rank;11000;Chief pilot
+rank;16000;Legend of the skies
+# chapter;number;name;about
+chapter;1;Flight school;Learn to climb, turn, land and stay calm when the engine stops.
+chapter;2;Display pilot;Low, fast and tight: rings, races, sights and crates.
+chapter;3;Private jet;Higher and faster, by night, in storms and in snow.
+chapter;4;Airline captain;Sixty-four tonnes and a cabin full of people.
+# mission;id;chapter;title;kind;plane;airport;runway;destination;hour;weather;wind;goal;XP;points;text
+# kinds: climb (goal = feet above the airport), circuit (take off and land back here, goal = landing score), land (goal = landing score),
+#   route (fly to the destination and stop), rings (goal = seconds for three stars), race (goal = place), glide (start this many feet up with no engine, land),
+#   tour (points = name,lat,lon,feet above the ground; fly near each), drop (points = name,lat,lon; goal = metres for a good drop)
+mission;first-climb;1;First take-off;climb;trainer;LSMP;;;10;few;calm;1500;60;;Full power, pull gently at 55 knots and climb 1,500 feet above the airfield.
+mission;first-landing;1;First landing;land;trainer;LSMP;;;11;clear;calm;35;80;;You are lined up. Follow the two white and two red lights down and stop on the runway.
+mission;circuit;1;Round the pattern;circuit;trainer;LSMP;;;15;few;light;40;120;;Take off, fly a circle around the airfield and land back where you began.
+mission;bay-tour;1;Bridges of the bay;tour;trainer;KOAK;;;17.5;few;light;0;120;Bay Bridge,37.7983,-122.3778,900|Alcatraz,37.8270,-122.4230,900|Golden Gate Bridge,37.8199,-122.4783,900;A sunset flight from Oakland past the bridges and the island.
+mission;ring-school;1;Ring school;rings;trainer;NZQN;;;13;few;light;230;120;;Twelve rings between the mountains of Queenstown.
+mission;quiet-engine;1;The quiet engine;glide;trainer;LSMP;;;14;clear;light;3200;160;;The engine has stopped 3,200 feet above the airfield. Glide down and land.
+mission;alpine-rings;2;Alpine slalom;rings;aero;LOWI;;;9;few;light;185;160;;Twelve small rings over Innsbruck in the quickest plane.
+mission;neon-race;2;Desert race;race;aero;KLAS;;;19;clear;light;3;180;;Ten gates, three computer pilots and the last light over Las Vegas.
+mission;paris-low;2;Low over Paris;tour;aero;LFPB;;;10;scattered;light;0;160;Sacre-Coeur,48.8867,2.3431,700|Eiffel Tower,48.8584,2.2945,1300|Arc de Triomphe,48.8738,2.2950,700|Versailles,48.8049,2.1204,700;Four sights in one flight. Mind the tower.
+mission;lake-drop;2;Supplies for the valley;drop;trainer;NZQN;;;12;few;light;250;180;Kelvin Heights,-45.0440,168.6930|Lake Hayes,-44.9800,168.8130|Arrowtown,-44.9389,168.8350;Three villages need crates. Fly low and slow, and drop each one (X) close to its marker.
+mission;island-race;2;Island sprint;race;aero;TNCM;;;15;scattered;moderate;1;220;;Turquoise water, gusts and no mercy: come first.
+mission;inverted-show;2;Airfield display;rings;aero;LSMP;;;18.5;clear;calm;170;200;;Twelve rings in the evening sun. Press O for smoke.
+mission;jet-climb;3;Above the weather;climb;bizjet;LSGG;;;8;overcast;moderate;10000;160;;Take off into low cloud and climb out on top, 10,000 feet above Geneva.
+mission;lake-hop;3;Lake to lake;route;bizjet;LSZH;;LSGG;16;scattered;light;0;260;;Zurich to Geneva, over the middle of Switzerland. The autopilot (Z, then N) knows the way.
+mission;harbour-night;3;Harbour lights;land;bizjet;VHHH;;;21;few;light;45;200;;A night landing in Hong Kong, with only the lights to guide you.
+mission;storm-arrival;3;London in a storm;land;bizjet;EGLL;;;17;storm;gusty;35;240;;Thunder, rain and gusts on the way down to Heathrow.
+mission;arctic-snow;3;Arctic snowfall;land;bizjet;ENTC;;;11;snow;moderate;40;240;;Tromso lies north of the Arctic Circle. Find the runway in the snow.
+mission;aspen;3;Down into Aspen;land;bizjet;KASE;15;;15;few;light;45;240;;A high airfield at the end of a mountain valley. Thin air means a faster landing.
+mission;silent-jet;3;Both engines out;glide;bizjet;KDEN;;;12;few;light;9000;300;;Two dead engines and 9,000 feet over Denver. Every turn costs height.
+mission;first-airliner;4;The big one;climb;liner;KJFK;;;7;few;light;5000;200;;Lift sixty-four tonnes off a New York runway and climb 5,000 feet.
+mission;desert-dust;4;Desert dust;land;liner;OMDB;;;13;dust;strong;40;280;;Dubai is somewhere behind the dust. Trust the lights.
+mission;channel;4;Across the Channel;route;liner;EGLL;;LFPG;9;scattered;light;0;400;;London to Paris with passengers. Smooth turns, please.
+mission;golden-fog;4;Fog on the bay;land;liner;KSFO;;;7;fog;light;45;300;;San Francisco has vanished. Follow the slope and wait for the lights.
+mission;cliff-runway;4;The runway on stilts;land;liner;LPMA;;;16;scattered;gusty;45;320;;Madeira: a short runway above the sea, and a wind that never makes up its mind.
+mission;silent-giant;4;The silent giant;glide;liner;KLAS;;;17;clear;light;12000;450;;No engines, 12,000 feet, and Las Vegas below. Bring everybody down.
+mission;final-check;4;The final check;land;liner;VHHH;;;20.5;rain;strong;65;500;;Night, rain and a strong wind. Land it well and you are a captain.
+# award;ID;title;how
+award;FIRST_FLIGHT;First flight;Take off and get airborne.
+award;SMOOTH_LANDING;Smooth landing;Touch down gently, under 150 feet per minute.
+award;GREASER;Greaser;Touch down so softly you barely notice: under 60 feet per minute.
+award;ON_THE_LINE;On the line;Land within 3 metres of the runway centreline, past the threshold.
+award;NIGHT_LANDING;Night landing;Land at night.
+award;ALL_AIRCRAFT;Hangar full;Take off in every aircraft.
+award;LONG_HAUL;Long haul;Fly 100 kilometres in one flight.
+award;HIGH_FLYER;High flyer;Climb above 30,000 feet.
+award;AIRPORT_HOPPER;Airport hopper;Land at 5 different airports.
+award;PASSPORT;Passport stamps;Land in 5 different countries.
+award;FULL_MARKS;Full marks;Score 95 or more for a landing.
+award;STORM_PILOT;Storm pilot;Land in a thunderstorm.
+award;SNOW_BOOTS;Snow boots;Land while it is snowing.
+award;DEAD_STICK;Dead stick;Land with no engine running.
+award;UPSIDE_DOWN;Upside down;Fly upside down for 10 seconds.
+award;LOOPER;Looping;Fly a full loop.
+award;BARREL;Round and round;Roll all the way around three times in a row.
+award;TREETOPS;Treetops;Stay below 100 feet at over 100 knots for 20 seconds.
+award;NEARLY_MACH;Nearly supersonic;Reach Mach 0.80.
+award;BALLOONIST;Hello up there;Fly within 120 metres of a hot-air balloon.
+award;RING_MASTER;Ring master;Finish a rings course.
+award;RACE_WINNER;Race winner;Win a race.
+award;TOUR_GUIDE;Tour guide;Finish a sightseeing flight.
+award;SPECIAL_DELIVERY;Special delivery;Drop a crate within 40 metres of its marker.
+award;GRADUATE;Graduate;Finish every Flight school mission.
+award;FULL_LOGBOOK;Every page filled;Finish every mission.
+award;DAILY_PILOT;Daily pilot;Finish three daily challenges.
+award;CAPTAIN;Four stripes;Reach the rank of Captain.
+award;PHOTOGRAPHER;Photographer;Save a picture in photo mode.
+award;ENCORE;Encore;Watch a replay of your flight.
+# daily;runways;airports: the daily challenge picks from these (any plane, or long runways for the jets), the same in both games
+daily;any;KSFO,LOWI,NZQN,LSZH,VQPR,LPMA,TNCM,PHNL,KASE,BIKF,FACT,SBGL,CYVR,LSGG,YSSY,EGLC
+daily;long;KSFO,KJFK,EGLL,LFPG,EDDF,LSZH,LIRF,OMDB,WSSS,VHHH,RJTT,YSSY,PHNL,KLAS,CYVR,SBGL,SCEL,FACT,HECA,BIKF
+</script>
 <script type="text/plain" id="airportData">
 07FA;Ocean Reef Club Airport;Key Largo;US;25.3254;-80.2748;8;M;05,23,25.3207,-80.2792,940,880,70,,,P
 5A8;Aleknagik / New Airport;Aleknagik;US;59.2826;-158.618;66;M;15,33,59.28523,-158.61933,-535,292,60,,,G
@@ -5107,6 +5354,7 @@ const settings = Object.assign({
   units: 'avia', quality: DESKTOP ? 'high' : lowEnd ? 'low' : 'medium', look: 'photo',
   panel: innerWidth < 900 || IS_TOUCH ? 'compact' : 'classic', invert: 'yoke', autorudder: IS_TOUCH ? 'on' : 'off',
   crashes: 'on', mouse: 'off', padLayout: 'triggers', mapStyle: 'hybrid', scenery: 'on', mapGround: 'on', real3d: 'off', gkey: '', tilt: 'off', rate: '1', volume: 0.7,
+  fuel: 'on', failures: 'off', radio: 'on', voice: 'off', minimap: 'on', check: 'off', traffic: 'on', life: 'on',
 }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 
@@ -5312,6 +5560,8 @@ const Airports = (() => {
 // ===== Terrain: the real Earth, streamed as map tiles =====
 // Heights: AWS Terrain Tiles (terrarium PNG). Photos: Sentinel-2 cloudless by EOX. Both allow use from web pages.
 // If either cannot be reached (school filter, offline), the game paints the ground itself or makes up the land.
+// shared by the ground, the trees and the buildings: how much snow lies, the time for the waves, the light and the sky colour
+const GroundFx = { snow: { value: 0 }, time: { value: 0 }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 1, 1) }, sky: { value: new THREE.Color(0.5, 0.65, 0.85) }, lights: { value: 0 } };
 const Terrain = (() => {
   // Photos stop at zoom 14 (Sentinel-2 is 10 m data); finer tiles reuse their zoom-14 photo with finer heights.
   const N = 32, ROOT_Z = 6, DEM_MAX_Z = 14, IMG_MAX_Z = 14, DETAIL_Z = 18;
@@ -5326,41 +5576,84 @@ const Terrain = (() => {
   const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
   let anisotropy = 4;
 
-  // ---- fine grain on the ground close up: a repeating noise pattern that fades out with distance ----
+  // ---- textures of the ground close up ----
+  // One repeating picture with four patterns: R soft patches, G grass and leaves, B rock and gravel, A ripples of water.
+  // The photo says which one shows: green land gets grass, grey and brown land rock and soil, water its waves.
   const detail = { value: 1 };
   const detailTex = (() => {
-    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
-    const cx = c.getContext('2d'), im = cx.createImageData(S, S);
+    const S = 256, data = new Uint8Array(S * S * 4);
     const hash = (i, j, o) => { let h = (i * 374761393 + j * 668265263 + o * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     const sm = u => u * u * (3 - 2 * u);
-    const val = new Float32Array(S * S); let lo = 1e9, hi = -1e9;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      let v = 0, amp = 1;
-      for (let o = 0; o < 5; o++) { // periodic, so the pattern repeats without seams
-        const per = 4 << o, fx = x / S * per, fy = y / S * per, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), w = sm(fy - j);
-        const a = hash(i % per, j % per, o), b = hash((i + 1) % per, j % per, o), c2 = hash(i % per, (j + 1) % per, o), d = hash((i + 1) % per, (j + 1) % per, o);
-        v += amp * lerp(lerp(a, b, u), lerp(c2, d, u), w); amp *= 0.6;
-      }
-      val[y * S + x] = v; lo = Math.min(lo, v); hi = Math.max(hi, v);
-    }
-    for (let k = 0; k < S * S; k++) { const g = Math.round((val[k] - lo) / (hi - lo) * 255); im.data[k * 4] = im.data[k * 4 + 1] = im.data[k * 4 + 2] = g; im.data[k * 4 + 3] = 255; }
-    cx.putImageData(im, 0, 0);
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const cell = (x, y, px, py, o) => { // periodic, so the pattern repeats without seams
+      const fx = x / S * px, fy = y / S * py, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), w = sm(fy - j);
+      return lerp(lerp(hash(i % px, j % py, o), hash((i + 1) % px, j % py, o), u), lerp(hash(i % px, (j + 1) % py, o), hash((i + 1) % px, (j + 1) % py, o), u), w);
+    };
+    const layer = (ch, f) => {
+      const val = new Float32Array(S * S); let lo = 1e9, hi = -1e9;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = f(x, y); val[y * S + x] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      for (let k = 0; k < S * S; k++) data[k * 4 + ch] = Math.round((val[k] - lo) / (hi - lo) * 255);
+    };
+    const oct = (x, y, p0, n, k, o0) => { let v = 0, amp = 1; for (let o = 0; o < n; o++) { v += amp * cell(x, y, p0 << o, p0 << o, o0 + o); amp *= k; } return v; };
+    layer(0, (x, y) => oct(x, y, 4, 5, 0.6, 0));
+    layer(1, (x, y) => oct(x, y, 8, 3, 0.7, 10) * 0.5 + cell(x, y, 128, 32, 14) * 0.9 + cell(x, y, 32, 128, 15) * 0.6 + cell(x, y, 128, 128, 16) * 0.5); // blades both ways
+    layer(2, (x, y) => { let v = 0, amp = 1; for (let o = 0; o < 5; o++) { v += amp * (1 - Math.abs(cell(x, y, 6 << o, 6 << o, 20 + o) * 2 - 1)); amp *= 0.62; } return v; }); // ridges and cracks
+    layer(3, (x, y) => oct(x, y, 8, 4, 0.55, 30));
+    const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
     return t;
   })();
+  GroundFx.detail = { value: detailTex };
   function withDetail(mat) {
     mat.onBeforeCompile = sh => {
-      sh.uniforms.detailMap = { value: detailTex }; sh.uniforms.detailK = detail;
+      Object.assign(sh.uniforms, { detailMap: { value: detailTex }, detailK: detail, snowK: GroundFx.snow, wTime: GroundFx.time, sunW: GroundFx.sun, sunC: GroundFx.sunC, skyC: GroundFx.sky });
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 duv;\nvarying vec2 vDuv;\nvarying float vDDist;')
+        .replace('#include <common>', '#include <common>\nattribute vec3 duv;\nvarying vec3 vDuv;\nvarying float vDDist;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n  vDuv = duv; vDDist = -mvPosition.z;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nuniform float detailK;\nvarying vec2 vDuv;\nvarying float vDDist;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nuniform float detailK, snowK, wTime;\nuniform vec3 sunW, sunC, skyC;\nvarying vec3 vDuv;\nvarying float vDDist;')
         .replace('#include <map_fragment>', `#include <map_fragment>
+  float wet = smoothstep(0.55, 0.95, vDuv.z);
   { float f = (1.0 - smoothstep(600.0, 4500.0, vDDist)) * detailK;
-    if (f > 0.004) diffuseColor.rgb *= mix(1.0, 0.7 + texture2D(detailMap, vDuv).r * 0.6, f); }`);
+    vec2 d0 = vDuv.xy;
+    if (f > 0.004) {
+      vec4 a = texture2D(detailMap, d0);
+      diffuseColor.rgb *= mix(1.0, 0.7 + a.r * 0.6, f * (1.0 - wet));
+      float n = (1.0 - smoothstep(80.0, 900.0, vDDist)) * detailK * (1.0 - wet);
+      if (n > 0.01) {
+        vec3 c = diffuseColor.rgb; float green = smoothstep(-0.004, 0.02, c.g - max(c.r, c.b));
+        vec4 b = texture2D(detailMap, d0 * 7.3 + 0.37), e = texture2D(detailMap, d0 * 41.0 + a.rg * 0.2);
+        float near = 1.0 - smoothstep(25.0, 220.0, vDDist);
+        float g = mix(b.b, b.g, green) * 0.5 + mix(mix(b.b, b.g, green), mix(e.b, e.g, green), near) * 0.5;
+        diffuseColor.rgb *= mix(1.0, 0.5 + g * 1.05, n * 0.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(1.06, 1.0, 0.9), vec3(0.92, 1.08, 0.78), green), n * b.r);
+      }
+    }
+    if (snowK > 0.001) {
+      float up = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), pat = texture2D(detailMap, d0 * 0.61).r * 0.6 + texture2D(detailMap, d0 * 5.1).b * 0.4;
+      float s = snowK * (1.0 - wet) * smoothstep(0.42, 0.75, up + (pat - 0.5) * 0.5);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.83, 0.9) * (0.86 + 0.2 * pat), s * 0.92);
+    } }`)
+        .replace('#include <opaque_fragment>', `
+  if (wet > 0.01) { // waves: the sky in the water, and glitter towards the sun
+    vec3 E = (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz, U = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, Sz = (viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
+    vec3 V = normalize(vViewPosition); vec2 w0 = vDuv.xy;
+    float far = smoothstep(300.0, 9000.0, vDDist);
+    // four sizes of wave, each turned differently so that no pattern repeats, and the small ones fade out first
+    const mat2 T1 = mat2(0.8, 0.6, -0.6, 0.8), T2 = mat2(0.28, -0.96, 0.96, 0.28);
+    vec2 r0 = texture2D(detailMap, T2 * w0 * 0.083 + wTime * 0.0004).ra - 0.5, r2 = texture2D(detailMap, T1 * w0 * 0.61 - vec2(wTime * 0.003, -wTime * 0.004)).ar - 0.5;
+    vec2 r1 = texture2D(detailMap, T2 * w0 * 4.3 + vec2(wTime * 0.021, wTime * 0.013)).ra - 0.5, r3 = texture2D(detailMap, w0 * 23.0 + vec2(-wTime * 0.05, wTime * 0.08)).ra - 0.5;
+    vec2 sl = r0 * 0.22 + r2 * 0.3 * (1.0 - smoothstep(1200.0, 9000.0, vDDist)) + r1 * 0.34 * (1.0 - smoothstep(250.0, 2200.0, vDDist)) + r3 * 0.35 * (1.0 - smoothstep(60.0, 500.0, vDDist));
+    vec3 Nw = normalize(U + E * sl.x + Sz * sl.y), Ls = normalize((viewMatrix * vec4(sunW, 0.0)).xyz);
+    float fr = 0.03 + 0.97 * pow(1.0 - max(dot(Nw, V), 0.0), 5.0), nh = max(dot(Nw, normalize(V + Ls)), 0.0);
+    vec3 sea = outgoingLight * (0.8 + sl.x * 0.5);
+    sea = mix(sea, skyC, clamp(fr, 0.0, 0.75));
+    sea += sunC * (pow(nh, mix(420.0, 90.0, far)) * mix(1.6, 0.55, far) + pow(nh, 40.0) * 0.06) * step(0.0, sunW.y);
+    sea += vec3(0.5, 0.55, 0.6) * smoothstep(0.36, 0.55, r2.x + r1.y * 0.7 + r0.x * 0.4) * (1.0 - smoothstep(200.0, 3500.0, vDDist)) * 0.12 * detailK * dot(sunC, vec3(0.33));
+    outgoingLight = mix(outgoingLight, sea, wet);
+  }
+#include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'terrain-detail';
+    mat.customProgramCacheKey = () => 'terrain-detail-2';
     return mat;
   }
   const paintedMat = withDetail(new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -5525,7 +5818,7 @@ const Terrain = (() => {
     const B = Geo.basis(t.clat, t.clon), C = t.cE;
     const skirt = Math.max(25, t.size / N * 0.35);
     const nv = V * V + 4 * V;
-    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), duv = new Float32Array(nv * 2);
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), duv = new Float32Array(nv * 3);
     // a tile finer than the photos uses its part of the zoom-14 photo
     const dzI = Math.max(0, t.z - IMG_MAX_Z), sc = 1 / (1 << dzI), ax = t.x - ((t.x >> dzI) << dzI), ay = t.y - ((t.y >> dzI) << dzI);
     // the grain pattern repeats once per zoom-18 tile, the same on every tile, so it has no seams
@@ -5541,7 +5834,7 @@ const Terrain = (() => {
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const k = j * V + i; put(k, lats[j], lons[i], H[k]);
       uv[k * 2] = (ax + i / N) * sc; uv[k * 2 + 1] = 1 - (ay + j / N) * sc;
-      duv[k * 2] = dox + i / N * ds; duv[k * 2 + 1] = doy + j / N * ds;
+      duv[k * 3] = dox + i / N * ds; duv[k * 3 + 1] = doy + j / N * ds; duv[k * 3 + 2] = W[k];
     }
     // normals from neighbours
     const p = (i, j) => { i = clamp(i, 0, N); j = clamp(j, 0, N); return (j * V + i) * 3; };
@@ -5568,7 +5861,7 @@ const Terrain = (() => {
       for (const k of e) {
         const i = k % V, j = (k / V) | 0;
         put(sk, lats[j], lons[i], H[k] - skirt);
-        uv[sk * 2] = uv[k * 2]; uv[sk * 2 + 1] = uv[k * 2 + 1]; duv[sk * 2] = duv[k * 2]; duv[sk * 2 + 1] = duv[k * 2 + 1];
+        uv[sk * 2] = uv[k * 2]; uv[sk * 2 + 1] = uv[k * 2 + 1]; for (let c = 0; c < 3; c++) duv[sk * 3 + c] = duv[k * 3 + c];
         for (let c = 0; c < 3; c++) { col[sk * 3 + c] = col[k * 3 + c]; nor[sk * 3 + c] = nor[k * 3 + c]; }
         sk++;
       }
@@ -5587,7 +5880,7 @@ const Terrain = (() => {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geo.setAttribute('duv', new THREE.BufferAttribute(duv, 2));
+    geo.setAttribute('duv', new THREE.BufferAttribute(duv, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(idx);
     geo.computeBoundingSphere();
@@ -5702,7 +5995,42 @@ const Terrain = (() => {
     const conifer = new THREE.ConeGeometry(0.5, 1, 6, 1, true); conifer.translate(0, 0.5, 0);
     const broadleaf = new THREE.OctahedronGeometry(0.5, 0); broadleaf.scale(1, 0.75, 1); broadleaf.translate(0, 0.62, 0);
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); box.setIndex([...box.index.array.slice(0, 18), ...box.index.array.slice(24)]); box.clearGroups(); // no floor: never seen
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    // leaves and needles: light and dark clumps, darker near the ground, snow on top. Houses: brick or plaster, windows, a tiled roof
+    const objMat = (kind, code) => {
+      const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      m.onBeforeCompile = sh => {
+        sh.uniforms.snowK = GroundFx.snow; sh.uniforms.lightsOn = GroundFx.lights;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL, vSc, vUp;\nvarying float vId;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vL = position; vUp = normal; vSc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vId = fract(instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071);');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float snowK, lightsOn; varying vec3 vL, vSc, vUp; varying float vId; float winOn = 0.0;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+          .replace('#include <color_fragment>', '#include <color_fragment>\n' + code)
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.74, 0.42) * winOn * lightsOn * 0.6;');
+      };
+      m.customProgramCacheKey = () => 'scenery-' + kind;
+      return m;
+    };
+    const mat = objMat('tree', `
+  { vec3 q = vL * vSc; float a = atan(vL.z, vL.x) * 5.0;
+    float c1 = h2(floor(vec2(a + vId * 9.0, q.y * 1.1))), c2 = h2(floor(vec2(a * 2.3, q.y * 2.7)) + 3.7), n = c1 * 0.6 + c2 * 0.4;
+    diffuseColor.rgb *= (0.55 + n * 0.8) * (0.62 + 0.55 * clamp(vL.y, 0.0, 1.0)) * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), vId);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.92), snowK * step(0.35, n) * 0.75); }`);
+    const houseMat = objMat('house', `
+  { vec3 q = vL * vSc; bool roof = vUp.y > 0.5;
+    if (roof) {
+      vec2 t = vec2(q.x / 0.35, q.z / 0.45); float row = floor(t.y), tile = h2(vec2(floor(t.x + mod(row, 2.0) * 0.5), row)), edge = smoothstep(0.0, 0.18, fract(t.y));
+      vec3 rc = vId < 0.6 ? vec3(0.34, 0.12, 0.07) : vId < 0.85 ? vec3(0.12, 0.125, 0.14) : vec3(0.2, 0.17, 0.13);
+      diffuseColor.rgb = mix(rc * (0.75 + 0.45 * tile) * (0.65 + 0.35 * edge), vec3(0.82, 0.86, 0.92), snowK * 0.95);
+    } else {
+      vec2 w = vec2(abs(vUp.x) > 0.5 ? q.z : q.x, q.y), br = vec2(w.x / 0.5, w.y / 0.25); br.x += mod(floor(br.y), 2.0) * 0.5;
+      vec2 fb = fract(br), fw = fwidth(br); float mortar = max(smoothstep(0.9, 0.96, fb.x), smoothstep(0.8, 0.92, fb.y)) * (1.0 - smoothstep(0.3, 0.9, max(fw.x, fw.y)));
+      if (vId < 0.45) diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.95, 0.62, 0.48) * (0.8 + 0.35 * h2(floor(br))), vec3(0.5, 0.47, 0.42), mortar * 0.7);
+      vec2 c = w / vec2(3.1, 2.9), f = fract(c), id = floor(c);
+      float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.78), frame = step(0.26, f.x) * step(f.x, 0.74) * step(0.26, f.y) * step(f.y, 0.82);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75), frame * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.07, 0.1) * (1.0 + h2(id)), win);
+      winOn = win * step(0.55, h2(id + vId * 31.0));
+    } }`);
     let radius = 2000, density = 0.8, cap = 20000, budgetAt = 0;
     const G = 64; // blocks across a photo: about 30 m each
     function quality(q) {
@@ -5767,9 +6095,9 @@ const Terrain = (() => {
       }
       for (const list of [trees, houses]) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
       const meshes = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v = new THREE.Vector3(), sv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-      const make = (geo, list, shape) => {
+      const make = (geo, list, shape, mt = mat) => {
         if (!list.length) return;
-        const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+        const mesh = new THREE.InstancedMesh(geo, mt, list.length);
         list.forEach((it, i) => {
           shape(it, sv, col);
           q4.setFromAxisAngle(up, it.k * Math.PI * 2);
@@ -5786,7 +6114,7 @@ const Terrain = (() => {
         s.set(9 + it.k * 14, tall * (0.6 + ((it.k * 7.3) % 1) * 0.9), 9 + ((it.k * 3.7) % 1) * 12);
         const gr = 0.55 + ((it.k * 5.1) % 1) * 0.35;
         c.setRGB(lerp(it.r / 255 * 1.3, gr, 0.6), lerp(it.g / 255 * 1.3, gr * 0.97, 0.6), lerp(it.b / 255 * 1.3, gr * 0.92, 0.6), THREE.SRGBColorSpace);
-      });
+      }, houseMat);
       return meshes;
     }
     function update(lat, lon, agl) {
@@ -6240,16 +6568,16 @@ const OSM = (() => {
   // ---- real 3D buildings: the map's outlines raised to their mapped heights ----
   const root = new THREE.Group(); root.name = 'map buildings';
   // walls get windows (a grid of floors and bays drawn by the graphics card, lit at night); roofs stay plain
-  const lightsOn = { value: 0 };
+  const lightsOn = GroundFx.lights;
   const bMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   bMat.onBeforeCompile = sh => {
-    sh.uniforms.lightsOn = lightsOn;
+    sh.uniforms.lightsOn = lightsOn; sh.uniforms.snowK = GroundFx.snow;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 fac;\nvarying vec4 vFac;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFac = fac;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float lightsOn;
+uniform float lightsOn, snowK;
 varying vec4 vFac;
 float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // windows from a to b in each cell, averaged over the pixel's footprint w: sharp near, stripes further, a tint far away
@@ -6272,10 +6600,17 @@ float wPulse(float x, float w, float a, float b) { return (wInt(x + 0.5 * w, a, 
     float on = step(0.7, wHash(id * 1.37 + vFac.w + 3.1)), warm = wHash(id + vFac.w * 1.7);
     winLight = mix(vec3(0.72, 0.78, 1.0), vec3(1.0, 0.72, 0.4), step(0.3, warm)) * (0.55 + 0.45 * warm);
     winLit = m * mix(0.12, on, smoothstep(0.1, 0.9, near)) * lightsOn * 0.6;
-  }`)
+    // brick, plaster or panels between the windows, and streaks of dirt under them
+    vec2 br = st < 2.5 ? vFac.xy / vec2(0.5, 0.25) : vFac.xy / vec2(1.5, 1.2); br.x += st < 2.5 ? mod(floor(br.y), 2.0) * 0.5 : 0.0;
+    vec2 bw = fwidth(br); float sharp = 1.0 - smoothstep(0.25, 0.8, max(bw.x, bw.y)), line = max(smoothstep(0.9, 0.97, fract(br.x)), smoothstep(0.84, 0.94, fract(br.y)));
+    float grain = wHash(floor(br) + vFac.w);
+    diffuseColor.rgb *= 1.0 - (1.0 - m) * sharp * (st < 2.5 ? 0.22 * grain + 0.2 * line : 0.08 * grain + 0.28 * line);
+    diffuseColor.rgb *= 1.0 - 0.16 * near * (1.0 - m) * wHash(vec2(floor(vFac.x * 2.5), id.y)) * smoothstep(0.1, 0.9, 1.0 - f.y);
+    diffuseColor.rgb *= 0.78 + 0.22 * smoothstep(0.0, 5.0, vFac.y); // darker by the street
+  } else diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.92), snowK * 0.92);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight * winLit;');
   };
-  bMat.customProgramCacheKey = () => 'map-buildings';
+  bMat.customProgramCacheKey = () => 'map-buildings-2';
   const bCells = new Map();
   let bJob = null, bRadius = 2800, bBudget = 450e3;
   const C3 = list => list.map(h => new THREE.Color(h));
@@ -6708,6 +7043,8 @@ const WEATHER = {
   overcast: { cover: 0.35, vis: 30e3, layer: true, base: 900, thick: 600, rain: 0, turb: 0.25, gray: 0.55 },
   rain: { cover: 0.4, vis: 9e3, layer: true, base: 700, thick: 900, rain: 1, turb: 0.45, gray: 0.7 },
   storm: { cover: 0.7, vis: 5e3, layer: true, base: 600, thick: 2500, rain: 2, turb: 1.1, gray: 0.85 },
+  snow: { cover: 0.4, vis: 4.5e3, layer: true, base: 750, thick: 900, rain: 0, snow: 1, turb: 0.25, gray: 0.72 },
+  dust: { cover: 0, vis: 2.6e3, layer: false, base: 1800, thick: 400, rain: 0, turb: 0.6, gray: 0.35, tint: [0.62, 0.40, 0.19] },
   fog: { cover: 0, vis: 1.4e3, layer: false, base: 1500, thick: 300, rain: 0, turb: 0.02, gray: 0.45, fogTop: 350 },
 };
 const WINDS = { calm: [0, 0], light: [4, 0.1], moderate: [9, 0.25], strong: [15, 0.45], gusty: [14, 1] };
@@ -6781,12 +7118,44 @@ function layerTexture() {
 }
 const layer = new THREE.Mesh(new THREE.CircleGeometry(70000, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: layerTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true }));
 layer.visible = false; scene.add(layer);
-// rain streaks around the camera
-const RAIN_N = 2200;
+// rain and snow round the camera: each drop stays where it is in the air and falls, so flying fast makes streaks that come at you
+const RAIN_N = 2600, FALL_BOX = 70;
 const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_N * 6), 3));
 const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaabbcc, transparent: true, opacity: 0.35, fog: false }));
 rain.frustumCulled = false; rain.visible = false; scene.add(rain);
-const rainDrops = new Float32Array(RAIN_N * 3).map(() => (Math.random() * 2 - 1) * 40);
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_N * 3), 3));
+const snowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const flakes = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: snowTex, color: 0xffffff, size: 0.16, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+flakes.frustumCulled = false; flakes.visible = false; scene.add(flakes);
+const rainDrops = new Float32Array(RAIN_N * 3).map(() => Math.random() * FALL_BOX);
+const fallen = new THREE.Vector3(), camLast = new THREE.Vector3(), camVel = new THREE.Vector3();
+function updateFalling(dt, cp, W, day) {
+  const wet = W.rain > 0, on = (wet || W.snow > 0) && camGeoAlt < Env.cloudBase;
+  rain.visible = on && wet; flakes.visible = on && !wet;
+  if (dt > 0) { camVel.copy(cp).sub(camLast).divideScalar(dt); if (camVel.lengthSq() > 4e5) camVel.set(0, 0, 0); }
+  camLast.copy(cp);
+  if (!on) return;
+  fallen.x += Env.wind.x * dt; fallen.y -= (wet ? 9 : 1.6) * dt; fallen.z += Env.wind.z * dt;
+  const wrap = (v, c) => { const x = (v - c) % FALL_BOX; return c - FALL_BOX / 2 + (x < 0 ? x + FALL_BOX : x); };
+  if (wet) {
+    const a = rainGeo.attributes.position.array, k = 0.016 + 0.006 * W.rain;
+    const dx = (Env.wind.x - camVel.x) * k, dy = (-9 - camVel.y) * k, dz = (Env.wind.z - camVel.z) * k;
+    for (let i = 0; i < RAIN_N; i++) {
+      const x = wrap(rainDrops[i * 3] + fallen.x, cp.x), y = wrap(rainDrops[i * 3 + 1] + fallen.y, cp.y), z = wrap(rainDrops[i * 3 + 2] + fallen.z, cp.z);
+      a[i * 6] = x; a[i * 6 + 1] = y; a[i * 6 + 2] = z; a[i * 6 + 3] = x - dx; a[i * 6 + 4] = y - dy; a[i * 6 + 5] = z - dz;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+    rain.material.opacity = (0.16 + 0.1 * W.rain) * (0.35 + 0.65 * day);
+  } else {
+    const a = snowGeo.attributes.position.array, t = performance.now() / 1000;
+    for (let i = 0; i < RAIN_N; i++) {
+      a[i * 3] = wrap(rainDrops[i * 3] + fallen.x + Math.sin(t * 0.9 + i) * 0.7, cp.x); a[i * 3 + 1] = wrap(rainDrops[i * 3 + 1] + fallen.y, cp.y); a[i * 3 + 2] = wrap(rainDrops[i * 3 + 2] + fallen.z + Math.cos(t * 0.7 + i * 1.7) * 0.7, cp.z);
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+    flakes.material.opacity = 0.35 + 0.55 * day;
+  }
+}
+let camGeoAlt = 0;
 
 function setWeather(name, windName, rng = Math.random) {
   Env.weather = name in WEATHER ? name : 'clear'; Env.W = WEATHER[Env.weather];
@@ -6796,7 +7165,24 @@ function setWeather(name, windName, rng = Math.random) {
   Env.cloudBase = Env.baseElev + Env.W.base;
   makeClouds(rng);
   layer.visible = Env.W.layer;
+  GroundFx.snow.value = Env.W.snow ? 1 : 0; Env.live = null;
 }
+// the weather at a place right now, from the Norwegian weather service (open data, CC BY 4.0). Gives null when it cannot be reached
+const LiveWeather = {
+  cache: new Map(),
+  async get(lat, lon) {
+    const key = lat.toFixed(2) + ',' + lon.toFixed(2), had = this.cache.get(key); if (had && Date.now() - had.at < 18e5) return had.w;
+    try {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 6000);
+      const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`, { signal: stop.signal }); clearTimeout(timer);
+      if (!r.ok) return null;
+      const s = (await r.json()).properties.timeseries[0].data, i = s.instant.details, code = ((s.next_1_hours || s.next_6_hours || {}).summary || {}).symbol_code || '', c = i.cloud_area_fraction || 0;
+      const weather = /thunder/.test(code) ? 'storm' : /snow|sleet/.test(code) ? 'snow' : /rain/.test(code) ? 'rain' : /fog/.test(code) ? 'fog' : c < 12 ? 'clear' : c < 40 ? 'few' : c < 82 ? 'scattered' : 'overcast';
+      const ws = i.wind_speed || 0, w = { weather, wind: ws < 1.5 ? 'calm' : ws < 6 ? 'light' : ws < 12 ? 'moderate' : 'strong', speed: ws, dir: i.wind_from_direction || 0, temp: i.air_temperature };
+      this.cache.set(key, { at: Date.now(), w }); return w;
+    } catch { return null; }
+  },
+};
 Events.on('rebase', xf => { for (const g of clouds.children) xf.point(g.position); });
 
 // ---- sun glare: a bright bloom and a chain of soft rings across the view when you look towards the sun ----
@@ -6837,7 +7223,8 @@ let flashTimer = 5;
 function updateEnv(dt, camAlt, groundAlt) {
   Env.time = (Env.time + dt / 3600 + 24) % 24;
   updateSun(Frame.lat);
-  const W = Env.W, el = Env.sunEl;
+  const W = Env.W, el = Env.sunEl, wf = Env.windDir * DEG;
+  Env.wind.set(-Math.sin(wf) * Env.windSpeed, 0, Math.cos(wf) * Env.windSpeed); // the clouds, rain and snow drift with the wind
   skyColors(el, skyMat.uniforms.zenith.value, skyMat.uniforms.horizon.value, skyMat.uniforms.sunColor.value);
   // clouds grey the sky; above the layer it is clear again
   const above = W.layer && camAlt > Env.cloudBase + W.thick * 0.6;
@@ -6846,6 +7233,10 @@ function updateEnv(dt, camAlt, groundAlt) {
   tmpC.setRGB(0.5, 0.52, 0.55).multiplyScalar(clamp((el + 8) / 30, 0.05, 1));
   skyMat.uniforms.zenith.value.lerp(tmpC, gray * 0.8).multiplyScalar(dim);
   skyMat.uniforms.horizon.value.lerp(tmpC, gray * 0.7).multiplyScalar(dim);
+  if (W.tint && !above) { // blowing dust colours the light
+    const k = (1 - smooth(300, 2600, camAlt - groundAlt)) * 0.85, lit = clamp((el + 8) / 30, 0.04, 1);
+    tmpC.setRGB(...W.tint).multiplyScalar(lit); skyMat.uniforms.horizon.value.lerp(tmpC, k); skyMat.uniforms.zenith.value.lerp(tmpC, k * 0.8);
+  }
   skyMat.uniforms.cover.value = above ? 0 : W.layer ? 0.9 : W.cover * 0.3;
   skyMat.uniforms.sunDir.value.copy(Env.sunDir);
   skyMat.uniforms.moonDir.value.set(-Env.sunDir.x + 0.28, -Env.sunDir.y * 0.9 + 0.12, -Env.sunDir.z + 0.2).normalize();
@@ -6899,20 +7290,10 @@ function updateEnv(dt, camAlt, groundAlt) {
     if (g.position.x - cp.x > CLOUD_SPAN) g.position.x -= 2 * CLOUD_SPAN; else if (cp.x - g.position.x > CLOUD_SPAN) g.position.x += 2 * CLOUD_SPAN;
     if (g.position.z - cp.z > CLOUD_SPAN) g.position.z -= 2 * CLOUD_SPAN; else if (cp.z - g.position.z > CLOUD_SPAN) g.position.z += 2 * CLOUD_SPAN;
   }
-  // rain
   Env.raining = W.rain > 0 && camAlt < Env.cloudBase;
-  rain.visible = Env.raining;
-  if (rain.visible) {
-    const a = rainGeo.attributes.position.array, fall = 9 * dt, len = 1.2 + W.rain * 0.6;
-    for (let i = 0; i < RAIN_N; i++) {
-      let y = rainDrops[i * 3 + 1] - fall; if (y < -40) y += 80; rainDrops[i * 3 + 1] = y;
-      const x = rainDrops[i * 3], z = rainDrops[i * 3 + 2];
-      a[i * 6] = cp.x + x; a[i * 6 + 1] = cp.y + y; a[i * 6 + 2] = cp.z + z;
-      a[i * 6 + 3] = cp.x + x + Env.wind.x * 0.05; a[i * 6 + 4] = cp.y + y + len; a[i * 6 + 5] = cp.z + z + Env.wind.z * 0.05;
-    }
-    rainGeo.attributes.position.needsUpdate = true;
-    rain.material.opacity = 0.18 + 0.1 * W.rain;
-  }
+  camGeoAlt = camAlt; updateFalling(dt, cp, W, day);
+  GroundFx.time.value = (GroundFx.time.value + dt) % 3600; GroundFx.sun.value.copy(Env.sunDir);
+  GroundFx.sunC.value.copy(sunLight.color).multiplyScalar(sunLight.intensity * 0.8); GroundFx.sky.value.copy(skyMat.uniforms.zenith.value).lerp(skyMat.uniforms.horizon.value, 0.45);
   sky.position.copy(cp);
   Flare.update(dt, el, 1 - skyMat.uniforms.cover.value);
 }
@@ -6936,6 +7317,7 @@ function windAt(alt, agl, t, out = windTmp) {
 
 // ---- 05-airports3d.js ----
 // ===== Airports in 3D: runways, markings, lights, PAPI =====
+const PlaneGlow = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); };
 const AirportScene = (() => {
   const active = new Map();
   function canvasTex(w, h, draw, repeat = false) {
@@ -6944,14 +7326,6 @@ const AirportScene = (() => {
     if (repeat) { t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping; }
     return t;
   }
-  // asphalt with edge lines and centre-line dashes, 60 m of runway per repeat
-  const asphalt = canvasTex(128, 512, (g, w, h) => {
-    g.fillStyle = '#45484b'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3000; i++) { const v = 55 + Math.random() * 30; g.fillStyle = `rgb(${v},${v + 2},${v + 4})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-    g.fillStyle = 'rgba(30,30,30,.5)'; g.fillRect(w * 0.42, 0, w * 0.16, h); // tyre marks
-    g.fillStyle = '#e8e8e8'; g.fillRect(3, 0, 3, h); g.fillRect(w - 6, 0, 3, h);
-    g.fillRect(w / 2 - 2, h * 0.5, 4, h * 0.5);
-  }, true);
   const grass = canvasTex(128, 512, (g, w, h) => {
     g.fillStyle = '#5d7a3a'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 2500; i++) { g.fillStyle = Math.random() < .5 ? '#6b8a43' : '#4f6a30'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
@@ -6978,12 +7352,42 @@ const AirportScene = (() => {
     numCache.set(id, t);
     return t;
   }
-  const matAsphalt = new THREE.MeshLambertMaterial({ map: asphalt, side: THREE.DoubleSide });
-  const matGrass = new THREE.MeshLambertMaterial({ map: grass, side: THREE.DoubleSide });
+  // the surface is worked out in metres (rm: across, along, length, half width), so it is sharp from any height:
+  // grain, paving seams, repairs, cracks, tyre marks where planes touch down, worn paint, and snow blown to the sides
+  function surface(mat, key, code) {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.detailMap = GroundFx.detail; sh.uniforms.snowK = GroundFx.snow;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 rm; varying vec4 vR; varying float vRD;').replace('#include <project_vertex>', '#include <project_vertex>\n  vR = rm; vRD = -mvPosition.z;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D detailMap; uniform float snowK; varying vec4 vR; varying float vRD;\nfloat rh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + code);
+    };
+    mat.customProgramCacheKey = () => key; return mat;
+  }
+  const matAsphalt = surface(new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), 'runway-asphalt', `
+  { float x = vR.x, a = vR.y, hw = vR.w, d = min(a, vR.z - a), near = 1.0 - smoothstep(60.0, 500.0, vRD); vec2 m = vec2(x, a), fw = max(fwidth(m), vec2(0.001));
+    vec3 n1 = texture2D(detailMap, m / 61.0).rgb, n2 = texture2D(detailMap, m / 13.7).rgb, n3 = texture2D(detailMap, m / 2.3).rgb;
+    float g = 0.105 * (0.72 + 0.56 * n1.r) * (0.86 + 0.28 * n2.r) * mix(1.0, 0.72 + 0.56 * n3.b, near);
+    vec2 slab = floor(vec2(x / 7.5 + 0.5, a / 37.0)); float r = rh(slab + floor(vR.z)); g *= r > 0.93 ? 0.62 : 0.94 + r * 0.1;
+    float seam = abs(fract(x / 7.5) - 0.5) * 7.5; g *= 1.0 - 0.45 * (1.0 - smoothstep(0.05, 0.05 + fw.x * 1.5 + 0.05, abs(seam - 3.75))) * (1.0 - smoothstep(0.4, 2.0, fw.x));
+    g *= 1.0 - 0.5 * near * smoothstep(0.8, 0.93, n2.b);
+    float tdz = smoothstep(80.0, 260.0, d) * (1.0 - smoothstep(420.0, 950.0, d)), wheel = exp(-pow((abs(x) - 3.4) / 1.7, 2.0)) + 0.35 * exp(-pow(x / 6.0, 2.0)), streak = texture2D(detailMap, vec2(x / 5.0, a / 210.0)).r;
+    g *= 1.0 - clamp((tdz * 0.75 + 0.14) * wheel * (0.45 + 0.8 * streak), 0.0, 0.8);
+    vec3 col = vec3(g, g * 1.01, g * 1.03);
+    float edge = 1.0 - smoothstep(0.45, 0.45 + fw.x, abs(abs(x) - (hw - 1.1))), dash = (1.0 - smoothstep(0.45, 0.45 + fw.x, abs(x))) * step(fract(a / 60.0), 0.5) * step(95.0, d);
+    float wear = 0.55 + 0.45 * smoothstep(0.25, 0.6, n2.r * 0.6 + n3.g * 0.5);
+    col = mix(col, vec3(0.74, 0.74, 0.7), max(edge, dash) * mix(1.0, wear, near) * (1.0 - 0.45 * tdz * wheel));
+    float drift = smoothstep(hw * 0.45, hw * 0.95, abs(x) + (n1.r - 0.5) * hw * 0.9) * 0.85 + 0.3 * smoothstep(0.55, 0.8, n2.r);
+    diffuseColor.rgb = mix(col, vec3(0.78, 0.82, 0.9), clamp(snowK * drift, 0.0, 0.92)); }`);
+  const matGrass = surface(new THREE.MeshLambertMaterial({ map: grass, side: THREE.DoubleSide }), 'runway-grass', `
+  { vec3 n1 = texture2D(detailMap, vR.xy / 47.0).rgb, n3 = texture2D(detailMap, vR.xy / 3.1).rgb;
+    diffuseColor.rgb *= (0.75 + 0.5 * n1.r) * mix(1.0, 0.6 + 0.8 * n3.g, 1.0 - smoothstep(60.0, 500.0, vRD));
+    float mown = step(0.5, fract(vR.y / 24.0)); diffuseColor.rgb *= 0.95 + 0.1 * mown;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.9), snowK * (0.7 + 0.25 * n1.r)); }`);
   const matEnds = new THREE.MeshLambertMaterial({ map: ends, transparent: true, side: THREE.DoubleSide, depthWrite: false });
   const lightMat = new THREE.PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, fog: false });
   const papiMat = new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, fog: false });
-  const shared = new Set([matAsphalt, matGrass, matEnds, lightMat, papiMat]);
+  const flashMat = new THREE.PointsMaterial({ size: 10, sizeAttenuation: false, color: 0xffffff, map: PlaneGlow(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const shared = new Set([matAsphalt, matGrass, matEnds, lightMat, papiMat, flashMat]);
 
   // a strip that follows the runway's slope and the Earth's curve
   function strip(rw, a0, a1, xl, xr, lift, v0, v1) {
@@ -6996,6 +7400,7 @@ const AirportScene = (() => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    { const rm = []; for (let i = 0; i < pos.length; i += 3) rm.push(pos[i], -pos[i + 2] + rw.len / 2, rw.len, rw.width / 2); geo.setAttribute('rm', new THREE.Float32BufferAttribute(rm, 4)); }
     geo.setIndex(idx); geo.computeVertexNormals();
     // normals should point up whichever way the strip runs
     const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
@@ -7031,12 +7436,17 @@ const AirportScene = (() => {
       // PAPI: four lights on the left, 300 m from the threshold
       const pa = d * (-L + 300), pts = [];
       for (let i = 0; i < 4; i++) pts.push(-d * (W + 15 + i * 9));
+      if (rw.ap.large && paved) (objs.rabbit ||= []).push({ a0, d });
       objs.papi.push({ along: pa, cross: pts, d, thr: [3.5, 3.17, 2.83, 2.5], ecef: null, end: d });
     }
     for (let a = -L + 60; a < L - 30; a += 60) { addLight(a, -W - 1.5, 0.4, 1, 1, 0.92); addLight(a, W + 1.5, 0.4, 1, 1, 0.92); }
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3));
     const lights = new THREE.Points(lg, lightMat); g.add(lights); objs.lights = lights;
+    if (objs.rabbit) { // the white flash that runs along the approach lights towards the runway
+      const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(objs.rabbit.length * 3), 3));
+      objs.flash = new THREE.Points(rg, flashMat); objs.flash.frustumCulled = false; g.add(objs.flash);
+    }
     // PAPI points
     const pp = [], pc = [];
     for (const p of objs.papi) for (const x of p.cross) { pp.push(x, yAt(rw, p.along) + 1, -p.along); pc.push(1, 0, 0); }
@@ -7071,11 +7481,15 @@ const AirportScene = (() => {
     const night = Env.night, lowVis = scene.fog.density > 2.2 / 12000;
     lightMat.opacity = clamp(night * 1.2 + (lowVis ? 0.6 : 0) + smooth(10, 0, Env.sunEl) * 0.4, 0, 1);
     lightMat.size = 3 + night * 2;
-    papiMat.size = 5 + night * 2;
+    papiMat.size = 5 + night * 2; flashMat.size = 9 + night * 9; flashMat.opacity = lightMat.opacity;
     // PAPI colour from the angle between each light and the camera
     for (const a of active.values()) {
       if (Geo.dist(camGeo.lat, camGeo.lon, a.ap.lat, a.ap.lon) > 25000) continue;
       for (const r of a.rws) {
+        if (r.flash) {
+          const on = lightMat.opacity > 0.05, q = r.flash.geometry.attributes.position; r.flash.visible = on;
+          if (on) { const k = 30 - (t * 2 % 1) * 30; r.rabbit.forEach((f, i) => q.setXYZ(i, 0, yAt(r.rw, f.a0 - f.d * k * 30) + 2 + k * 0.05, -(f.a0 - f.d * Math.max(1, Math.round(k)) * 30))); q.needsUpdate = true; }
+        }
         const col = r.papiPoints.geometry.attributes.color; let k = 0;
         for (const p of r.papi) {
           Frame.fromEcef(p.ecef, tmp);
@@ -7336,7 +7750,7 @@ const PLANES = [
       colors: ['#f7f8fa', '#2a62c9', '#0f2a5c'], livery: 'tail', reg: 'FS-ALB', title: 'ALBATROSS', tc: [0.14, 0.1], camber: 0.02, washout: 3, winglet: 2.3, kink: [0.34, 0.6], wingColor: '#cfd4db', belly: true },
   },
 ];
-for (const p of PLANES) p.flapMax = p.flaps[p.flaps.length - 1] || 1;
+for (const p of PLANES) { p.flapMax = p.flaps[p.flaps.length - 1] || 1; p.hours = { trainer: 4, aero: 2, bizjet: 3.5, liner: 5 }[p.id]; } // hours: how long full tanks last at full power
 
 // Paint schemes to choose from, per plane: [base, accent, dark] colours and a pattern. The first is the plane's own.
 // Patterns: stripe, sunburst, cheat, tail, wave, checker, twotone, solid. All names and designs are made up.
@@ -8057,6 +8471,200 @@ void main() {
   return { plane, touchdown, sparks, update, clear, get live() { return live; } };
 })();
 
+// ---- 06b-life.js ----
+// ===== Life around the airports: balloons, birds, other planes, windsocks, signs, parachute crates, fireworks =====
+const Life = (() => {
+  const root = new THREE.Group(); root.name = 'life'; scene.add(root);
+  const cv = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const speckle = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
+
+  // ---- hot-air balloons ----
+  const PALETTES = [['#e63946', '#ffd23f', '#f1faee'], ['#1d6fd8', '#ffffff', '#ff8a1f'], ['#7b2ff7', '#ff5ad1', '#ffd23f'], ['#0e9f6e', '#f4f1de', '#e07a5f'], ['#111827', '#f59e0b', '#ef4444']];
+  const envelopeTex = PALETTES.map((p, k) => cv(512, 256, (g, w, h) => {
+    const gores = 16; for (let i = 0; i < gores; i++) { // cloth panels, each with its own pattern
+      g.fillStyle = p[i % 2]; g.fillRect(i * w / gores, 0, w / gores + 1, h);
+      g.fillStyle = p[2]; if (k % 3 === 0) g.fillRect(i * w / gores, h * (0.35 + (i % 4) * 0.07), w / gores + 1, h * 0.1); else if (k % 3 === 1) { g.beginPath(); g.moveTo(i * w / gores, h * 0.5); g.lineTo((i + 0.5) * w / gores, h * 0.36); g.lineTo((i + 1) * w / gores, h * 0.5); g.lineTo((i + 0.5) * w / gores, h * 0.64); g.fill(); } else g.fillRect(i * w / gores, h * 0.62, w / gores + 1, h * 0.06);
+      g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(i * w / gores, 0); g.lineTo(i * w / gores, h); g.stroke();
+    }
+    g.strokeStyle = 'rgba(0,0,0,.13)'; for (let y = 0; y < h; y += 14) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    speckle(g, w, h, 900, 0.06);
+  }));
+  const wicker = cv(64, 64, (g, w, h) => { g.fillStyle = '#8a5a2b'; g.fillRect(0, 0, w, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#a8733c' : '#6d441d'; g.fillRect(x * 8 + 1, y * 8 + 1, 7, 6); } });
+  const profile = []; for (let i = 0; i <= 26; i++) { const t = i / 26, a = t * Math.PI; profile.push(new THREE.Vector2(Math.max(0.12, 8.6 * Math.sin(a) * (1 - 0.28 * (1 - t) * Math.sin(a)) + (t < 0.12 ? 1.2 : 0)), -8 + 17.5 * (0.5 - 0.5 * Math.cos(a)))); }
+  const envGeo = new THREE.LatheGeometry(profile, 32), baskGeo = new THREE.BoxGeometry(1.7, 1.2, 1.7), ropeGeo = new THREE.CylinderGeometry(0.03, 0.03, 4.6, 4);
+  const baskMat = new THREE.MeshLambertMaterial({ map: wicker }), ropeMat = new THREE.MeshLambertMaterial({ color: 0x55524c });
+  const flameMat = new THREE.SpriteMaterial({ map: PlaneModel.glowTex, color: 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  function balloon(k) {
+    const g = new THREE.Group(), env = new THREE.Mesh(envGeo, new THREE.MeshLambertMaterial({ map: envelopeTex[k % envelopeTex.length], side: THREE.DoubleSide, emissive: 0xff9a3c, emissiveIntensity: 0 }));
+    env.position.y = 8; g.add(env); const b = new THREE.Mesh(baskGeo, baskMat); b.position.y = -4.6; g.add(b);
+    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const r = new THREE.Mesh(ropeGeo, ropeMat); r.position.set(x * 0.95, -2.1, z * 0.95); r.rotation.set(z * 0.1, 0, -x * 0.1); g.add(r); }
+    const f = new THREE.Sprite(flameMat.clone()); f.position.y = -1.6; f.scale.setScalar(2.2); g.add(f); g.userData = { env, f, burn: Math.random() * 8 };
+    return g;
+  }
+  let balloons = [];
+  function balloonNear(pos) { let d = 1e9; for (const b of balloons) d = Math.min(d, b.g.position.distanceTo(pos)); return d; }
+
+  // ---- birds: flocks that circle and flap (the wings move in the graphics card) ----
+  const birdGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.35, 0, 0, 0.35, 0.95, 0, 0.1, 0, 0, -0.35, -0.95, 0, 0.1, 0, 0, 0.35], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); return g; })();
+  const birdMat = new THREE.MeshLambertMaterial({ color: 0x3a3a40, side: THREE.DoubleSide }), birdTime = { value: 0 };
+  birdMat.onBeforeCompile = sh => { sh.uniforms.bt = birdTime; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float bt;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y += abs(position.x) * sin(bt * 9.0 + float(gl_InstanceID) * 1.7) * 0.7;'); };
+  let flocks = [];
+  function flock(n) { const m = new THREE.InstancedMesh(birdGeo, birdMat, n); m.frustumCulled = false; m.userData.off = [...Array(n)].map((_, i) => { const row = Math.ceil(i / 2), s = i % 2 ? 1 : -1; return [s * row * 1.9 + rnd(-0.5, 0.5), rnd(-0.6, 0.6), row * 1.7 + rnd(-0.5, 0.5)]; }); return m; }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  // ---- windsocks and signs beside the runways ----
+  const sockTex = cv(128, 32, (g, w, h) => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#f5f5f0' : '#f0561d'; g.fillRect(i * w / 5, 0, w / 5 + 1, h); } speckle(g, w, h, 160, 0.12); });
+  const sockGeo = (() => { const g = new THREE.CylinderGeometry(0.22, 0.45, 3.4, 12, 6, true); g.rotateZ(Math.PI / 2); g.translate(1.7, 0, 0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i); uv.setXY(i, 1 - uv.getY(i), u); } return g; })();
+  const sockMat = new THREE.MeshLambertMaterial({ map: sockTex, side: THREE.DoubleSide }), poleMat = new THREE.MeshLambertMaterial({ color: 0xd9dde2 });
+  const poleGeo = new THREE.CylinderGeometry(0.07, 0.1, 6, 8), signCache = new Map();
+  function signMat(text, bg, fg) {
+    const key = text + bg; if (signCache.has(key)) return signCache.get(key);
+    const m = new THREE.MeshLambertMaterial({ map: cv(256, 96, (g, w, h) => { g.fillStyle = '#15181c'; g.fillRect(0, 0, w, h); g.fillStyle = bg; g.fillRect(5, 5, w - 10, h - 10); g.fillStyle = fg; g.font = '800 62px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 4, w - 24); speckle(g, w, h, 200, 0.08); }), emissive: 0xffffff, emissiveIntensity: 0 });
+    m.emissiveMap = m.map; signCache.set(key, m); return m;
+  }
+  let field = null; // { ident, group, socks }
+  function dressField(ap) {
+    const g = new THREE.Group(), socks = [];
+    for (const rw of ap.runways.slice(0, 5)) {
+      const place = (along, cross, h, o, turn = 0) => { const pt = Airports.pointAt(rw, along, cross); o.matrixAutoUpdate = false; geoMatrix(pt.lat, pt.lon, Airports.elevAt(rw, along) + h, rw.hdg1 + turn, o.matrix); g.add(o); return o; };
+      const W = rw.width / 2, L = rw.len / 2;
+      for (const d of [1, -1]) {
+        const pole = new THREE.Group(); const p = new THREE.Mesh(poleGeo, poleMat); p.position.y = 3; pole.add(p);
+        const sock = new THREE.Mesh(sockGeo, sockMat); sock.position.y = 5.8; pole.add(sock); socks.push({ sock, hdg: rw.hdg1 }); place(d * (-L + 260), -d * (W + 45), 0, pole);
+        const board = (text, bg, fg, along, cross) => { const m = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1, 0.2), [poleMat, poleMat, poleMat, poleMat, signMat(text, bg, fg), signMat(text, bg, fg)]); place(along, cross, 0.8, m); };
+        board(d === 1 ? rw.id1 + '-' + rw.id2 : rw.id2 + '-' + rw.id1, '#c81e1e', '#ffffff', d * (-L + 25), d * (W + 14));
+        if (rw.len > 1500) for (let k = 1, a = L - 304.8; a > -L + 600 && k <= 9; k++, a -= 304.8) if (d === 1) board(String(k), '#0c0d0f', '#f5f5f5', a, W + 12); else board(String(k), '#0c0d0f', '#f5f5f5', -a, -W - 12);
+      }
+    }
+    earth.add(g); return { ident: ap.ident, group: g, socks };
+  }
+  function clearField() { if (!field) return; earth.remove(field.group); field.group.traverse(o => { if (o.geometry && o.geometry.type === 'BoxGeometry') o.geometry.dispose(); }); field = null; }
+
+  // ---- other planes: one flying circuits near the airport, one landing on another runway, an airliner far above with its trail ----
+  let traffic = [], plan = 0;
+  function addTraffic(kind) {
+    const ap = Game.ap, end = Game.end; if (!ap) return;
+    const id = kind === 'circuit' ? (Math.random() < 0.7 ? 'trainer' : 'aero') : kind === 'land' ? (ap.large ? 'liner' : 'bizjet') : 'liner', def = PLANES.find(p => p.id === id);
+    let rw = null;
+    if (kind === 'land') { rw = ap.runways.find(r => r !== end.rw && r.len > 1500 && Math.abs(Airports.local(end.rw, r.clat, r.clon).cross) > 200); if (!rw) return; }
+    const list = PLANE_LIVERIES[id], m = PlaneModel.build(def, list[1 + Math.floor(Math.random() * (list.length - 1))]); m.parts.cockpit(false); scene.add(m.root);
+    const t = { kind, def, m, t: kind === 'land' ? -rnd(0, 30) : rnd(0, 100), rw, hdg0: rnd(0, 360), P: new THREE.Vector3(), last: new THREE.Vector3(), bank: 0, hd: null, name: def.name, side: Math.random() < 0.5 ? 1 : -1 };
+    if (kind === 'high') { const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, map: PlaneModel.glowTex }); t.trail = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); scene.add(t.trail); }
+    traffic.push(t);
+  }
+  function moveTraffic(t, dt) {
+    t.t += dt; const ap = Game.ap, G0 = { lat: 0, lon: 0, h: 0 }; let gear = 0, gone = false;
+    if (t.kind === 'circuit') { // an oval beside the airport
+      const V = t.def.vcruise * 0.8 / KT, a = 2600, s = (t.t * V) % (4 * a + 2 * Math.PI * 900), R = 900; let x, z;
+      const half = 2 * a, arc = Math.PI * R;
+      if (s < half) { x = -a + s; z = -R; } else if (s < half + arc) { const u = (s - half) / R; x = a + Math.sin(u) * R; z = -Math.cos(u) * R; } else if (s < 2 * half + arc) { x = a - (s - half - arc); z = R; } else { const u = (s - 2 * half - arc) / R; x = -a - Math.sin(u) * R; z = Math.cos(u) * R; }
+      const h = t.hdg0, q = Geo.dest(ap.lat, ap.lon, wrap360(h + 90), 3200 * t.side), w = Geo.dest(q.lat, q.lon, wrap360(h + Math.atan2(z, x) * RAD), Math.hypot(x, z));
+      G0.lat = w.lat; G0.lon = w.lon; G0.h = Math.max(ap.elev + 420, (t.gh || 0) + 260); if (Math.random() < 0.05) t.gh = Terrain.heightAt(w.lat, w.lon).h;
+    } else if (t.kind === 'land') {
+      const V = t.def.vapp / KT, L = t.rw.len / 2, fly = 9000 / V, end = 1; gear = 1; let along, h = 0;
+      if (t.t < fly) { along = -L + 300 - (fly - t.t) * V; h = Math.max(0, (fly - t.t) * V * Math.tan(3 * DEG)); } else { const u = t.t - fly, stop = V / 1.9; along = -L + 300 + (u < stop ? V * u - 0.95 * u * u : V * stop / 2); gone = u > stop + 12; }
+      const pt = Airports.pointAt(t.rw, Math.min(along, L - 60) * end, 0); G0.lat = pt.lat; G0.lon = pt.lon; G0.h = Airports.elevAt(t.rw, along) + h - t.def.nose[1] - 0.05;
+      if (gone) { t.t = -rnd(20, 60); }
+    } else { const V = 235, along = (t.t * V) % 160000 - 80000, q = Geo.dest(ap.lat, ap.lon, t.hdg0, along); G0.lat = q.lat; G0.lon = q.lon; G0.h = 10600; }
+    Frame.fromGeo(G0.lat, G0.lon, G0.h, t.P);
+    const v = TMPV.copy(t.P).sub(t.last); t.last.copy(t.P); const moved = v.length();
+    if (moved > 0.001 && moved < 200) {
+      const hd = Math.atan2(v.x, -v.z) * RAD, pitch = t.kind === 'land' ? 2.5 : Math.asin(clamp(v.y / moved, -1, 1)) * RAD, V = moved / dt;
+      if (t.hd != null) t.bank = lerp(t.bank, clamp(Math.atan(V * wrap180(hd - t.hd) / dt * DEG / G) * RAD, -45, 45), 1 - Math.exp(-dt * 1.5));
+      t.hd = hd; t.m.root.quaternion.setFromEuler(new THREE.Euler(pitch * DEG, -hd * DEG, -t.bank * DEG, 'YXZ'));
+    }
+    t.m.root.position.copy(t.P); t.m.root.visible = t.t > 0; t.pos = t.P; t.alt = G0.h;
+    PlaneModel.spin(t.m.parts, 2300, dt); PlaneModel.lights(t.m.root, t.m.parts, true, t.t, false, true, t.kind === 'land');
+    if (t.trail) { const len = 9000, hd = (t.hd || 0) * DEG; t.trail.scale.set(90, 1, len); t.trail.position.set(t.P.x - Math.sin(hd) * len * 0.5, t.P.y, t.P.z + Math.cos(hd) * len * 0.5); t.trail.rotation.y = -hd; t.trail.material.opacity = 0.5 * (1 - Env.night * 0.8); }
+  }
+
+  // ---- crates on parachutes ----
+  const crateTex = cv(128, 128, (g, w, h) => {
+    g.fillStyle = '#a9743a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#b98348' : '#9c6831'; g.fillRect(0, i * h / 5, w, h / 5 - 2); g.fillStyle = 'rgba(60,34,10,.6)'; g.fillRect(0, (i + 1) * h / 5 - 2, w, 2); }
+    g.strokeStyle = '#6b431b'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); g.beginPath(); g.moveTo(6, 6); g.lineTo(w - 6, h - 6); g.stroke(); g.fillStyle = '#f4efe2'; g.beginPath(); g.arc(w / 2, h / 2, 22, 0, 7); g.fill(); g.fillStyle = '#d62828'; g.fillRect(w / 2 - 5, h / 2 - 15, 10, 30); g.fillRect(w / 2 - 15, h / 2 - 5, 30, 10); speckle(g, w, h, 500, 0.18);
+  });
+  const chuteTex = cv(256, 64, (g, w, h) => { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#f8f8f2' : '#ff6b1a'; g.fillRect(i * w / 12, 0, w / 12 + 1, h); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(i * w / 12, 0, 1.5, h); } });
+  const crateGeo = new THREE.BoxGeometry(1.5, 1.3, 1.5), chuteGeo = new THREE.SphereGeometry(4.2, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), lineGeo = (() => { const p = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; p.push(0, 0.7, 0, Math.cos(a) * 4, 6.1, Math.sin(a) * 4); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; })();
+  const crateMat = new THREE.MeshLambertMaterial({ map: crateTex }), chuteMat = new THREE.MeshLambertMaterial({ map: chuteTex, side: THREE.DoubleSide }), lineMat = new THREE.LineBasicMaterial({ color: 0xdddddd });
+  function crate() {
+    const g = new THREE.Group(), box = new THREE.Mesh(crateGeo, crateMat), ch = new THREE.Group(), dome = new THREE.Mesh(chuteGeo, chuteMat); dome.position.y = 5; ch.add(dome, new THREE.LineSegments(lineGeo, lineMat)); g.add(box, ch); g.userData.chute = ch; return g;
+  }
+
+  // ---- fireworks for a finished mission ----
+  let sparks = [];
+  function fireworks(at) {
+    const p = Game.plane, fwd = TMPV.set(0, 0, -1).applyQuaternion(p.quat).setY(0).normalize();
+    for (let k = 0; k < 6; k++) {
+      const n = 110, pos = new Float32Array(n * 3), vel = [], c = new THREE.Color().setHSL(Math.random(), 0.95, 0.6), col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(rnd(22, 30)); vel.push(v); const w = Math.random() < 0.2; col[i * 3] = w ? 1 : c.r; col[i * 3 + 1] = w ? 1 : c.g; col[i * 3 + 2] = w ? 0.9 : c.b; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const m = new THREE.Points(g, new THREE.PointsMaterial({ size: 5, map: PlaneModel.glowTex, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      m.position.copy(at).addScaledVector(fwd, 260 + p.vel.length() * 2.2 + rnd(0, 120)).add(new THREE.Vector3(rnd(-130, 130), rnd(50, 130), rnd(-130, 130))); m.frustumCulled = false; m.visible = false; scene.add(m);
+      sparks.push({ m, vel, t: -k * 0.45, boom: false });
+    }
+  }
+  function updateSparks(dt) {
+    for (const s of sparks) {
+      s.t += dt; if (s.t < 0) continue;
+      if (!s.boom) { s.boom = true; s.m.visible = true; Sound.firework(); }
+      const a = s.m.geometry.attributes.position; for (let i = 0; i < s.vel.length; i++) { const v = s.vel[i]; v.multiplyScalar(1 - dt * 0.9); v.y -= 7 * dt; a.setXYZ(i, a.getX(i) + v.x * dt, a.getY(i) + v.y * dt, a.getZ(i) + v.z * dt); } a.needsUpdate = true;
+      s.m.material.opacity = 1 - smooth(1.2, 2.6, s.t);
+    }
+    sparks = sparks.filter(s => { if (s.t < 2.7) return true; scene.remove(s.m); s.m.geometry.dispose(); s.m.material.dispose(); return false; });
+  }
+
+  // ---- a new flight: who is out today ----
+  function begin() {
+    clear(); if (settings.life === 'off') return;
+    const ap = Game.ap, calm = Env.windSpeed < 6 && !Env.W.layer && !Env.W.tint && !Env.W.fogTop, q = settings.quality;
+    if (calm && Env.sunEl > -3) for (let i = 0; i < (q === 'low' ? 4 : 8); i++) {
+      const side = i % 2 ? 1 : -1, pt = Airports.pointAt(Game.end.rw, Game.end.dir * (Game.end.rw.len / 2 + rnd(-300, 3600)), side * rnd(450, 1900)), g = balloon(i);
+      balloons.push({ g, lat: pt.lat, lon: pt.lon, h: Terrain.heightAt(pt.lat, pt.lon).h + rnd(130, 620), turn: rnd(0, 6) }); root.add(g);
+    }
+    if (Env.sunEl > -2 && !Env.W.rain) for (let i = 0; i < 3; i++) { const pt = Airports.pointAt(Game.end.rw, rnd(-1, 1) * Game.end.rw.len, rnd(300, 1300) * (i % 2 ? 1 : -1)), m = flock(9 + i * 4); flocks.push({ m, lat: pt.lat, lon: pt.lon, h: Terrain.heightAt(pt.lat, pt.lon).h + rnd(45, 160), a: rnd(0, 6), r: rnd(150, 420), w: rnd(9, 13) }); root.add(m); }
+    plan = 2;
+  }
+  function clear() {
+    for (const b of balloons) { root.remove(b.g); b.g.userData.env.material.dispose(); } balloons = [];
+    for (const f of flocks) { root.remove(f.m); f.m.dispose(); } flocks = [];
+    for (const t of traffic) { scene.remove(t.m.root); PlaneModel.dispose(t.m.root); if (t.trail) { scene.remove(t.trail); t.trail.geometry.dispose(); t.trail.material.dispose(); } } traffic = [];
+    for (const s of sparks) { scene.remove(s.m); s.m.geometry.dispose(); s.m.material.dispose(); } sparks = [];
+    clearField(); plan = 0;
+  }
+  const M4 = new THREE.Matrix4(), QT = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), W3 = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
+  let scan = 0;
+  function update(dt, t) {
+    birdTime.value = t % 1000; updateSparks(dt);
+    if ((scan -= dt) < 0 && camGeo) { // signs and windsocks at the nearest airport
+      scan = 1.5; const near = Airports.near(camGeo.lat, camGeo.lon, 9000)[0];
+      if (field && (!near || near.ident !== field.ident)) clearField();
+      if (near && !field) field = dressField(near);
+    }
+    if (field) {
+      const k = clamp(Env.windSpeed / 9, 0, 1), droop = lerp(-1.25, -0.08, smooth(0, 1, k)) + Math.sin(t * (2 + k * 5)) * 0.05 * (0.3 + k);
+      for (const s of field.socks) s.sock.rotation.set(0, (90 - (Env.windDir + 180 - s.hdg)) * DEG + Math.sin(t * 1.7) * 0.08, droop, 'YXZ');
+      for (const m of signCache.values()) m.emissiveIntensity = Env.night * 0.7;
+    }
+    if (Game.state !== 'flying') return;
+    const drift = Env.windSpeed * 0.6;
+    for (const b of balloons) {
+      const q = Geo.dest(b.lat, b.lon, wrap360(Env.windDir + 180), drift * dt); b.lat = q.lat; b.lon = q.lon; b.turn += dt * 0.03;
+      Frame.fromGeo(b.lat, b.lon, b.h + Math.sin(t * 0.07 + b.turn) * 14, b.g.position); b.g.rotation.y = b.turn;
+      const u = b.g.userData; u.burn -= dt; if (u.burn < -1.6) u.burn = rnd(4, 11); const on = u.burn < 0; u.f.visible = on; u.f.material.opacity = on ? 0.6 + 0.4 * Math.random() : 0; u.env.material.emissiveIntensity = on ? 0.1 + Env.night * 0.6 : Env.night * 0.05;
+    }
+    for (const f of flocks) {
+      f.a += f.w / f.r * dt; const q = Geo.dest(f.lat, f.lon, wrap360(f.a * RAD), f.r); Frame.fromGeo(q.lat, q.lon, f.h + Math.sin(f.a * 2.3) * 14, W3); QT.setFromAxisAngle(UPV, -(f.a + Math.PI / 2));
+      f.m.userData.off.forEach((o, i) => { M4.compose(TMPL.set(o[0], o[1], o[2]).applyQuaternion(QT).add(W3), QT, ONE); f.m.setMatrixAt(i, M4); }); f.m.instanceMatrix.needsUpdate = true;
+    }
+    if (plan > 0 && settings.traffic !== 'off' && settings.quality !== 'low' && Game.mode !== 'race') { // one plane at a time, so building them never stops the game for long
+      plan -= dt; if (plan <= 0) { const kinds = ['circuit', 'land', 'high']; const i = traffic.length + (update.skipped || 0); if (i < kinds.length) { const n = traffic.length; addTraffic(kinds[i]); if (traffic.length === n) update.skipped = (update.skipped || 0) + 1; plan = 3; } else update.skipped = 0; }
+    }
+    for (const a of traffic) moveTraffic(a, dt);
+  }
+  Events.on('rebase', xf => { for (const c of Mission.crates) xf.point(c.mesh.position); for (const s of sparks) xf.point(s.m.position); for (const t of traffic) xf.point(t.last); });
+  return { begin, clear, update, crate, fireworks, balloonNear, get traffic() { return traffic; }, get balloons() { return balloons; } };
+})();
+
 // ---- 07-physics.js ----
 // ===== Flight physics =====
 const G = 9.80665;
@@ -8078,6 +8686,7 @@ class Aircraft {
     this.flapIdx = 0; this.flap = 0; this.gearCmd = 1; this.gear = 1; this.spoilerCmd = 0; this.spoiler = 0; this.autoSpoiler = false;
     this.trim = 0; this.brake = 0; this.park = false; this.lights = true; this.smoke = false; this.armed = def.hasSpoilers;
     this.ctl = { e: 0, a: 0, r: 0 };
+    this.fuel = 1; this.fail = {}; // tanks 0..1, and what is broken (see Failures)
     this.kInd = 1 / (Math.PI * (def.b * def.b / def.S) * def.e);
     // How far the stick really moves the surfaces. The same stick would be far too violent at speed, so (like a
     // flight-control computer or an aileron limiter) full back stick tops out near the plane's g limit, and full
@@ -8137,8 +8746,8 @@ class Aircraft {
     this.ctl.e = approach(this.ctl.e, clamp(inp.e, -1, 1), 5);
     this.ctl.a = approach(this.ctl.a, clamp(inp.a, -1, 1), 6);
     this.ctl.r = approach(this.ctl.r, clamp(inp.r, -1, 1), 4);
-    this.flap = approach(this.flap, d.flaps[this.flapIdx], d.flapRate);
-    if (d.gearRetract) this.gear = approach(this.gear, this.gearCmd, 1 / 7);
+    if (!this.fail.flaps) this.flap = approach(this.flap, d.flaps[this.flapIdx], d.flapRate);
+    if (d.gearRetract && !this.fail.gear) this.gear = approach(this.gear, this.gearCmd, 1 / 7);
     const spl = Math.max(this.spoilerCmd, this.autoSpoiler ? 1 : 0);
     this.spoiler = approach(this.spoiler, spl, 1.5);
     const alt = this.d.alt + (this.pos.y - (this._y0 ?? this.pos.y));
@@ -8219,18 +8828,19 @@ class Aircraft {
   }
 
   engine(dt, rho, V, M) {
-    const d = this.def, sigma = rho / 1.225, thr = this.thr;
+    const d = this.def, sigma = rho / 1.225, thr = this.thr, run = this.engineOn && !this.fail.engine && this.fuel > 0;
+    if (run && settings.fuel === 'on') this.fuel = Math.max(0, this.fuel - dt / (d.hours * 3600) * (0.18 + 0.82 * thr));
     if (d.engine === 'prop') {
-      const target = this.engineOn ? d.rpmIdle + thr * (d.rpmMax - d.rpmIdle) + V * 2 : Math.min(V * 14, 1400);
+      const target = run ? d.rpmIdle + thr * (d.rpmMax - d.rpmIdle) + V * 2 : Math.min(V * 14, 1400);
       this.rpm += (Math.min(target, d.rpmMax * 1.04) - this.rpm) * (1 - Math.exp(-dt / 0.6));
-      const f = this.engineOn ? clamp((this.rpm - d.rpmIdle * 0.85) / (d.rpmMax - d.rpmIdle * 0.85), 0, 1.05) : 0;
+      const f = run ? clamp((this.rpm - d.rpmIdle * 0.85) / (d.rpmMax - d.rpmIdle * 0.85), 0, 1.05) : 0;
       this.thrust = Math.min(d.staticThrust * f * Math.sqrt(sigma), 0.8 * d.power * f * sigma / Math.max(V, 1));
     } else {
-      const target = this.engineOn ? 22 + thr * 78 : Math.min(V * 0.08, 12);
+      const target = run ? 22 + thr * 78 : Math.min(V * 0.08, 12);
       const tau = this.n1 < 60 ? 2.4 : 1.2;
       this.n1 += (target - this.n1) * (1 - Math.exp(-dt / tau));
       const f = clamp((this.n1 - 22) / 78, 0, 1);
-      let T = this.engineOn && this.n1 > 18 ? d.thrust * Math.pow(sigma, 0.75) * (1 - 0.28 * Math.min(M, 1)) * (0.045 + 0.955 * Math.pow(f, 1.5)) : 0;
+      let T = run && this.n1 > 18 ? d.thrust * Math.pow(sigma, 0.75) * (1 - 0.28 * Math.min(M, 1)) * (0.045 + 0.955 * Math.pow(f, 1.5)) : 0;
       if (this.reverse && this.onGround) T *= -0.45;
       this.thrust = T;
     }
@@ -8391,7 +9001,7 @@ const Input = (() => {
   const look = { dx: 0, dy: 0, zoom: 0, reset: false };
   const held = { brake: false, rudL: false, rudR: false };
   const out = { e: 0, a: 0, r: 0, brake: 0, user: 0 };
-  let onAction = () => { }, plane = null, active = false, lastPad = '';
+  const padStick = new Map(); let onAction = () => { }, plane = null, active = false, lastPad = '';
   const padPrev = new Map();
   const sign = () => settings.invert === 'inverted' ? -1 : 1;
   const act = (name, arg) => onAction(name, arg);
@@ -8427,6 +9037,10 @@ const Input = (() => {
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': act('viewSet', +c.slice(5) - 1); break;
       case 'KeyM': act('map'); break;
       case 'KeyI': act('panel'); break;
+      case 'KeyJ': act('check'); break;
+      case 'KeyV': act('replay'); break;
+      case 'KeyK': case 'F9': act('photo'); break;
+      case 'KeyX': act('drop'); break;
       case 'KeyP': case 'Escape': act('pause'); break;
       case 'KeyR': if (sh) act('restart'); break;
     }
@@ -8480,8 +9094,8 @@ const Input = (() => {
   const pts = new Map();
   let pinch0 = 0;
   canvas.addEventListener('pointerdown', e => {
-    if (!active) return;
-    if (settings.mouse === 'on' && e.pointerType === 'mouse' && e.button === 0) { canvas.requestPointerLock?.(); return; }
+    if (!active && !api.looking) return;
+    if (active && settings.mouse === 'on' && e.pointerType === 'mouse' && e.button === 0) { canvas.requestPointerLock?.(); return; }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
   });
@@ -8554,7 +9168,12 @@ const Input = (() => {
       const lx = dz(p.axes[2] || 0), ly = dz(p.axes[3] || 0);
       look.dx += lx * dt * 500; look.dy += ly * dt * 400;
       padPrev.set(p.index, p.buttons.slice());
-      if (!active && press(0)) act('padStart');
+      if (!active) { // menus: the D-pad or the left stick moves, A chooses, B goes back
+        const sx = p.axes[0] || 0, sy = p.axes[1] || 0, was = padStick.get(p.index), now = Math.abs(sx) > 0.6 ? 'x' + Math.sign(sx) : Math.abs(sy) > 0.6 ? 'y' + Math.sign(sy) : '';
+        padStick.set(p.index, now); const go = now && now !== was ? now : '';
+        if (press(14) || go === 'x-1') act('menuNav', [-1, 0]); if (press(15) || go === 'x1') act('menuNav', [1, 0]); if (press(12) || go === 'y-1') act('menuNav', [0, -1]); if (press(13) || go === 'y1') act('menuNav', [0, 1]);
+        if (press(0)) act('padStart'); if (press(1)) act('back');
+      }
     }
     return list.length;
   }
@@ -8585,13 +9204,14 @@ const Input = (() => {
     out.manualRudder = Math.abs(o.r) > 0.05;
     return out;
   }
-  return {
-    update, look, mouse, tilt, setTilt, center, keys,
+  const api = {
+    update, look, mouse, tilt, setTilt, center, keys, looking: false,
     set onAction(f) { onAction = f; },
     set active(v) { active = v; if (!v) { keys.clear(); held.brake = held.rudL = held.rudR = false; } },
     get active() { return active; },
     pollMenus(dt) { pads(dt, { e: 0, a: 0, r: 0, brake: 0 }); },
   };
+  return api;
 })();
 
 // ---- 09-systems.js ----
@@ -8788,6 +9408,9 @@ const Sound = (() => {
     thunder() { setTimeout(() => burst(3.5, 120, 0.9), 600 + Math.random() * 2500); },
     apOff() { [0, 0.18, 0.36].forEach((t, i) => setTimeout(() => tone([988, 784, 659][i], 0.16, 'triangle', 0.14), t * 1000)); },
     gear() { burst(2.5, 300, 0.08, 'bandpass'); },
+    award(big) { [659, 784, 988, big ? 1319 : 1175].forEach((f, i) => setTimeout(() => tone(f, 0.28, 'triangle', 0.13), i * 95)); },
+    squelch() { burst(0.09, 2600, 0.07, 'bandpass'); }, shutter() { burst(0.05, 5000, 0.25, 'bandpass'); setTimeout(() => burst(0.06, 3500, 0.2, 'bandpass'), 70); },
+    firework() { burst(0.9, 420, 0.28); setTimeout(() => burst(0.7, 5200, 0.05, 'highpass'), 250); },
     warn() { tone(660, 0.12, 'square', 0.08); setTimeout(() => tone(660, 0.12, 'square', 0.08), 200); },
     win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.15), i * 120)); },
   };
@@ -8940,7 +9563,7 @@ const Panel = (() => {
   }
   function status(x, y, w, h, p, game) {
     g.fillStyle = 'rgba(8,10,14,.82)'; g.fillRect(x, y, w, h); g.strokeStyle = '#2a313b'; g.strokeRect(x, y, w, h);
-    const px = Math.max(10, Math.min(13, h / 13)), lh = px * 1.35;
+    const rows = 11 + (p.def.hasSpoilers ? 1 : 0) + (game.dest ? 1 : 0), px = clamp(h / (rows * 1.3 + 0.7), 7.5, 13), lh = px * 1.3;
     let yy = y + px + 4; const L = x + 7, R = x + w - 7;
     const row = (a, b, col = WHITE) => { g.font = font(px * 0.92); g.fillStyle = DIM; g.textAlign = 'left'; g.fillText(a, L, yy); g.font = mono(px); g.fillStyle = col; g.textAlign = 'right'; g.fillText(b, R, yy); yy += lh; };
     g.textBaseline = 'middle';
@@ -8948,6 +9571,10 @@ const Panel = (() => {
     row('FLAPS', p.def.flapNames[p.flapIdx] + (Math.abs(p.flap - p.def.flaps[p.flapIdx]) > 0.5 ? '…' : ''));
     const gl = p.def.gearRetract ? (p.gear > 0.99 ? 'DOWN' : p.gear < 0.01 ? 'UP' : 'MOVING') : 'FIXED';
     row('GEAR', gl, gl === 'DOWN' || gl === 'FIXED' ? GREEN : gl === 'UP' ? WHITE : RED);
+    { // fuel bar
+      g.font = font(px * 0.92); g.fillStyle = DIM; g.textAlign = 'left'; g.fillText('FUEL', L, yy); const fx = L + w * 0.42, fw = R - fx, f = clamp(p.fuel, 0, 1);
+      g.fillStyle = '#222'; g.fillRect(fx, yy - 4, fw, 8); g.fillStyle = f < 0.12 ? RED : f < 0.25 ? AMBER : GREEN; g.fillRect(fx, yy - 4, fw * f, 8); yy += lh;
+    }
     // trim bar
     g.font = font(px * 0.92); g.fillStyle = DIM; g.textAlign = 'left'; g.fillText('TRIM', L, yy);
     const tx = L + w * 0.42, tw = R - tx; g.fillStyle = '#222'; g.fillRect(tx, yy - 3, tw, 6); g.fillStyle = AMBER; g.fillRect(tx + tw / 2 + p.trim * tw / 2 - 2, yy - 6, 4, 12); yy += lh;
@@ -8966,7 +9593,9 @@ const Panel = (() => {
     if (!p.onGround && p.d.agl < 150 && p.d.vs < -8 && !(p.d.runway)) w.push(['PULL UP', RED]);
     else if (!p.onGround && p.d.agl < 300 && p.def.gearRetract && p.gear < 0.5 && p.d.vs < -1 && p.thr < 0.4) w.push(['GEAR UP', AMBER]);
     if (p.park && p.thr > 0.3) w.push(['PARKING BRAKE', AMBER]);
-    if (!p.engineOn) w.push(['ENGINE OFF', AMBER]);
+    if (p.fail.engine) w.push(['ENGINE FAILURE', RED]); else if (p.fuel <= 0) w.push(['NO FUEL', RED]); else if (!p.engineOn) w.push(['ENGINE OFF', AMBER]);
+    if (p.fuel > 0 && p.fuel < 0.12) w.push(['LOW FUEL', AMBER]);
+    if (p.fail.flaps) w.push(['FLAPS JAMMED', AMBER]); if (p.fail.gear) w.push(['GEAR JAMMED', AMBER]);
     if (p.reverse) w.push(['REVERSE', AMBER]);
     if (Math.abs(p.d.g) > p.def.gLimit) w.push(['G LIMIT', RED]);
     return w;
@@ -9078,7 +9707,7 @@ const Panel = (() => {
 })();
 
 // ---- 11-game.js ----
-// ===== Game: setting up flights, the four modes, cockpit actions =====
+// ===== Game: setting up flights, the modes, cockpit actions =====
 const rand = (a, b) => a + Math.random() * (b - a);
 const RACER_COLORS = [['#e63946', '#f1faee', '#1d3557'], ['#2a9d8f', '#e9c46a', '#264653'], ['#8338ec', '#ffbe0b', '#3a0ca3']];
 const Game = {
@@ -9092,18 +9721,22 @@ const Game = {
     this.clear();
     const def = PLANES.find(p => p.id === setup.plane) || PLANES[0];
     const ap = Airports.byIdent.get(setup.airport) || Airports.byIdent.get('KSFO') || Airports.list[0];
-    const ends = Airports.ends(ap), end = ends.find(e => e.id === setup.runway) || ends[0];
+    const ends = Airports.ends(ap); let end = ends.find(e => e.id === setup.runway) || ends.reduce((b, e) => e.rw.len > b.rw.len + 1 ? e : b);
+    if (!Frame.B) World.setOrigin(ap.lat, ap.lon);
+    const live = setup.weather === 'live' ? await LiveWeather.get(ap.lat, ap.lon) : null; if (this.setup !== setup) return;
     this.ap = ap; this.end = end; this.dest = setup.dest ? Airports.byIdent.get(setup.dest) || null : null;
     // weather and time
     Env.day = Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 864e5);
+    if (setup.mission) Env.day = ap.lat >= 0 ? 115 : 298; // missions always fly in spring, so the light is the same all year
     Env.time = setup.time; Env.baseElev = ap.elev;
-    Env.windDir = wrap360(end.hdg + rand(-35, 35));
+    Env.windDir = live ? live.dir : wrap360(end.hdg + rand(-35, 35));
     // the plane
     const p = this.plane = new Aircraft(def, liveryOf(def.id, (setup.livery || {})[def.id] | 0));
     p.root.visible = false;
     const thr = Airports.threshold(end);
     World.setOrigin(thr.lat, thr.lon);
-    setWeather(setup.weather, setup.wind);
+    setWeather(live ? live.weather : setup.weather === 'live' ? 'few' : setup.weather, live ? live.wind : setup.wind);
+    if (live) { Env.windSpeed = live.speed; Env.live = live; } else if (setup.weather === 'live') toast('The real weather could not be reached. Flying with a few clouds instead.', 'warn', 6000);
     AP.on = false; AP.navMode = false; AP.vsMode = false; AP.spdMode = false; AP.spd = 0;
     let startType = this.mode === 'free' ? setup.start : this.mode === 'landing' ? 'approach' : 'air';
     setLoad('Planning the flight…', 0.12);
@@ -9131,6 +9764,10 @@ const Game = {
       let ground = 0;
       for (const k of [0, 3000, 6000, 10000]) { const q = Geo.dest(pt.lat, pt.lon, end.hdg, k); ground = Math.max(ground, await Terrain.heightSoon(q.lat, q.lon, 10)); }
       this.placeAir(pt.lat, pt.lon, Math.max(ap.elev + (def.engine === 'jet' ? 900 : 600), ground + (def.engine === 'jet' ? 700 : 450)), end.hdg, def.engine === 'jet' ? 0.75 : 0.85);
+    } else if (startType === 'glide') { // no engine: high above the airport, a little to the side
+      const pt = Airports.pointAt(end.rw, 0, (def.engine === 'jet' ? 5200 : 1100) * end.dir); World.setOrigin(pt.lat, pt.lon);
+      this.placeAir(pt.lat, pt.lon, ap.elev + setup.mission.goal / FT, end.hdg, 0.7);
+      p.vel.multiplyScalar(Math.max(1.35 * def.vs1, def.vy) / KT / Math.max(1, p.vel.length()) * Math.sqrt(1.225 / atmosphere(ap.elev + setup.mission.goal / FT).rho));
     } else this.placeRunway(end);
     this.startType = startType;
     p.events.length = 0;
@@ -9170,6 +9807,7 @@ const Game = {
     p.thr = tr.thr; p.trim = tr.trim; p.settleEngine(); p.onGround = false; p.airTime = 5; p.omega.set(0, 0, 0);
   },
   clear() {
+    Career.closeFlight(); Mission.clear(); Life.clear(); Replay.clear();
     if (this.plane) { this.plane.dispose(); this.plane = null; }
     for (const a of this.ai) { scene.remove(a.root); PlaneModel.dispose(a.root); }
     this.ai = [];
@@ -9179,7 +9817,8 @@ const Game = {
     AirportScene.clear();
   },
   begin() {
-    this.state = 'flying'; Terrain.loading = false; this.plane.root.visible = true;
+    this.state = 'flying'; Terrain.loading = false; this.plane.root.visible = true; this.warnedFuel = 0;
+    Career.newFlight(); Life.begin(); Checklist.begin(); Failures.plan(); Radio.begin();
     showOnly(null); Panel.relayout(); hud.plane = null;
     const tips = {
       free: this.startType === 'runway' ? 'Full throttle (F4 or hold =), then pull back gently at ' + Math.round(this.plane.def.vr) + ' kt.' : 'You are flying. Press Z for the autopilot, M for the map.',
@@ -9187,9 +9826,11 @@ const Game = {
       landing: 'Follow the runway. Aim for 2 white and 2 red PAPI lights. Land softly, then brake (B).',
       race: 'Race through the gates. Beat the computer pilots to the last gate!',
     };
-    toast(tips[this.mode], 'good', 6000);
+    if (!this.setup.mission) toast(tips[this.mode], 'good', 6000);
+    if (Env.live) toast(`Real weather at ${this.ap.ident}: ${Math.round(Env.live.temp)}°C, wind ${pad3(Env.live.dir)}° ${Math.round(Env.live.speed * KT)} kt (MET Norway)`, '', 8000);
+    Mission.begin();
     if (this.mode === 'race') { this.countdown = 3.999; bigMsg('3'); Sound.click(); }
-    if (this.dest && this.mode === 'free') toast(`Destination: ${this.dest.ident} ${this.dest.name}. Press N with the autopilot on (Z) to follow the route.`, '', 7000);
+    if (this.dest && this.mode === 'free' && !this.setup.mission) toast(`Destination: ${this.dest.ident} ${this.dest.name}. Press N with the autopilot on (Z) to follow the route.`, '', 7000);
   },
   restart() { if (this.setup) { closeOverlays(); this.start(this.setup); } },
 
@@ -9244,6 +9885,11 @@ const Game = {
     if (name === 'mute') { Sound.muted = !Sound.muted; $('muteBtn').classList.toggle('on', !Sound.muted); return; }
     if (name === 'panel') { settings.panel = { classic: 'compact', compact: 'off', off: 'classic' }[settings.panel]; saveSettings(); Panel.relayout(); toast('Instruments: ' + { classic: 'classic gauges', compact: 'compact display', off: 'hidden' }[settings.panel]); return; }
     if (name === 'tilt') { Input.setTilt(!Input.tilt.on).then(on => toast(on ? 'Tilt steering on: hold the phone like a wheel. Tilt it toward you to climb.' : 'Tilt steering off.')); return; }
+    if (name === 'check') return Checklist.toggle();
+    if (name === 'minimap') { settings.minimap = settings.minimap === 'on' ? 'off' : 'on'; saveSettings(); return; }
+    if (name === 'replay') return Replay.open();
+    if (name === 'photo') return Photo.open();
+    if (name === 'speed') { const L = ['1', '2', '4', '8']; settings.rate = L[(L.indexOf(String(settings.rate)) + 1) % 4]; saveSettings(); $('speedBtn').textContent = settings.rate + '×'; toast('Simulation speed ' + settings.rate + '×'); return; }
     if (name === 'apToggle') { $('apbar').classList.toggle('closed'); return; }
     if (name === 'view') return Cam.set(Cam.mode + (arg || 1));
     if (name === 'viewSet') return Cam.set(arg);
@@ -9271,10 +9917,11 @@ const Game = {
       case 'trim': p.trim = clamp(p.trim + arg, -1, 1); break;
       case 'trimUp': p.trim = clamp(p.trim + 0.025, -1, 1); break;
       case 'trimDn': p.trim = clamp(p.trim - 0.025, -1, 1); break;
-      case 'engine': p.engineOn = !p.engineOn; Sound.click(); toast(p.engineOn ? 'Engine on' : 'Engine off'); break;
+      case 'engine': if (p.fail.engine) { toast('The engine will not start again.', 'warn'); break; } if (p.fuel <= 0 && !p.engineOn) { toast('The tanks are empty.', 'warn'); break; } p.engineOn = !p.engineOn; Sound.click(); toast(p.engineOn ? 'Engine on' : 'Engine off'); break;
       case 'lights': p.lights = !p.lights; Sound.click(); break;
+      case 'drop': Mission.drop(); break;
       case 'smoke': p.smoke = !p.smoke; Sound.click(); break;
-      case 'ap': if (AP.on) { AP.disengage('Autopilot off.'); } else if (p.onGround) toast('Take off first, then turn on the autopilot.'); else AP.engage(p); break;
+      case 'ap': if (p.fail.ap) { toast('The autopilot has failed.', 'warn'); break; } if (AP.on) { AP.disengage('Autopilot off.'); } else if (p.onGround) toast('Take off first, then turn on the autopilot.'); else AP.engage(p); break;
       case 'hdg': AP.hdgMode = !AP.hdgMode; if (AP.hdgMode) { AP.navMode = false; if (!AP.on && !p.onGround) AP.engage(p); } break;
       case 'alt': AP.altMode = !AP.altMode; if (AP.altMode) { AP.vsMode = false; AP.alt = Math.round(p.d.alt * FT / 100) * 100 / FT; if (!AP.on && !p.onGround) AP.engage(p); } break;
       case 'vs': AP.vsMode = !AP.vsMode; if (AP.vsMode) { AP.altMode = false; AP.vs = Math.round(p.d.vs * FPM / 100) * 100 / FPM; if (!AP.on && !p.onGround) AP.engage(p); } else AP.altMode = true; break;
@@ -9305,13 +9952,17 @@ const Game = {
     } else this.runT += dt;
     this.flown += p.d.gs * dt;
     this.markers = [];
+    Career.tick(dt); Replay.record(dt / clamp(+settings.rate || 1, 1, 8)); Failures.update(dt);
+    if (p.fuel < 0.12 && this.warnedFuel < 1) { this.warnedFuel = 1; toast('Fuel is low. Land soon: the tanks are filled when you stop on a runway.', 'warn', 7000); Sound.warn(); }
+    if (p.fuel <= 0 && this.warnedFuel < 2) { this.warnedFuel = 2; toast('OUT OF FUEL! Glide down and land.', 'warn', 8000); Sound.warn(); }
     if (this.mode === 'rings' || this.mode === 'race') this.updateCourse(dt);
     if (this.mode === 'race') this.updateRacers(dt);
     if (this.mode === 'landing') this.updateLanding(dt);
+    Mission.update(dt);
     if (this.dest && this.mode === 'free') {
       const dd = Geo.dist(p.d.lat, p.d.lon, this.dest.lat, this.dest.lon);
       if (dd < 80000 && dd > 1500) this.markers.push({ pos: Frame.fromGeo(this.dest.lat, this.dest.lon, this.dest.elev + 30, new THREE.Vector3()), label: `${this.dest.ident} ${fmtDist(dd)}`, color: '#ffb84d' });
-      if (!this.arrived && p.onGround && p.d.gs < 2 && dd < 5000 && this.t > 20) {
+      if (!this.setup.mission && !this.arrived && p.onGround && p.d.gs < 2 && dd < 5000 && this.t > 20) {
         this.arrived = true; Sound.win();
         showResult('You arrived!', `<p>Welcome to <b>${esc(this.dest.name)}</b> (${this.dest.ident}).</p><div class="score"><span>Flight time</span><b>${fmtTime(this.t)}</b><span>Distance flown</span><b>${fmtDist(this.flown)}</b></div>`, { fly: true });
       }
@@ -9327,11 +9978,12 @@ const Game = {
       const fpm = Math.round(-ev.vs * FPM), k = clamp(-ev.vs / 4, 0, 1);
       Sound.thud(k); if (p.d.gs > 20) Sound.screech();
       PadHID.rumble(250, k, 0.4 + k * 0.4);
-      if (this.mode === 'landing') this.scoreTouchdown(ev);
+      const g = this.gradeTouchdown(ev); Career.touchdown(ev, g);
+      if (this.mode === 'landing') this.scoreTouchdown(ev, g);
       else toast(`Touchdown: ${settings.units === 'metric' ? (-ev.vs).toFixed(1) + ' m/s' : fpm + ' ft/min'}${fpm < 120 ? ' — butter!' : fpm < 300 ? ' — nice' : fpm < 600 ? ' — firm' : ' — hard!'}`, fpm < 600 ? 'good' : 'warn');
     } else if (ev.type === 'scrape') { toast('Scrape! Careful near the ground.', 'warn'); Sound.thud(0.3); }
     else if (ev.type === 'crash') {
-      Sound.crash(); PadHID.rumble(900, 1, 1); PadHID.light(255, 0, 0);
+      Career.crashed(); Sound.crash(); PadHID.rumble(900, 1, 1); PadHID.light(255, 0, 0);
       this.explode(); AP.disengage();
       setTimeout(() => { if (this.plane && this.plane.crashed) showResult('Crashed', `<p>${esc(ev.reason)}</p>`, { retry: true }); }, 1800);
     }
@@ -9386,10 +10038,12 @@ const Game = {
   },
   finishCourse() {
     const key = `${this.mode}:${this.ap.ident}:${this.plane.def.id}`, best = store.get('best', {}), time = this.runT;
-    this.finishT = time;
+    this.finishT = time; const place = this.mode === 'race' ? this.place() : 0;
+    if (this.mode === 'rings') Career.unlock('RING_MASTER'); else if (place === 1) { Career.unlock('RACE_WINNER'); Career.S.stats.wins++; }
+    if (Mission.course(time, place)) return;
+    Career.addXp(this.mode === 'race' ? [90, 60, 40, 20][place - 1] : 45, '');
     let html = `<div class="big">${fmtTime(time)}</div>`;
     if (this.mode === 'race') {
-      const place = this.place();
       html = `<div class="big">${['1st', '2nd', '3rd', '4th'][place - 1]} place</div><p style="text-align:center">Your time ${fmtTime(time)}</p>`;
       Sound.win();
       showResult(place === 1 ? 'You won the race!' : 'Race finished', html + this.raceTable(), { retry: true, fly: true });
@@ -9406,17 +10060,19 @@ const Game = {
   },
 
   // ---------- landing challenge ----------
-  scoreTouchdown(ev) {
+  // points for a touchdown on any runway, in the direction the plane was going. null when it was not on a runway
+  gradeTouchdown(ev) {
+    const rw = ev.runway, fpm = -ev.vs * FPM; if (!rw) return null;
+    const dir = Math.abs(wrap180(this.plane.d.hdg - rw.rw.hdg1)) < 90 ? 1 : -1, fromThr = dir * rw.along + rw.rw.len / 2;
+    const parts = [40 * clamp(1 - (fpm - 100) / 600, 0, 1), 25 * clamp(1 - Math.abs(rw.cross) / (rw.rw.width * 0.4), 0, 1), fromThr < 0 ? 0 : 25 * clamp(1 - Math.abs(fromThr - 320) / 500, 0, 1), 10 * clamp(1 - Math.abs(ev.bank) / 10, 0, 1)];
+    return { fpm, cross: rw.cross * dir, fromThr, bank: ev.bank, parts, total: Math.round(parts.reduce((a, b) => a + b, 0)), ap: rw.rw.ap, rw: rw.rw };
+  },
+  scoreTouchdown(ev, grade) {
     if (this.land && this.land.scored) return;
     const rw = ev.runway, end = this.end, d = this.plane.def;
     const fpm = -ev.vs * FPM;
     if (!rw || rw.rw !== end.rw) { this.land = { scored: true, off: true, fpm }; toast('You touched down off the runway!', 'warn'); return; }
-    const fromThr = end.dir * rw.along + end.rw.len / 2;
-    const sVs = 40 * clamp(1 - (fpm - 100) / 600, 0, 1);
-    const sCl = 25 * clamp(1 - Math.abs(rw.cross) / (end.rw.width * 0.4), 0, 1);
-    const sTd = fromThr < 0 ? 0 : 25 * clamp(1 - Math.abs(fromThr - 320) / 500, 0, 1);
-    const sBk = 10 * clamp(1 - Math.abs(ev.bank) / 10, 0, 1);
-    this.land = { scored: true, fpm, cross: rw.cross * end.dir, fromThr, bank: ev.bank, parts: [sVs, sCl, sTd, sBk], total: Math.round(sVs + sCl + sTd + sBk), stopT: 0 };
+    this.land = { scored: true, ...grade, stopT: 0 };
     toast(`Touchdown ${Math.round(fpm)} ft/min · now brake to a stop`, 'good');
   },
   updateLanding(dt) {
@@ -9429,13 +10085,14 @@ const Game = {
     if (p.onGround && p.d.gs < 1.5) L.stopT += dt; else L.stopT = 0;
     const onRw = p.d.runway && p.d.runway.rw === this.end.rw;
     if (L.off || (p.onGround && !onRw && p.d.gs > 3)) {
-      L.done = true; showResult('Off the runway', '<p>You need to touch down and stop on the runway. Line up early and keep the centre line between your wheels.</p>', { retry: true });
+      L.done = true; if (Mission.landScore(0, true)) return; showResult('Off the runway', '<p>You need to touch down and stop on the runway. Line up early and keep the centre line between your wheels.</p>', { retry: true });
       return;
     }
     if (L.stopT > 1.2) {
       L.done = true;
       const key = `landing:${this.ap.ident}:${this.end.id}:${p.def.id}`, best = store.get('best', {}), old = best[key];
       if (!old || L.total > old) { best[key] = L.total; store.set('best', best); }
+      if (Mission.landScore(L.total, false)) return;
       const grade = L.total >= 90 ? 'A+' : L.total >= 80 ? 'A' : L.total >= 70 ? 'B' : L.total >= 55 ? 'C' : L.total >= 40 ? 'D' : 'E';
       const m = settings.units === 'metric';
       Sound.win();
@@ -9499,19 +10156,478 @@ Events.on('rebase', xf => {
 });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// ---- 11b-career.js ----
+// ===== Career: missions, XP and ranks, the logbook, achievements and the daily challenge =====
+// The missions, ranks and achievements are in src/career.txt, which the Windows and Linux program reads too.
+const CAREER = (() => {
+  const c = { ranks: [], chapters: [], missions: [], awards: [], daily: {} };
+  for (const line of $('careerData').textContent.split('\n')) {
+    if (!line.trim() || line[0] === '#') continue;
+    const f = line.trim().split(';');
+    if (f[0] === 'rank') c.ranks.push({ xp: +f[1], name: f[2] });
+    else if (f[0] === 'chapter') c.chapters.push({ n: +f[1], name: f[2], text: f[3] });
+    else if (f[0] === 'award') c.awards.push({ id: f[1], title: f[2], text: f[3] });
+    else if (f[0] === 'daily') c.daily[f[1]] = f[2].split(',');
+    else if (f[0] === 'mission') c.missions.push({
+      id: f[1], chapter: +f[2], title: f[3], kind: f[4], plane: f[5], airport: f[6], runway: f[7], dest: f[8], time: +f[9], weather: f[10], wind: f[11],
+      goal: +f[12], xp: +f[13], points: f[14] ? f[14].split('|').map(p => { const q = p.split(','); return { name: q[0], lat: +q[1], lon: +q[2], ft: +(q[3] || 0) }; }) : [], text: f[15],
+    });
+  }
+  return c;
+})();
+const KIND_NAMES = { climb: 'Take-off', circuit: 'Circuit', land: 'Landing', route: 'Flight', rings: 'Rings', race: 'Race', glide: 'Engine out', tour: 'Sightseeing', drop: 'Supply drop' };
+
+const Career = (() => {
+  const blank = () => ({ xp: 0, stars: {}, awards: {}, log: [], daily: {}, flown: [], airports: [], countries: [], stats: { flights: 0, landings: 0, seconds: 0, metres: 0, best: 0, soft: 0, crashes: 0, drops: 0, wins: 0 } });
+  const S = blank(), saved = store.get('career', null);
+  if (saved) for (const k in S) if (saved[k] != null) S[k] = k === 'stats' ? { ...S.stats, ...saved.stats } : saved[k];
+  let saveAt = 0;
+  const save = () => { clearTimeout(saveAt); saveAt = setTimeout(() => store.set('career', S), 200); };
+  addEventListener('pagehide', () => store.set('career', S));
+
+  const rankOf = xp => { let i = 0; while (i < CAREER.ranks.length - 1 && xp >= CAREER.ranks[i + 1].xp) i++; return i; };
+  function rank() {
+    const i = rankOf(S.xp), r = CAREER.ranks[i], n = CAREER.ranks[i + 1];
+    return { i, name: r.name, next: n || null, frac: n ? (S.xp - r.xp) / (n.xp - r.xp) : 1 };
+  }
+  function addXp(n, why) {
+    n = Math.round(n); if (n <= 0) return 0;
+    const before = rankOf(S.xp); S.xp += n; save();
+    Notice.xp(n, why);
+    const after = rankOf(S.xp);
+    if (after > before) { Notice.card('rank', 'Promoted!', CAREER.ranks[after].name, 'You are now ' + CAREER.ranks[after].name + '.'); if (after >= 5) unlock('CAPTAIN'); }
+    return n;
+  }
+  function unlock(id) {
+    if (S.awards[id]) return;
+    const a = CAREER.awards.find(x => x.id === id); if (!a) return;
+    S.awards[id] = new Date().toISOString().slice(0, 10); save();
+    Notice.card('award', 'Achievement', a.title, a.text);
+    addXp(25, '');
+  }
+  const has = id => !!S.awards[id];
+
+  // ---- this flight ----
+  const F = { on: false };
+  function newFlight() {
+    Object.assign(F, { on: true, plane: Game.plane.def.id, from: Game.ap, air: 0, dist: 0, top: 0, airborne: false, left: false, grade: null, stopT: 0, loop: 0, loopInv: false, roll: 0, inv: 0, low: 0, done: false, crashed: false, landed: 0 });
+  }
+  function log(extra) {
+    S.log.unshift({ d: new Date().toISOString().slice(0, 10), p: F.plane, f: F.from.ident, s: Math.round(F.air), m: Math.round(F.dist), ...extra });
+    if (S.log.length > 200) S.log.length = 200;
+    S.stats.flights++; S.stats.seconds += F.air; S.stats.metres += F.dist; save();
+  }
+  // every frame of the flight (dt is flight time)
+  function tick(dt) {
+    const p = Game.plane; if (!F.on || !p || p.crashed) return;
+    const d = p.d, up = !p.onGround;
+    if (up && d.agl > 15 && d.gs > 25 && !F.airborne) {
+      F.airborne = true; F.grade = null; unlock('FIRST_FLIGHT');
+      if (!S.flown.includes(F.plane)) { S.flown.push(F.plane); save(); }
+      if (PLANES.every(q => S.flown.includes(q.id))) unlock('ALL_AIRCRAFT');
+    }
+    if (F.airborne) {
+      F.air += dt; F.dist += d.gs * dt; F.top = Math.max(F.top, d.alt);
+      if (F.dist > 100e3) unlock('LONG_HAUL');
+      if (d.alt * FT > 30000) unlock('HIGH_FLYER');
+      if (d.mach >= 0.8) unlock('NEARLY_MACH');
+    }
+    // aerobatics: how far round it has pitched or rolled without stopping
+    if (up && d.agl > 5) {
+      const pr = p.omega.x * RAD, rr = -p.omega.z * RAD, inverted = Math.abs(d.bank) > 120;
+      if (Math.abs(pr) < 6 || pr * F.loop < 0) { F.loop = pr; F.loopInv = false; } else { F.loop += pr * dt; if (inverted) F.loopInv = true; if (Math.abs(F.loop) > 345 && F.loopInv) { unlock('LOOPER'); F.loop = 0; } }
+      if (Math.abs(rr) < 15 || rr * F.roll < 0) F.roll = rr * 0.01; else { F.roll += rr * dt; if (Math.abs(F.roll) > 1080) { unlock('BARREL'); F.roll = 0; } }
+      F.inv = Math.abs(d.bank) > 150 ? F.inv + dt : 0; if (F.inv > 10) unlock('UPSIDE_DOWN');
+      F.low = d.agl < 30.5 && d.ias * KT > 100 ? F.low + dt : 0; if (F.low > 20) unlock('TREETOPS');
+      if (Life.balloonNear(p.pos) < 120) unlock('BALLOONIST');
+    } else { F.loop = F.roll = F.inv = F.low = 0; }
+    // stopped after a landing: into the logbook
+    if (F.airborne && p.onGround && F.grade) {
+      F.stopT = d.gs < 1.5 ? F.stopT + dt : 0;
+      if (F.stopT > 1.2) arrived();
+    }
+  }
+  function touchdown(ev, grade) {
+    if (!F.on || !F.airborne) return;
+    const p = Game.plane;
+    if (F.grade && p.t - F.gradeT < 6) return; // a bounce: the first touch counts
+    F.grade = grade || { off: true, fpm: -ev.vs * FPM, total: 0 }; F.gradeT = p.t; F.stopT = 0;
+    const g = F.grade;
+    if (g.fpm < 150) unlock('SMOOTH_LANDING');
+    if (g.fpm < 60) unlock('GREASER');
+    if (Env.sunEl < -4) unlock('NIGHT_LANDING');
+    if (!g.off && Math.abs(g.cross) < 3 && g.fromThr > 0) unlock('ON_THE_LINE');
+  }
+  function arrived() {
+    const g = F.grade, p = Game.plane, ap = g.ap || null;
+    F.airborne = false; F.landed++; S.stats.landings++;
+    if (ap) {
+      if (!S.airports.includes(ap.ident)) S.airports.push(ap.ident);
+      if (!S.countries.includes(ap.cc)) S.countries.push(ap.cc);
+      if (S.airports.length >= 5) unlock('AIRPORT_HOPPER');
+      if (S.countries.length >= 5) unlock('PASSPORT');
+      if (g.total >= 95) unlock('FULL_MARKS');
+      if (Env.weather === 'storm') unlock('STORM_PILOT');
+      if (Env.weather === 'snow') unlock('SNOW_BOOTS');
+      if (!p.engineOn || p.fail.engine || p.fuel <= 0) unlock('DEAD_STICK');
+      S.stats.best = Math.max(S.stats.best, g.total); S.stats.soft = S.stats.soft ? Math.min(S.stats.soft, Math.round(g.fpm)) : Math.round(g.fpm);
+    }
+    log({ t: ap ? ap.ident : '', v: Math.round(g.fpm), g: g.total, k: Game.setup.mission ? 'mission' : Game.mode });
+    // XP for the landing and the way there
+    if (ap && (F.air > 25 || Game.mode === 'landing')) addXp(5 + g.total * 0.25 + Math.min(F.dist / 2000, 150), 'Landing');
+    if (p.fuel < 0.98 && !p.fail.engine) { p.fuel = 1; toast('The fuel truck has filled your tanks.', 'good'); }
+    Mission.arrived(ap, g);
+    F.air = 0; F.dist = 0; F.from = ap || F.from; F.grade = null;
+  }
+  function crashed() { if (!F.on || F.crashed) return; F.crashed = true; S.stats.crashes++; if (F.airborne) log({ t: '', x: 1, k: Game.setup.mission ? 'mission' : Game.mode }); F.airborne = false; save(); Mission.crashed(); }
+  function closeFlight() { // left in the air: still counts as flying time
+    if (F.on && F.airborne && F.air > 20) log({ t: '', k: Game.setup && Game.setup.mission ? 'mission' : Game.mode });
+    F.on = false;
+  }
+
+  // ---- the daily challenge: the same for everybody on that day, on the web and in the program ----
+  function daily(date = new Date()) {
+    const key = date.toISOString().slice(0, 10), seed = +key.replace(/-/g, ''), r = n => hash2(seed, n), pick = (list, n) => list[Math.min(list.length - 1, Math.floor(r(n) * list.length))];
+    const kind = pick(['land', 'rings', 'race', 'circuit'], 1), plane = pick(kind === 'rings' || kind === 'race' ? ['trainer', 'aero', 'aero', 'bizjet'] : ['trainer', 'aero', 'bizjet', 'liner'], 2);
+    const big = plane === 'bizjet' || plane === 'liner', airport = pick(big ? CAREER.daily.long : CAREER.daily.any, 3);
+    const weather = pick(['clear', 'few', 'scattered', 'overcast', 'rain', 'snow', 'fog', 'storm', 'dust'], 4), wind = pick(['calm', 'light', 'moderate', 'strong', 'gusty'], 5), time = 5 + Math.floor(r(6) * 34) / 2;
+    return {
+      id: 'daily:' + key, key, daily: true, chapter: 0, title: 'Daily challenge', kind, plane, airport, runway: '', dest: '', time: time % 24, weather, wind, points: [],
+      goal: kind === 'land' ? 50 : kind === 'circuit' ? 45 : kind === 'race' ? 3 : plane === 'trainer' ? 230 : 185, xp: 150, text: '',
+    };
+  }
+  const dailyDone = key => S.daily[key] || 0;
+
+  function finishMission(m, stars, detail) {
+    const old = m.daily ? dailyDone(m.key) : S.stars[m.id] || 0, part = n => n ? m.xp * (0.6 + 0.2 * (n - 1)) : 0;
+    const gain = stars > old ? part(stars) - part(old) : m.xp * 0.1;
+    if (m.daily) { S.daily[m.key] = Math.max(old, stars); if (Object.keys(S.daily).length >= 3) unlock('DAILY_PILOT'); }
+    else {
+      S.stars[m.id] = Math.max(old, stars);
+      if (CAREER.missions.filter(x => x.chapter === 1).every(x => S.stars[x.id])) unlock('GRADUATE');
+      if (CAREER.missions.every(x => S.stars[x.id])) unlock('FULL_LOGBOOK');
+    }
+    save();
+    return addXp(gain, 'Mission');
+  }
+  const totalStars = () => CAREER.missions.reduce((t, m) => t + (S.stars[m.id] || 0), 0);
+  return { S, save, rank, addXp, unlock, has, tick, touchdown, crashed, closeFlight, newFlight, daily, dailyDone, finishMission, totalStars, flight: F, reset() { Object.assign(S, blank()); save(); } };
+})();
+
+// ---- the mission in progress ----
+const Mission = {
+  cur: null, over: false, idx: 0, crates: [], left: 0, dropDist: [], t: 0, group: null, away: false,
+  setupFor(m) {
+    const mode = m.kind === 'rings' ? 'rings' : m.kind === 'race' ? 'race' : m.kind === 'land' ? 'landing' : 'free';
+    return { mode, plane: m.plane, airport: m.airport, runway: m.runway, start: m.kind === 'glide' ? 'glide' : 'runway', dest: m.dest, time: m.time, weather: m.weather, wind: m.wind, livery: setup.livery, mission: m };
+  },
+  play(m) { closeOverlays(); Sound.init(); Game.start(this.setupFor(m)).catch(err => { console.error(err); toMenu(); }); },
+  begin() {
+    this.clear(); const m = this.cur = Game.setup.mission || null; this.over = false; this.idx = 0; this.t = 0; this.dropDist = []; this.left = 6; this.away = false; this.points = [];
+    if (!m) return;
+    this.group = new THREE.Group(); earth.add(this.group);
+    for (const p of m.points) { // tall see-through beams mark the places
+      const g = Terrain.heightAt(p.lat, p.lon).h, tour = m.kind === 'tour';
+      const mat = new THREE.MeshBasicMaterial({ color: tour ? 0xffc400 : 0x4dff88, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, fog: false });
+      const beam = new THREE.Mesh(tour ? new THREE.TorusGeometry(260, 14, 8, 48).rotateX(Math.PI / 2) : new THREE.CylinderGeometry(m.goal * 0.25, m.goal * 0.25, 600, 40, 1, true).translate(0, 300, 0), mat);
+      beam.matrixAutoUpdate = false; geoMatrix(p.lat, p.lon, g + (tour ? p.ft / FT : 0), 0, beam.matrix); beam.renderOrder = 5; this.group.add(beam);
+      this.points.push({ ...p, beam, mat, g, done: false, ecef: Geo.ecef(p.lat, p.lon, g + (tour ? p.ft / FT : 20)) });
+    }
+    const how = {
+      climb: `Climb ${fmtAlt(m.goal / FT)} above the airport.`, circuit: 'Take off, fly a circuit and land back here.', land: 'Land and brake to a stop on the runway.', route: `Fly to ${m.dest}, land and stop there.`,
+      rings: 'Fly through all the rings.', race: 'Beat the computer pilots.', glide: 'The engine is dead. Glide down and land on the runway.', tour: 'Fly past every sight, through the yellow circles.', drop: 'Fly low over each green beam and press X to drop a crate.',
+    }[m.kind];
+    toast(`${m.title}: ${how}`, 'good', 9000);
+    if (m.kind === 'glide') { const p = Game.plane; p.engineOn = false; p.fail.engine = true; }
+  },
+  clear() {
+    if (this.group) { earth.remove(this.group); this.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); this.group = null; }
+    for (const c of this.crates) scene.remove(c.mesh); this.crates = []; this.cur = null;
+  },
+  text() { // the line at the top of the screen
+    const m = this.cur, p = Game.plane; if (!m || this.over) return '';
+    if (m.kind === 'climb') return `Climb: ${fmtAlt(Math.max(0, p.d.alt - Game.ap.elev))} of ${fmtAlt(m.goal / FT)}`;
+    if (m.kind === 'circuit') return this.away ? `Now land at ${m.airport}` : 'Take off and fly around the airport';
+    if (m.kind === 'glide') return `Glide down to ${m.airport} · ${fmtAlt(p.d.agl)} left`;
+    if (m.kind === 'tour') return `Sight ${Math.min(this.points.filter(q => q.done).length + 1, this.points.length)} of ${this.points.length} · ${fmtTime(this.t).slice(0, -3)}`;
+    if (m.kind === 'drop') return `Crates delivered: ${this.points.filter(q => q.done).length} of ${this.points.length} · ${this.left} on board (X)`;
+    return '';
+  },
+  drop() {
+    const p = Game.plane, m = this.cur;
+    if (p.onGround) return toast('Take off before you drop anything.');
+    if (m && m.kind === 'drop') { if (this.left <= 0) return toast('No crates left.', 'warn'); this.left--; }
+    else if (this.crates.length > 8) return;
+    const mesh = Life.crate(); mesh.position.copy(p.pos).add(TMPV.set(0, -1.2, 0).applyQuaternion(p.quat)); scene.add(mesh);
+    this.crates.push({ mesh, v: p.vel.clone(), t: 0, down: false }); Sound.click(); Career.S.stats.drops++;
+  },
+  update(dt) {
+    this.t += dt; this.updateCrates(dt);
+    const m = this.cur, p = Game.plane; if (!m || this.over || p.crashed) return;
+    const field = Game.ap, far = Geo.dist(p.d.lat, p.d.lon, field.lat, field.lon);
+    if (m.kind === 'climb' && (p.d.alt - field.elev) * FT >= m.goal) {
+      const rate = p.def.id === 'liner' ? 2200 : p.def.engine === 'jet' ? 3500 : 650, par = 45 + m.goal / rate * 60;
+      this.win(this.t < par * 1.15 ? 3 : this.t < par * 1.5 ? 2 : 1, `Time ${fmtTime(this.t)}`);
+    }
+    if (m.kind === 'circuit' && !this.away && !p.onGround && far > 1800) { this.away = true; toast('Good. Now turn back, line up and land.', 'good', 5000); }
+    if (m.kind === 'tour' || m.kind === 'drop') {
+      const next = this.points.find(q => !q.done);
+      for (const q of this.points) {
+        if (q.done) continue;
+        const pos = Frame.fromEcef(q.ecef, new THREE.Vector3()), dist = pos.distanceTo(p.pos);
+        if (q === next) Game.markers.push({ pos, label: `${q.name} ${fmtDist(dist)}`, color: m.kind === 'tour' ? '#ffd23f' : '#7dff9a' });
+        q.mat.opacity = q === next ? 0.5 : 0.22;
+        if (m.kind === 'tour' && Math.hypot(pos.x - p.pos.x, pos.z - p.pos.z) < 420 && Math.abs(pos.y - p.pos.y) < 420) { q.done = true; q.beam.visible = false; Sound.chime(); toast(q.name + ' ✓', 'good'); }
+      }
+      if (m.kind === 'tour' && this.points.every(q => q.done)) {
+        let L = 0, a = field; for (const q of this.points) { L += Geo.dist(a.lat, a.lon, q.lat, q.lon); a = q; }
+        const par = 70 + L / (p.def.vcruise * 0.75 / KT); Career.unlock('TOUR_GUIDE');
+        this.win(this.t < par * 1.2 ? 3 : this.t < par * 1.7 ? 2 : 1, `Time ${fmtTime(this.t)}`);
+      }
+      if (m.kind === 'drop' && !next) {
+        const avg = this.dropDist.reduce((a, b) => a + b, 0) / this.dropDist.length;
+        this.win(avg < m.goal * 0.25 ? 3 : avg < m.goal * 0.55 ? 2 : 1, `Average distance ${Math.round(avg)} m`);
+      } else if (m.kind === 'drop' && this.left <= 0 && !this.crates.some(c => !c.down)) this.lose('You ran out of crates.');
+    }
+    if (m.kind === 'glide' && p.onGround && p.d.gs < 1 && !Career.flight.grade && this.t > 10) this.lose('You came down outside the airport.');
+  },
+  updateCrates(dt) {
+    for (const c of this.crates) {
+      if (c.down) continue; c.t += dt;
+      const open = smooth(1, 2.2, c.t); // the parachute opens after a second or two
+      const w = windAt(0, 100, c.t); c.v.y -= G * dt; const k = 0.02 + open * 1.3;
+      c.v.x += (w.x - c.v.x) * Math.min(1, k * dt * 1.4); c.v.z += (w.z - c.v.z) * Math.min(1, k * dt * 1.4); c.v.y += (-6 - c.v.y) * Math.min(1, (0.05 + open * 2.5) * dt);
+      c.mesh.position.addScaledVector(c.v, dt); c.mesh.userData.chute.scale.setScalar(Math.max(0.01, open)); c.mesh.rotation.y += dt * 0.4;
+      const g = Frame.toGeo(c.mesh.position), gh = Terrain.heightAt(g.lat, g.lon).h;
+      if (g.h <= gh + 0.6) {
+        c.mesh.position.y += gh + 0.6 - g.h; c.down = true; c.mesh.userData.chute.visible = false;
+        const m = this.cur; if (!m || m.kind !== 'drop' || this.over) continue;
+        let best = null, bd = 1e9; for (const q of this.points) { const dd = Geo.dist(g.lat, g.lon, q.lat, q.lon); if (!q.done && dd < bd) { bd = dd; best = q; } }
+        if (best && bd <= m.goal) { best.done = true; best.beam.visible = false; this.dropDist.push(bd); Sound.chime(); toast(`${best.name}: ${Math.round(bd)} m from the marker!`, 'good', 5000); if (bd < 40) Career.unlock('SPECIAL_DELIVERY'); }
+        else toast(`Missed by ${fmtDist(bd)}. Try again.`, 'warn', 5000);
+      }
+    }
+  },
+  // stopped after a landing
+  arrived(ap, g) {
+    const m = this.cur; if (!m || this.over) return;
+    if (m.kind === 'land') return; // the landing challenge reports its own score
+    const byScore = goal => g.total >= Math.min(92, goal + 40) ? 3 : g.total >= goal + 20 ? 2 : 1;
+    if (m.kind === 'circuit' && this.away && ap && ap.ident === m.airport) { if (g.total >= m.goal) this.win(byScore(m.goal), `Landing ${g.total} / 100`); else this.lose(`The landing scored ${g.total}. This mission needs ${m.goal}.`); }
+    if (m.kind === 'glide') { if (ap) this.win(byScore(30), `Landing ${g.total} / 100`); else this.lose('You came down off the runway.'); }
+    if (m.kind === 'route') { if (ap && ap.ident === m.dest) this.win(g.total >= 80 ? 3 : g.total >= 55 ? 2 : 1, `Landing ${g.total} / 100 · ${fmtTime(this.t)}`); else toast(`This is not ${m.dest} yet.`, 'warn'); }
+  },
+  landScore(total, off) { // from the landing challenge
+    const m = this.cur; if (!m || this.over || m.kind !== 'land') return false;
+    if (off || total < m.goal) this.lose(off ? 'You need to touch down and stop on the runway.' : `The landing scored ${total}. This mission needs ${m.goal}.`);
+    else this.win(total >= Math.min(92, m.goal + 40) ? 3 : total >= m.goal + 20 ? 2 : 1, `Landing ${total} / 100`);
+    return true;
+  },
+  course(time, place) {
+    const m = this.cur; if (!m || this.over) return false;
+    if (m.kind === 'rings') this.win(time <= m.goal ? 3 : time <= m.goal * 1.3 ? 2 : 1, `Time ${fmtTime(time)}`);
+    else if (m.kind === 'race') { if (place <= m.goal) this.win(Math.max(1, 4 - place), `${['1st', '2nd', '3rd', '4th'][place - 1]} place · ${fmtTime(time)}`); else this.lose(`You came ${['1st', '2nd', '3rd', '4th'][place - 1]}. This mission needs ${['1st', '2nd', '3rd'][m.goal - 1]} place${m.goal > 1 ? ' or better' : ''}.`); }
+    else return false;
+    return true;
+  },
+  crashed() { this.over = !!this.cur || this.over; },
+  win(stars, detail) {
+    const m = this.cur; this.over = true; Sound.win(); Life.fireworks(Game.plane.pos);
+    const xp = Career.finishMission(m, stars, detail), list = CAREER.missions, i = list.indexOf(m), nx = i >= 0 ? list[i + 1] : null;
+    setTimeout(() => {
+      if (Game.setup?.mission !== m || Game.state !== 'flying') return;
+      showResult('Mission complete!', `<div class="medal"><div class="mstars">${[1, 2, 3].map(k => `<i class="${k <= stars ? 'on' : ''}">★</i>`).join('')}</div><b>${esc(m.title)}</b><span>${esc(detail)}</span><em>+${xp} XP</em></div>`, { retry: true, fly: true, next: nx });
+    }, m.kind === 'climb' || m.kind === 'tour' || m.kind === 'drop' ? 1200 : 300);
+  },
+  lose(why) { const m = this.cur; this.over = true; Sound.warn(); setTimeout(() => { if (Game.setup?.mission === m && Game.state === 'flying') showResult('Mission not finished', `<p style="text-align:center">${esc(why)}</p>`, { retry: true, fly: true, kind: 'bad' }); }, 300); },
+};
+
+// ---- things that break, if the player wants that ----
+const Failures = {
+  next: 0,
+  plan() { const k = settings.failures; this.next = k === 'off' ? Infinity : -Math.log(1 - Math.random()) * (k === 'often' ? 150 : 700) + 45; },
+  update(dt) {
+    const p = Game.plane; if (settings.failures === 'off' || Game.mode !== 'free' || Game.setup.mission || p.onGround) return;
+    this.next -= dt; if (this.next > 0) return; this.plan();
+    const f = p.fail, all = ['engine', 'flaps', 'ap', ...(p.def.gearRetract ? ['gear'] : [])].filter(k => !f[k]); if (!all.length) return;
+    const k = all[Math.floor(Math.random() * all.length)]; f[k] = true; Sound.warn();
+    if (k === 'engine') p.engineOn = false;
+    if (k === 'ap') AP.disengage();
+    toast({ engine: 'ENGINE FAILURE! Lower the nose, keep your speed and find a place to land.', flaps: 'The flaps are jammed where they are.', gear: 'The landing gear is jammed. Land gently!', ap: 'The autopilot has failed. Fly by hand.' }[k], 'warn', 9000);
+  },
+};
+
+// ---- 11c-cockpit.js ----
+// ===== Cockpit extras: notices, tower radio, checklists, the small map, replay and photo mode =====
+const Notice = {
+  queue: [], busy: false, xpSum: 0, xpT: 0,
+  card(kind, head, title, text) { this.queue.push({ kind, head, title, text }); if (!this.busy) this.next(); },
+  next() {
+    const n = this.queue.shift(), el = $('notice'); if (!n) { this.busy = false; el.hidden = true; return; }
+    this.busy = true; el.className = 'n-' + n.kind; el.innerHTML = `<i>${n.kind === 'rank' ? '✈' : '★'}</i><div><small>${esc(n.head)}</small><b>${esc(n.title)}</b><span>${esc(n.text)}</span></div>`; el.hidden = false;
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; Sound.award(n.kind === 'rank');
+    setTimeout(() => this.next(), 4200);
+  },
+  xp(n, why) { this.xpSum += n; const el = $('xpPop'); el.textContent = `+${this.xpSum} XP`; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(this.xpT); this.xpT = setTimeout(() => { el.hidden = true; this.xpSum = 0; }, 2400); },
+};
+
+// ---- the tower: words at the bottom of the screen, and a voice if it is switched on ----
+const Radio = (() => {
+  const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const digits = s => String(s).split('').map(c => /\d/.test(c) ? WORDS[+c] : { L: 'left', R: 'right', C: 'centre' }[c] || c).join(' ');
+  let said = new Set(), hideAt = 0, airT = 0, lastTraffic = 0, wasGround = true;
+  const call = () => Game.plane.def.name.split(' ')[0] + ' One';
+  const wind = () => Env.windSpeed < 1 ? ['wind calm', 'wind calm'] : [`wind ${pad3(Env.windDir)}° at ${Math.round(Env.windSpeed * KT)} knots`, `wind ${digits(pad3(Env.windDir))} degrees, ${Math.round(Env.windSpeed * KT)} knots`];
+  function say(who, text, spoken = text) {
+    if (settings.radio === 'off') return;
+    const el = $('radio'); el.innerHTML = `<b>${esc(who)}</b> ${esc(text)}`; el.hidden = false; hideAt = performance.now() + 3500 + text.length * 55; Sound.squelch();
+    if (settings.voice === 'on' && 'speechSynthesis' in window && !Sound.muted) { try { const u = new SpeechSynthesisUtterance(spoken); u.lang = 'en-GB'; u.rate = 1.12; u.pitch = 0.9; u.volume = Math.min(1, settings.volume * 1.2); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { } }
+  }
+  const once = (key, fn) => { if (!said.has(key)) { said.add(key); fn(); } };
+  function begin() {
+    said = new Set(); airT = 0; lastTraffic = 0; wasGround = Game.plane.onGround; const w = wind(), id = Game.end.id, name = Game.ap.city || Game.ap.name;
+    if (Game.setup.mission?.kind === 'glide') return setTimeout(() => Game.state === 'flying' && say(name + ' Tower', `${call()}, we see you. All runways are yours, ${w[0]}. Good luck.`, `${call()}, we see you. All runways are yours. ${w[1]}. Good luck.`), 1500);
+    if (Game.mode === 'landing') setTimeout(() => Game.state === 'flying' && say(name + ' Tower', `${call()}, runway ${id}, ${w[0]}, cleared to land.`, `${call()}, runway ${digits(id)}, ${w[1]}, cleared to land.`), 1500);
+    else if (Game.plane.onGround) setTimeout(() => Game.state === 'flying' && say(name + ' Tower', `${call()}, runway ${id}, ${w[0]}, cleared for take-off.`, `${call()}, runway ${digits(id)}, ${w[1]}, cleared for take off.`), 1500);
+  }
+  function update(dt) {
+    if (hideAt && performance.now() > hideAt) { hideAt = 0; $('radio').hidden = true; }
+    const p = Game.plane; if (!p || p.crashed || Game.mode === 'race' || Game.mode === 'rings') return;
+    if (p.onGround) { if (!wasGround && p.d.gs < 1.5) { wasGround = true; const ap = p.d.runway && p.d.runway.rw.ap; if (ap && airT > 40) say(ap.city + ' Ground', `Welcome to ${ap.name}. Taxi to the stand when you are ready.`); airT = 0; said.delete('arr'); } return; }
+    airT += dt; wasGround = false;
+    if (airT > 14 && Game.startType === 'runway') once('dep', () => say('Departure', `${call()}, radar contact. Climb as you like and enjoy the flight.`));
+    if (p.fail.engine) once('mayday', () => say('Emergency', `${call()}, understood, your engine has stopped. All other traffic is staying clear.`));
+    if (airT > 100 && Game.mode === 'free' && p.d.agl < 1500 && p.d.vs < 0.5) {
+      const near = Airports.near(p.d.lat, p.d.lon, 14000)[0];
+      if (near && !said.has('arr' + near.ident)) { said.add('arr' + near.ident); let best = null; for (const e of Airports.ends(near)) { const k = Math.cos((e.hdg - Env.windDir) * DEG) * (Env.windSpeed > 1 ? 1 : 0) + e.rw.len / 4000; if (!best || k > best.k) best = { k, e }; } const w = wind(); say(near.city + ' Tower', `${call()}, ${near.ident} is ${fmtDist(Geo.dist(p.d.lat, p.d.lon, near.lat, near.lon))} away. Runway ${best.e.id} in use, ${w[0]}, cleared to land.`, `${call()}, runway ${digits(best.e.id)} in use, ${w[1]}, cleared to land.`); }
+    }
+    if ((lastTraffic -= dt) < 0) { lastTraffic = 2; for (const t of Life.traffic) if (t.kind !== 'high' && t.t > 0) { const v = TMPV.copy(t.P).sub(p.pos), dd = v.length(); if (dd < 4000 && dd > 150) { const rel = wrap360(Math.atan2(v.x, -v.z) * RAD - p.d.hdg), clock = Math.round(rel / 30) || 12; lastTraffic = 75; say('Departure', `${call()}, traffic at your ${clock} o'clock, ${fmtDist(dd)}, a ${t.name}, ${v.y > 60 ? 'above you' : v.y < -60 ? 'below you' : 'same height'}.`); break; } } }
+  }
+  return { begin, update, say };
+})();
+
+// ---- checklists that tick themselves ----
+const Checklist = (() => {
+  const LISTS = {
+    start: ['Before take-off', p => [[!p.park, 'Parking brake off'], [p.flapIdx === p.def.takeoffFlaps || p.flapIdx > 0, 'Flaps ' + p.def.flapNames[p.def.takeoffFlaps]], [p.spoilerCmd === 0, 'Spoilers in'], [p.engineOn, 'Engine running'], [p.thr > 0.9, 'Full power'], [p.d.ias * KT > p.def.vr, `Pull at ${Math.round(p.def.vr)} kt`]]],
+    climb: ['After take-off', p => [[p.d.vs > 0.5, 'Climbing'], ...(p.def.gearRetract ? [[p.gearCmd === 0, 'Gear up (G)']] : []), [p.flapIdx === 0, 'Flaps up'], [p.d.ias * KT > p.def.vy * 0.92, `Speed ${Math.round(p.def.vy)} kt or more`]]],
+    cruise: ['Cruise', p => [[p.gearCmd === 0 || !p.def.gearRetract, 'Gear up'], [p.flapIdx === 0, 'Flaps up'], [p.thr < 0.92, 'Power back a little'], [Math.abs(p.d.vs) < 1.5, 'Level flight'], [AP.on, 'Autopilot (Z), if you like']]],
+    approach: ['Before landing', p => [[p.d.ias * KT < p.def.vfe, `Below ${Math.round(p.def.vfe)} kt`], ...(p.def.gearRetract ? [[p.gear > 0.98, 'Gear down (G)']] : []), [p.flapIdx >= p.def.approachFlaps, 'Flaps ' + p.def.flapNames[p.def.approachFlaps]], [Math.abs(p.d.ias * KT - p.def.vapp) < 10, `Speed ${Math.round(p.def.vapp)} kt`], [p.d.vs > -6 && p.d.vs < -0.5, 'Sinking gently']]],
+    roll: ['After landing', p => [[p.thr < 0.05, 'Power idle'], [p.brake > 0 || p.park || p.d.gs < 1.5, 'Brakes (B)'], [p.d.gs < 1.5, 'Stopped'], [p.flapIdx === 0, 'Flaps up']]],
+  };
+  let t = 0, flown = false, last = '';
+  const phase = p => {
+    if (p.onGround) return flown ? 'roll' : 'start';
+    flown = true; const near = Airports.near(p.d.lat, p.d.lon, 15000).length > 0;
+    if (Game.mode === 'landing' || (near && p.d.agl < 900 && p.d.vs < 0.3 && p.airTime > 40)) return 'approach';
+    return p.d.agl < 1000 && p.airTime < 150 ? 'climb' : 'cruise';
+  };
+  return {
+    begin() { flown = false; last = ''; $('check').hidden = settings.check !== 'on'; },
+    toggle() { settings.check = settings.check === 'on' ? 'off' : 'on'; saveSettings(); $('check').hidden = settings.check !== 'on'; $('checkBtn').classList.toggle('on', settings.check === 'on'); last = ''; },
+    update(dt) {
+      if (settings.check !== 'on' || (t -= dt) > 0) return; t = 0.25; const p = Game.plane, [name, list] = LISTS[phase(p)];
+      const html = `<b>${name}</b>` + list(p).map(([ok, s]) => `<span class="${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${esc(s)}</span>`).join('');
+      if (html !== last) { last = html; $('check').innerHTML = html; }
+    },
+  };
+})();
+
+// ---- replay: the last five minutes, from any camera, at any speed ----
+const Replay = (() => {
+  const buf = []; let acc = 0, clock = 0, at = 0, rate = 1, playing = false, keep = null, on = false;
+  const STEP = 0.05, MAX = 6000;
+  function record(dt) {
+    acc += dt; clock += dt; if (acc < STEP) return; acc = 0; const p = Game.plane, d = p.d;
+    const q = Frame.toGeo(p.pos);
+    buf.push([q.lat, q.lon, q.h, d.hdg, d.pitch, d.bank, p.flap, p.gear, p.spoiler, p.ctl.e, p.ctl.a, p.ctl.r, p.rpm, p.n1, p.onGround ? 1 : 0, p.smoke ? 1 : 0, p.thr, d.gs, d.ias, d.tas, d.vs, d.agl, clock]);
+    if (buf.length > MAX) buf.splice(0, 600);
+  }
+  const T = 22, long = () => buf[buf.length - 1][T] - buf[0][T];
+  function pose() {
+    const p = Game.plane, t = at + buf[0][T]; let lo = 0, hi = buf.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (buf[m][T] <= t) lo = m; else hi = m; }
+    const a = buf[lo], b = buf[hi], step = Math.max(0.001, b[T] - a[T]), f = clamp((t - a[T]) / step, 0, 1), L = n => lerp(a[n], b[n], f), A = n => a[n] + wrap180(b[n] - a[n]) * f;
+    Frame.fromGeo(L(0), L(1), L(2), p.pos); p.setHeading(wrap360(A(3)), L(4), A(5));
+    const nx = Frame.fromGeo(b[0], b[1], b[2], TMPV), pv = Frame.fromGeo(a[0], a[1], a[2], TMPL); p.vel.copy(nx).sub(pv).divideScalar(step);
+    Object.assign(p, { flap: L(6), gear: L(7), spoiler: L(8), rpm: L(12), n1: L(13), onGround: !!a[14], smoke: !!a[15], thr: L(16) }); p.ctl.e = L(9); p.ctl.a = L(10); p.ctl.r = L(11);
+    Object.assign(p.d, { lat: L(0), lon: L(1), alt: L(2), hdg: wrap360(A(3)), pitch: L(4), bank: A(5), gs: L(17), ias: L(18), tas: L(19), vs: L(20), agl: L(21) }); p.stallWarn = false; p.buffet = 0;
+  }
+  function open() {
+    if (buf.length < 40) return toast('Fly a little first, then you can watch it again.');
+    const p = Game.plane; if (!p) return;
+    keep = { pos: p.pos.clone(), vel: p.vel.clone(), quat: p.quat.clone(), omega: p.omega.clone(), d: { ...p.d }, ctl: { ...p.ctl }, flap: p.flap, gear: p.gear, spoiler: p.spoiler, rpm: p.rpm, n1: p.n1, onGround: p.onGround, smoke: p.smoke, thr: p.thr, crashed: p.crashed, cam: Cam.mode };
+    if (p.crashed) { p.crashed = null; p.root.visible = true; if (Game.fx) Game.fx.group.visible = false; }
+    on = true; at = Math.max(0, long() - 60); rate = 1; playing = true; $('rpSpeed').value = '1'; $('rpSeek').max = long(); Input.looking = true; Cam.set(2); openOverlay('replay'); Career.unlock('ENCORE');
+  }
+  function close() {
+    if (!on) return; on = false; Input.looking = false; const p = Game.plane; if (!p || !keep) return;
+    p.pos.copy(keep.pos); p.vel.copy(keep.vel); p.quat.copy(keep.quat); p.omega.copy(keep.omega); Object.assign(p.d, keep.d); Object.assign(p.ctl, keep.ctl);
+    for (const k of ['flap', 'gear', 'spoiler', 'rpm', 'n1', 'onGround', 'smoke', 'thr', 'crashed']) p[k] = keep[k];
+    p._lastHdg = null; if (p.crashed) { p.root.visible = false; if (Game.fx) Game.fx.group.visible = true; } PlaneFX.clear(); Cam.set(keep.cam); keep = null;
+  }
+  function update(dt) {
+    if (!on) return; const end = long();
+    if (playing) { at += dt * rate; if (at >= end) { at = end; playing = false; } }
+    pose(); $('rpPlay').textContent = playing ? '❚❚' : '▶'; if (document.activeElement !== $('rpSeek') || playing) $('rpSeek').value = at; $('rpTime').textContent = `${fmtTime(at).slice(0, -3)} / ${fmtTime(end).slice(0, -3)}`;
+  }
+  Events.on('rebase', xf => { if (keep) { xf.point(keep.pos); xf.dir(keep.vel); xf.quat(keep.quat); } });
+  $('rpPlay').onclick = () => { if (!playing && at >= long() - 0.05) at = 0; playing = !playing; };
+  $('rpSeek').addEventListener('input', () => { at = +$('rpSeek').value; playing = false; });
+  $('rpSpeed').onchange = () => { rate = +$('rpSpeed').value; };
+  $('rpView').onclick = () => Cam.set(Cam.mode + 1);
+  $('rpExit').onclick = () => backOverlay();
+  return { record, open, close, update, clear() { buf.length = 0; acc = 0; }, get on() { return on; }, get length() { return buf.length; } };
+})();
+
+// ---- photo mode: stop the world, move the camera, choose a look, save the picture ----
+const Photo = (() => {
+  const LOOKS = { none: '', warm: 'sepia(.25) saturate(1.25) contrast(1.05)', cool: 'hue-rotate(-12deg) saturate(1.1) brightness(1.03)', vivid: 'saturate(1.6) contrast(1.12)', mono: 'grayscale(1) contrast(1.15)', old: 'sepia(.75) contrast(.95) brightness(1.05)', drama: 'contrast(1.4) saturate(.8) brightness(.95)' };
+  let on = false, st = null, time0 = 0;
+  const val = id => +$(id).value;
+  function open() {
+    if (!Game.plane) return; const p = Game.plane; on = true; time0 = Env.time; Input.looking = true;
+    st = { yaw: wrap180(p.d.hdg + 215), pitch: 8, dist: p.def.len * 2.1 + 6, x: 0, y: 0 }; $('phFov').value = 45; $('phRoll').value = 0; $('phTime').value = Env.time; $('phLook').value = 'none'; canvas.style.filter = ''; openOverlay('photo');
+  }
+  function close() { if (!on) return; on = false; Input.looking = false; canvas.style.filter = ''; Env.time = time0; Cam.init = false; }
+  function camera_() {
+    const p = Game.plane, L = Input.look; st.yaw = wrap180(st.yaw - L.dx * 0.25); st.pitch = clamp(st.pitch + L.dy * 0.2, -60, 89); st.dist = clamp(st.dist * Math.pow(1.02, L.zoom), p.def.len * 0.7, p.def.len * 60); L.dx = L.dy = L.zoom = 0; L.reset = false;
+    p.parts.cockpit(false); const y = st.yaw * DEG, q = st.pitch * DEG;
+    camera.position.set(Math.sin(y) * Math.cos(q), Math.sin(q), Math.cos(y) * Math.cos(q)).multiplyScalar(st.dist).add(p.pos);
+    const g = Frame.toGeo(camera.position), gh = Terrain.heightAt(g.lat, g.lon).h; if (g.h < gh + 0.7) camera.position.y += gh + 0.7 - g.h;
+    camera.up.set(0, 1, 0); camera.lookAt(p.pos); camera.rotateZ(val('phRoll') * DEG);
+    const right = TMPR.set(1, 0, 0).applyQuaternion(camera.quaternion), k = st.dist * Math.tan(val('phFov') * DEG / 2);
+    camera.position.addScaledVector(right, -val('phX') * k * 1.4).addScaledVector(TMPV.set(0, 1, 0).applyQuaternion(camera.quaternion), -val('phY') * k * 0.8);
+    if (camera.fov !== val('phFov')) { camera.fov = val('phFov'); camera.updateProjectionMatrix(); }
+    Env.time = val('phTime');
+  }
+  function save() {
+    renderer.render(scene, camera); const w = canvas.width, h = canvas.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    g.filter = LOOKS[$('phLook').value] || 'none'; g.drawImage(canvas, 0, 0); g.filter = 'none';
+    const v = g.createRadialGradient(w / 2, h / 2, h * 0.45, w / 2, h / 2, Math.hypot(w, h) * 0.55); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
+    c.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `flying-simulator-${Game.ap.ident}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }, 'image/png');
+    $('photo').classList.remove('flash'); void $('photo').offsetWidth; $('photo').classList.add('flash'); Sound.shutter(); Career.unlock('PHOTOGRAPHER'); return c;
+  }
+  $('phLook').onchange = () => { canvas.style.filter = LOOKS[$('phLook').value]; };
+  $('phSave').onclick = save; $('phExit').onclick = () => backOverlay();
+  return { open, close, camera: camera_, save, get on() { return on; } };
+})();
+
 // ---- 12-ui.js ----
 // ===== Menus, flight setup, world map, settings and the main loop =====
-const OVERLAYS = ['loading', 'menu', 'setup', 'pause', 'settings', 'help', 'mapview', 'result'];
+const OVERLAYS = ['loading', 'menu', 'setup', 'pause', 'settings', 'help', 'mapview', 'result', 'career', 'replay', 'photo'];
 const stack = [];
 const topOverlay = () => stack[stack.length - 1];
 function syncOverlays() {
   const top = topOverlay(), flying = Game.state === 'flying';
   for (const id of OVERLAYS) $(id).hidden = id !== top;
-  $('hud').hidden = !flying;
+  if (top !== 'replay') Replay.close(); if (top !== 'photo') Photo.close();
+  $('hud').hidden = !flying || top === 'replay' || top === 'photo';
   Game.paused = flying && !!top;
   Input.active = flying && !top;
   if (top === 'mapview') MapView.start(); else MapView.stop();
   if (top === 'settings') refreshSettings();
+  if (top === 'menu') showPilot();
+  unfocusPad();
   if (top && document.pointerLockElement) document.exitPointerLock?.();
 }
 function showOnly(id) { stack.length = 0; if (id) stack.push(id); syncOverlays(); }
@@ -9537,12 +10653,14 @@ function bigMsg(text, ms = 800) { const el = $('bigmsg'); el.textContent = text;
 function showResult(title, html, opt = {}) {
   $('resTitle').textContent = title; $('resBody').innerHTML = html;
   $('result').querySelector('.sheet').className = 'sheet small ' + (opt.kind || (/^(Crash|Off the)/.test(title) ? 'bad' : 'good'));
-  $('resRetry').hidden = !opt.retry; $('resFly').hidden = !opt.fly;
+  $('resRetry').hidden = !opt.retry; $('resFly').hidden = !opt.fly; $('resReplay').hidden = Replay.length < 60;
+  resNextMission = opt.next || null; $('resNext').hidden = !opt.next; $('resRetry').classList.toggle('primary', !opt.next);
+  if (opt.next) $('resNext').textContent = 'Next: ' + opt.next.title;
   openOverlay('result');
 }
 function openPause() {
   $('pTime').value = Env.time; $('pTimeVal').textContent = fmtClock(Env.time);
-  $('pWx').value = Env.weather; $('pWind').value = Env.windName;
+  $('pWx').value = Env.live ? 'live' : Env.weather; $('pWind').value = Env.windName;
   openOverlay('pause');
 }
 function toMenu() {
@@ -9555,10 +10673,14 @@ function toMenu() {
 // ---------- actions from every input ----------
 function padStart() {
   const top = topOverlay();
+  const f = document.querySelector('.padfocus'); if (f) return f.tagName === 'SELECT' ? (f.selectedIndex = (f.selectedIndex + 1) % f.options.length, f.dispatchEvent(new Event('change'))) : f.click();
   if (top === 'menu') openSetup(setup.mode || 'free');
+  else if (top === 'career') $('careerFly').click();
+  else if (top === 'replay') $('rpPlay').click();
+  else if (top === 'photo') $('phSave').click();
   else if (top === 'setup') $('setupGo').click();
   else if (top === 'pause') $('pResume').click();
-  else if (top === 'result') (!$('resRetry').hidden ? $('resRetry') : !$('resFly').hidden ? $('resFly') : $('resMenu')).click();
+  else if (top === 'result') (!$('resNext').hidden ? $('resNext') : !$('resRetry').hidden ? $('resRetry') : !$('resFly').hidden ? $('resFly') : $('resMenu')).click();
   else if (top === 'help' || top === 'settings' || top === 'mapview') backOverlay();
 }
 Input.onAction = (name, arg) => {
@@ -9568,16 +10690,95 @@ Input.onAction = (name, arg) => {
     if (name === 'map' && top === 'mapview') return backOverlay();
     if (name === 'back') return backOverlay();
     if (name === 'padStart') return padStart();
+    if (name === 'menuNav') return padMove(arg);
+    if (name === 'replay' && top === 'replay' || name === 'photo' && top === 'photo') return backOverlay();
     return;
   }
   Game.action(name, arg);
 };
 
+// ---- moving through the menus with a controller: jumps to the nearest button in that direction ----
+function unfocusPad() { for (const e of document.querySelectorAll('.padfocus')) e.classList.remove('padfocus'); }
+function padMove([dx, dy]) {
+  const box = $(topOverlay()), cur = box.querySelector('.padfocus'), list = [...box.querySelectorAll('button, select, input[type=range]')].filter(e => e.offsetParent && !e.disabled);
+  if (!list.length) return;
+  if (cur && cur.type === 'range' && dx) { cur.value = +cur.value + dx * Math.max(+cur.step || 1, (cur.max - cur.min) / 20); cur.dispatchEvent(new Event('input')); return; }
+  let best = null, bd = 1e9; const c = cur && cur.getBoundingClientRect();
+  if (!cur) best = list[0]; else for (const e of list) {
+    if (e === cur) continue; const r = e.getBoundingClientRect(), x = (r.left + r.right - c.left - c.right) / 2, y = (r.top + r.bottom - c.top - c.bottom) / 2, along = x * dx + y * dy, side = Math.abs(x * dy) + Math.abs(y * dx);
+    if (along > 6 && along + side * 2.2 < bd) { bd = along + side * 2.2; best = e; }
+  }
+  if (best) { unfocusPad(); best.classList.add('padfocus'); best.scrollIntoView({ block: 'nearest' }); Sound.click(); }
+}
+
 // ---------- main menu ----------
 for (const b of document.querySelectorAll('#menu .mode')) b.addEventListener('click', () => { Sound.init(); openSetup(b.dataset.mode); });
+$('mMissions').onclick = () => openCareer('missions');
+$('mDaily').onclick = () => openCareer('daily');
+$('mLog').onclick = $('pilot').onclick = () => openCareer('log');
+$('mAwards').onclick = () => openCareer('awards');
 $('mSettings').onclick = () => openOverlay('settings');
 $('mHelp').onclick = () => openOverlay('help');
 $('helpClose').onclick = backOverlay;
+
+// ---------- career: missions, the daily challenge, logbook, achievements, statistics ----------
+const PLANE_NAME = id => (PLANES.find(p => p.id === id) || PLANES[0]).name, WX_NAME = id => ([...$('wxSel').options].find(o => o.value === id) || { text: id }).text;
+const starRow = n => `<span class="st3">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
+const nextMission = () => CAREER.missions.find(m => !Career.S.stars[m.id]) || CAREER.missions[0];
+function showPilot() {
+  const r = Career.rank(), S = Career.S, d = Career.daily(), nm = nextMission(), ap = Airports.byIdent.get(d.airport);
+  $('pilotBadge').textContent = r.i + 1; $('pilotRank').textContent = r.name; $('pilotBar').style.width = Math.round(r.frac * 100) + '%';
+  $('pilotXp').textContent = r.next ? `${S.xp.toLocaleString()} XP · ${(r.next.xp - S.xp).toLocaleString()} more for ${r.next.name}` : `${S.xp.toLocaleString()} XP`;
+  $('pilotStars').textContent = `${Career.totalStars()}/${CAREER.missions.length * 3}`; $('pilotAwards').textContent = `${Object.keys(S.awards).length}/${CAREER.awards.length}`;
+  $('heroNext').textContent = Career.totalStars() ? `Next: ${nm.title}` : `${CAREER.missions.length} missions, from your first take-off to storms at night`;
+  $('heroDay').textContent = new Date(d.key + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  $('heroDaily').textContent = Career.dailyDone(d.key) ? `Done today: ${'★'.repeat(Career.dailyDone(d.key))}` : `${KIND_NAMES[d.kind]} at ${ap ? ap.city || ap.name : d.airport}`;
+}
+let careerTab = 'missions', careerPick = null;
+function openCareer(tab, pick) { careerTab = tab; careerPick = pick || (tab === 'daily' ? Career.daily() : nextMission()); openOverlay('career'); drawCareer(); $('career').scrollTop = 0; }
+const GOAL_TEXT = m => ({
+  climb: () => `Climb ${fmtAlt(m.goal / FT)} above the airport`, circuit: () => `Land back with ${m.goal} points or more`, land: () => `Land with ${m.goal} points or more`, route: () => `Land at ${m.dest} and stop`,
+  rings: () => `All rings. Three stars under ${fmtTime(m.goal).slice(0, -3)}`, race: () => m.goal === 1 ? 'Win the race' : `Finish in the first ${m.goal}`, glide: () => 'Reach the runway without an engine', tour: () => `See ${m.points.length} sights: ${m.points.map(p => p.name).join(', ')}`, drop: () => `Deliver to ${m.points.length} places`,
+}[m.kind]());
+function briefHtml(m) {
+  const ap = Airports.byIdent.get(m.airport), to = m.dest && Airports.byIdent.get(m.dest), stars = m.daily ? Career.dailyDone(m.key) : Career.S.stars[m.id] || 0;
+  return `<div class="brief"><div><span class="tag">${KIND_NAMES[m.kind]}</span> ${starRow(stars)}<h3>${esc(m.title)}</h3><p>${esc(m.text || 'The same challenge for everybody in the world, for today only. A new one comes at midnight UTC.')}</p>
+    <dl><dt>Goal</dt><dd>${esc(GOAL_TEXT(m))}</dd><dt>Plane</dt><dd>${esc(PLANE_NAME(m.plane))}</dd><dt>From</dt><dd>${apLine(ap)}</dd>${to ? `<dt>To</dt><dd>${apLine(to)} <small>· ${fmtDist(Geo.dist(ap.lat, ap.lon, to.lat, to.lon))}</small></dd>` : ''}<dt>Weather</dt><dd>${WX_NAME(m.weather)}, ${m.wind} wind, ${fmtClock(m.time)}</dd><dt>Reward</dt><dd>${m.xp} XP</dd></dl></div><canvas id="briefMap"></canvas></div>`;
+}
+function drawCareer() {
+  const S = Career.S, body = $('careerBody'); let h = '';
+  for (const b of $('careerTabs').children) b.classList.toggle('sel', b.dataset.tab === careerTab);
+  if (careerTab === 'missions') {
+    h = briefHtml(careerPick);
+    for (const c of CAREER.chapters) { const list = CAREER.missions.filter(m => m.chapter === c.n), got = list.reduce((t, m) => t + (S.stars[m.id] || 0), 0); h += `<div class="chapter"><b>${c.n}. ${esc(c.name)}</b><small>${esc(c.text)} · ${got}/${list.length * 3} ★</small></div><div class="missions">` + list.map(m => `<button class="mis${S.stars[m.id] ? ' done' : ''}${m === careerPick ? ' sel' : ''}" data-id="${m.id}">${starRow(S.stars[m.id] || 0)}<span class="tag">${KIND_NAMES[m.kind]}</span><b>${esc(m.title)}</b><small>${esc(PLANE_NAME(m.plane))} · ${m.airport}${m.dest ? ' → ' + m.dest : ''}</small></button>`).join('') + '</div>'; }
+  } else if (careerTab === 'daily') {
+    const days = [...Array(7)].map((_, i) => { const d = new Date(Date.now() - (6 - i) * 864e5), k = d.toISOString().slice(0, 10); return { k, n: Career.dailyDone(k), name: d.toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' }) }; });
+    h = briefHtml(careerPick) + `<h3>This week</h3><div class="tiles">${days.map(d => `<div class="tile"><small>${esc(d.name)}</small><b>${d.n ? starRow(d.n) : '–'}</b></div>`).join('')}</div>`;
+  } else if (careerTab === 'log') {
+    h = S.log.length ? `<div class="scroller"><table class="logt"><tr><th>Date</th><th>Plane</th><th>Flight</th><th>Time</th><th>Distance</th><th>Touchdown</th><th>Points</th></tr>${S.log.map(l => `<tr><td>${esc(l.d)}</td><td>${esc(PLANE_NAME(l.p))}</td><td>${esc(l.f)} → ${l.x ? 'crashed' : l.t ? esc(l.t) : l.v != null ? 'off the airport' : 'left in the air'}</td><td>${Math.max(1, Math.round(l.s / 60))} min</td><td>${fmtDist(l.m)}</td><td>${l.v != null ? l.v + ' ft/min' : ''}</td><td>${l.g != null ? l.g : ''}</td></tr>`).join('')}</table></div>` : '<p>Your logbook is empty. Every flight you make is written here.</p>';
+  } else if (careerTab === 'awards') {
+    h = `<p>${Object.keys(S.awards).length} of ${CAREER.awards.length} earned. Each one gives 25 XP.</p><div class="awards">${CAREER.awards.map(a => `<div class="award${S.awards[a.id] ? ' has' : ''}"><i>${S.awards[a.id] ? '★' : '🔒'}</i><div><b>${esc(a.title)}</b><small>${esc(a.text)}${S.awards[a.id] ? ' · ' + S.awards[a.id] : ''}</small></div></div>`).join('')}</div>`;
+  } else {
+    const t = S.stats, r = Career.rank(), tile = (v, n) => `<div class="tile"><b>${v}</b><small>${n}</small></div>`, by = PLANES.map(p => [p.name, S.log.filter(l => l.p === p.id).length]);
+    h = `<div class="tiles">${tile((t.seconds / 3600).toFixed(1) + ' h', 'in the air')}${tile(t.flights, 'flights')}${tile(t.landings, 'landings')}${tile(fmtDist(t.metres), 'flown')}${tile(t.best + ' / 100', 'best landing')}${tile(t.soft ? t.soft + ' ft/min' : '–', 'softest touchdown')}${tile(S.airports.length, 'airports visited')}${tile(S.countries.length, 'countries visited')}${tile(t.wins, 'races won')}${tile(t.drops, 'crates dropped')}${tile(t.crashes, 'crashes')}${tile(Career.totalStars(), 'mission stars')}</div>
+      <h3>Planes flown</h3><div class="tiles">${by.map(([n, c]) => tile(c, esc(n))).join('')}</div>
+      <h3>Ranks</h3><div class="ranks">${CAREER.ranks.map((q, i) => `<span class="${i <= r.i ? 'on' : ''}">${esc(q.name)} · ${q.xp.toLocaleString()} XP</span>`).join('')}</div>
+      <h3>Start again</h3><p class="fine">Clears your XP, stars, logbook and achievements on this device.</p><button id="careerReset">Clear my career</button>`;
+  }
+  body.innerHTML = h; $('careerFly').hidden = careerTab !== 'missions' && careerTab !== 'daily';
+  const reset = $('careerReset'); if (reset) reset.onclick = () => { if (reset.dataset.sure) { Career.reset(); drawCareer(); } else { reset.dataset.sure = 1; reset.textContent = 'Press again to clear everything'; } };
+  drawBrief(0);
+}
+function drawBrief(n) { // the satellite picture sharpens as its tiles arrive
+  const cv = document.getElementById('briefMap'); if (!cv || topOverlay() !== 'career' || !careerPick) return;
+  const ap = Airports.byIdent.get(careerPick.airport), to = careerPick.dest && Airports.byIdent.get(careerPick.dest), far = to ? Geo.dist(ap.lat, ap.lon, to.lat, to.lon) : 0;
+  MapView.onto(cv, to ? (ap.lat + to.lat) / 2 : ap.lat, to ? (ap.lon + to.lon) / 2 : ap.lon, to ? clamp(16.2 - Math.log2(far / 1000), 3, 11) : 12.6, true);
+  if (n < 12) setTimeout(() => { if (document.getElementById('briefMap') === cv) drawBrief(n + 1); }, 350);
+}
+$('careerTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; careerTab = b.dataset.tab; careerPick = careerTab === 'daily' ? Career.daily() : !careerPick || careerPick.daily ? nextMission() : careerPick; drawCareer(); });
+$('careerBody').addEventListener('click', e => { const b = e.target.closest('.mis'); if (!b) return; careerPick = CAREER.missions.find(m => m.id === b.dataset.id); drawCareer(); $('career').scrollTo({ top: 0, behavior: 'smooth' }); });
+$('careerBack').onclick = backOverlay;
+$('careerFly').onclick = () => { if (careerPick) Mission.play(careerPick); };
 
 // ---------- flight setup ----------
 const MODE_TITLES = { free: 'Free flight', rings: 'Rings', landing: 'Landing challenge', race: 'Race' };
@@ -9705,11 +10906,23 @@ $('pSettings').onclick = () => openOverlay('settings');
 $('pHelp').onclick = () => openOverlay('help');
 $('pMenu').onclick = toMenu;
 $('pTime').addEventListener('input', () => { Env.time = +$('pTime').value; $('pTimeVal').textContent = fmtClock(Env.time); });
-$('pWx').onchange = $('pWind').onchange = () => setWeather($('pWx').value, $('pWind').value);
+$('pWx').onchange = $('pWind').onchange = async () => {
+  if ($('pWx').value !== 'live') return setWeather($('pWx').value, $('pWind').value);
+  const p = Game.plane, w = p && await LiveWeather.get(p.d.lat, p.d.lon); if (!Game.plane || Game.plane !== p) return;
+  if (!w) { $('pWx').value = Env.weather; return toast('The real weather could not be reached.', 'warn'); }
+  setWeather(w.weather, w.wind); Env.windDir = w.dir; Env.windSpeed = w.speed; Env.live = w; $('pWind').value = w.wind; toast(`Real weather here: ${Math.round(w.temp)}°C, wind ${pad3(w.dir)}° ${Math.round(w.speed * KT)} kt`, 'good', 6000);
+};
+$('pReplay').onclick = () => { closeOverlays(); Replay.open(); };
+$('pPhoto').onclick = () => { closeOverlays(); Photo.open(); };
+$('pCheck').onclick = () => { closeOverlays(); Checklist.toggle(); };
+$('pMap').onclick = () => { closeOverlays(); openMap('flight'); };
 
 // ---------- result ----------
 $('resRetry').onclick = () => Game.restart();
 $('resFly').onclick = () => closeOverlays();
+let resNextMission = null;
+$('resNext').onclick = () => { if (resNextMission) Mission.play(resNextMission); };
+$('resReplay').onclick = () => Replay.open();
 $('resMenu').onclick = toMenu;
 
 // ---------- settings ----------
@@ -9728,6 +10941,9 @@ for (const el of document.querySelectorAll('[data-set]')) {
     if (k === 'mapGround') OSM.restyle();
     if (k === 'real3d' || k === 'gkey') Real3D.restart();
     if (k === 'panel') Panel.relayout();
+    if (k === 'check') $('check').hidden = settings.check !== 'on';
+    if (k === 'life' && Game.state === 'flying') Life.begin();
+    if (k === 'rate') $('speedBtn').textContent = settings.rate + '×';
     if (k === 'tilt') Input.setTilt(settings.tilt === 'on').then(on => { el.value = on ? 'on' : 'off'; if (settings.tilt === 'on' && !on) alert('Tilt steering is not available on this device.'); });
     if (k === 'units' && topOverlay() === 'setup') chooseAirport(setup.airport);
   });
@@ -9755,7 +10971,7 @@ $('muteBtn').classList.add('on');
 
 // ---------- the world map ----------
 const MapView = (() => {
-  const cv = $('mapcanvas'), g = cv.getContext('2d');
+  const cv = $('mapcanvas'), big = cv.getContext('2d'); let g = big, small = false;
   const EOX = 'https://tiles.maps.eox.at/wmts/1.0.0/';
   // Each layer: where its tiles come from and the deepest zoom it has. Labels (places, roads, borders) are a
   // see-through layer drawn over the photos.
@@ -9841,9 +11057,9 @@ const MapView = (() => {
     const st = style();
     if (!Terrain.status.imgOff) for (const layer of st.layers) drawLayer(layer);
     g.textBaseline = 'middle';
-    if (z >= 10.5) runways();
+    if (z >= (small ? 9.5 : 10.5)) runways();
     // airports: the big ones first; every airport from zoom 6.5, with names when zoomed in
-    const showAll = z >= 6.5, idents = z >= 8, names = z >= 9.5;
+    const showAll = z >= 6.5, idents = z >= 8, names = z >= 9.5 && !small;
     for (const ap of Airports.list) {
       if (!ap.large && !showAll) continue;
       const X = px(ap.lon), Y = py(ap.lat); if (!visible(X, Y)) continue;
@@ -9890,6 +11106,12 @@ const MapView = (() => {
         g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; g.setLineDash([3, 4]);
         g.beginPath(); g.moveTo(px(p.d.lon), py(p.d.lat)); g.lineTo(px(p.d.lon) + (px(q.lon) - px(p.d.lon)), py(q.lat)); g.stroke(); g.setLineDash([]);
       }
+      for (const t of Life.traffic) { // other planes
+        if (t.t <= 0) continue; const q = Frame.toGeo(t.P), X = px(q.lon), Y = py(q.lat); if (!visible(X, Y)) continue;
+        g.save(); g.translate(X, Y); g.rotate((t.hd || 0) * DEG); g.fillStyle = '#7fd4ff'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
+        if (!small) text(t.name, X + 9, Y, '#cfeaff', '500 10px system-ui, sans-serif');
+      }
+      for (const q of Mission.points || []) if (!q.done && Mission.cur) { const X = px(q.lon), Y = py(q.lat); g.fillStyle = '#7dff9a'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.arc(X, Y, 6, 0, 7); g.fill(); g.stroke(); if (!small) text(q.name, X + 10, Y); }
       for (const a of Game.ai || []) { // race opponents
         const q = Frame.toGeo(a.root.position), X = px(q.lon), Y = py(q.lat);
         g.fillStyle = { Red: '#ff5d5d', Teal: '#33d6c4', Purple: '#b07cff' }[a.name] || '#fff';
@@ -9901,9 +11123,11 @@ const MapView = (() => {
       g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
       // flight data, top right
+      if (small) return;
       const lines = [fmtAlt(p.d.alt), fmtSpeed(p.d.gs) + ' ground speed', 'Track ' + pad3(p.d.track ?? p.d.hdg) + '°'];
       g.textAlign = 'right'; lines.forEach((t, i) => text(t, W - 14, 22 + i * 16, '#fff', '600 12px system-ui, sans-serif')); g.textAlign = 'left';
     }
+    if (small) return;
     if (sel) {
       const X = px(sel.lon), Y = py(sel.lat);
       g.strokeStyle = '#3ddc74'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, 11, 0, 7); g.stroke();
@@ -9915,6 +11139,22 @@ const MapView = (() => {
     credit.forEach((t, i) => text(t, 10, 50 + i * 13, 'rgba(255,255,255,.85)', '10px system-ui, sans-serif'));
     if (z < 3) text('Zoom in to see more airports', 12, H - 40, 'rgba(255,255,255,.8)', '12px system-ui');
   }
+  // the same map on another small canvas: the round map while flying, and the pictures in the mission list
+  function onto(canvas, lat, lon, zoom, credit) {
+    const w = Math.round(canvas.clientWidth), h = Math.round(canvas.clientHeight); if (w < 8 || h < 8) return;
+    const keep = [g, W, H, dpr, cx, cy, z, sel, purpose, small];
+    dpr = Math.min(devicePixelRatio || 1, 2); if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    g = canvas.getContext('2d'); W = w; H = h; cx = wx(lon); cy = wy(lat); z = zoom; sel = null; purpose = 'pick'; small = true;
+    if (Game.state === 'flying' && !credit) purpose = 'flight';
+    draw(); if (credit) text('Sentinel-2 cloudless by EOX · © OpenStreetMap', 8, H - 10, 'rgba(255,255,255,.75)', '9px system-ui, sans-serif');
+    [g, W, H, dpr, cx, cy, z, sel, purpose, small] = keep; dirty = true;
+  }
+  let miniZ = 12, miniAt = 0;
+  function mini(now, p) {
+    if (running || now - miniAt < 200) return; miniAt = now; const el = $('mini'), on = settings.minimap === 'on'; if (el.hidden === on) el.hidden = !on; if (!on) return;
+    miniZ += (clamp(14.2 - Math.log2(Math.max(25, p.d.gs) / 25) - Math.min(1.6, p.d.agl / 3500), 8.5, 13.6) - miniZ) * 0.06; onto($('miniCanvas'), p.d.lat, p.d.lon, miniZ);
+  }
+  $('mini').onclick = () => openMap('flight');
   function record(now) {
     const p = Game.plane;
     if (!p || Game.state !== 'flying') return;
@@ -9987,7 +11227,7 @@ const MapView = (() => {
     },
     start() { if (running) return; running = true; resize(); info(); dirty = true; loop(); },
     stop() { running = false; },
-    record,
+    record, mini, onto,
   };
 })();
 function openMap(why) { if (Game.state === 'flying') MapView.open(why); }
@@ -10013,7 +11253,7 @@ function updateHud(p) {
   $('flapVal').textContent = d.flapNames[p.flapIdx];
   const gb = $('gearBtn'); gb.classList.toggle('down', p.gear > 0.98); gb.classList.toggle('moving', p.gear > 0.02 && p.gear < 0.98);
   $('gearVal').textContent = !d.gearRetract ? 'FIXED' : p.gear > 0.98 ? 'DOWN' : p.gear < 0.02 ? 'UP' : 'MOVING';
-  setOn('parkBtn', p.park); setOn('splBtn', p.spoilerCmd || p.spoiler > 0.5); setOn('engBtn', p.engineOn); setOn('lightBtn', p.lights); setOn('smokeBtn', p.smoke);
+  setOn('parkBtn', p.park); setOn('splBtn', p.spoilerCmd || p.spoiler > 0.5); setOn('engBtn', p.engineOn); setOn('lightBtn', p.lights); setOn('smokeBtn', p.smoke); setOn('miniBtn', settings.minimap === 'on'); setOn('checkBtn', settings.check === 'on'); $('speedBtn').textContent = settings.rate + '×';
   setOn('apBtn', AP.on); setOn('hdgBtn', AP.on && AP.hdgMode); setOn('altBtn', AP.on && AP.altMode); setOn('vsBtn', AP.on && AP.vsMode); setOn('spdBtn', AP.spdMode); setOn('navBtn', AP.on && AP.navMode);
   const m = settings.units === 'metric';
   $('hdgVal').textContent = pad3(AP.on ? AP.hdg : p.d.hdg);
@@ -10023,7 +11263,7 @@ function updateHud(p) {
   $('modeInfo').textContent = modeText(p);
 }
 function modeText(p) {
-  const G_ = Game, c = G_.course;
+  const G_ = Game, c = G_.course, mt = Mission.text(); if (mt) return mt;
   if (G_.mode === 'rings' && c) return G_.ringIdx >= c.rings.length ? `Rings done · ${fmtTime(G_.finishT)}` : `Ring ${G_.ringIdx + 1} of ${c.rings.length} · ${fmtTime(G_.runT)}`;
   if (G_.mode === 'race' && c) {
     if (G_.countdown > 0) return 'Get ready…';
@@ -10085,9 +11325,11 @@ function frame(now) {
         if (Game.countdown <= 0) p.simulate(dt, ctl);
         World.follow(p.pos);
         Game.update(dt);
+        if (topOverlay()) break; // a result came up
       }
-    }
-    MapView.record(now);
+      Radio.update(dt); Checklist.update(dt);
+    } else if (top === 'replay') { World.follow(p.pos); Replay.update(dt); }
+    MapView.record(now); if (!$('hud').hidden) MapView.mini(now, p);
   } else if (Game.state === 'loading' && p) {
     Game.loadT += dt;
     World.follow(p.pos); p.sense(); p.readouts(0);
@@ -10099,11 +11341,11 @@ function frame(now) {
   const inFlight = p && (Game.state === 'flying' || Game.state === 'loading');
   if (inFlight) {
     if (!p.crashed) p.sync(dt); else PlaneFX.update(top ? 0 : dt);
-    Cam.update(dt, p);
+    if (Photo.on) Photo.camera(); else Cam.update(dt, p);
     if (p.crashed) p.root.visible = false;
   } else if (Game.state === 'menu') runAttract(dt);
   // centre the 3D view in the space above the instruments
-  const shift = inFlight && Game.state === 'flying' ? Math.round(clamp((innerHeight - Panel.top) * 0.42, 0, innerHeight * 0.22)) : 0;
+  const shift = inFlight && Game.state === 'flying' && !Photo.on && !Replay.on ? Math.round(clamp((innerHeight - Panel.top) * 0.42, 0, innerHeight * 0.22)) : 0;
   if (shift !== viewShift || (shift && camera.view && camera.view.fullHeight !== innerHeight)) {
     viewShift = shift;
     if (shift) camera.setViewOffset(innerWidth, innerHeight, 0, shift, innerWidth, innerHeight); else camera.clearViewOffset();
@@ -10113,15 +11355,16 @@ function frame(now) {
   Real3D.update(t, camera.position);
   AirportScene.update(t, camera.position, camGeo);
   updateEnv(Game.state === 'flying' && top ? 0 : dt * (Game.state === 'flying' ? +settings.rate || 1 : 1), camGeo.h, Terrain.heightAt(camGeo.lat, camGeo.lon).h);
+  Life.update(Game.state === 'flying' && top ? 0 : dt, t);
   earth.matrixWorldNeedsUpdate = true;
   if (top === 'setup') PlanePreview.draw(t, dt);
   renderer.render(scene, camera);
-  Panel.draw(Game.state === 'flying' ? p : null, Game);
-  Sound.update(Game.state === 'flying' ? p : null, !!top);
+  Panel.draw(Game.state === 'flying' && !Photo.on && !Replay.on ? p : null, Game);
+  Sound.update(Game.state === 'flying' ? p : null, !!top && top !== 'replay');
   hudT += dt; if (hudT > 0.1 && Game.state === 'flying' && p) { hudT = 0; updateHud(p); }
   // keep the frame rate up on slow machines by drawing fewer pixels
   perfT += dt; perfN++;
-  if (perfT > 2) {
+  if (perfT > 2 && !(DEBUG && params.has('sharp'))) {
     const avg = perfT / perfN; perfT = perfN = 0; let s = dynScale;
     if (avg > 1 / 24 && s > 0.5) s *= 0.85; else if (avg < 1 / 50 && s < 1) s = Math.min(1, s * 1.1);
     if (s !== dynScale) { dynScale = s; renderer.setPixelRatio(pixelScale * dynScale); renderer.setSize(innerWidth, innerHeight, false); }
@@ -10141,7 +11384,7 @@ if (quick && MODE_TITLES[quick]) {
   if (params.has('auto')) $('setupGo').click();
 } else showOnly('menu');
 requestAnimationFrame(frame);
-if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, showResult, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
+if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, showResult, Career, CAREER, Mission, Life, Replay, Photo, Radio, Checklist, Failures, LiveWeather, openCareer, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
 
 // ---- 12b-desktop.js ----
 // ===== The installed Windows program: update notices, the graphics card in use, full screen =====

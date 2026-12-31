@@ -300,16 +300,16 @@ const OSM = (() => {
   // ---- real 3D buildings: the map's outlines raised to their mapped heights ----
   const root = new THREE.Group(); root.name = 'map buildings';
   // walls get windows (a grid of floors and bays drawn by the graphics card, lit at night); roofs stay plain
-  const lightsOn = { value: 0 };
+  const lightsOn = GroundFx.lights;
   const bMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   bMat.onBeforeCompile = sh => {
-    sh.uniforms.lightsOn = lightsOn;
+    sh.uniforms.lightsOn = lightsOn; sh.uniforms.snowK = GroundFx.snow;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 fac;\nvarying vec4 vFac;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFac = fac;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float lightsOn;
+uniform float lightsOn, snowK;
 varying vec4 vFac;
 float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // windows from a to b in each cell, averaged over the pixel's footprint w: sharp near, stripes further, a tint far away
@@ -332,10 +332,17 @@ float wPulse(float x, float w, float a, float b) { return (wInt(x + 0.5 * w, a, 
     float on = step(0.7, wHash(id * 1.37 + vFac.w + 3.1)), warm = wHash(id + vFac.w * 1.7);
     winLight = mix(vec3(0.72, 0.78, 1.0), vec3(1.0, 0.72, 0.4), step(0.3, warm)) * (0.55 + 0.45 * warm);
     winLit = m * mix(0.12, on, smoothstep(0.1, 0.9, near)) * lightsOn * 0.6;
-  }`)
+    // brick, plaster or panels between the windows, and streaks of dirt under them
+    vec2 br = st < 2.5 ? vFac.xy / vec2(0.5, 0.25) : vFac.xy / vec2(1.5, 1.2); br.x += st < 2.5 ? mod(floor(br.y), 2.0) * 0.5 : 0.0;
+    vec2 bw = fwidth(br); float sharp = 1.0 - smoothstep(0.25, 0.8, max(bw.x, bw.y)), line = max(smoothstep(0.9, 0.97, fract(br.x)), smoothstep(0.84, 0.94, fract(br.y)));
+    float grain = wHash(floor(br) + vFac.w);
+    diffuseColor.rgb *= 1.0 - (1.0 - m) * sharp * (st < 2.5 ? 0.22 * grain + 0.2 * line : 0.08 * grain + 0.28 * line);
+    diffuseColor.rgb *= 1.0 - 0.16 * near * (1.0 - m) * wHash(vec2(floor(vFac.x * 2.5), id.y)) * smoothstep(0.1, 0.9, 1.0 - f.y);
+    diffuseColor.rgb *= 0.78 + 0.22 * smoothstep(0.0, 5.0, vFac.y); // darker by the street
+  } else diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.92), snowK * 0.92);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight * winLit;');
   };
-  bMat.customProgramCacheKey = () => 'map-buildings';
+  bMat.customProgramCacheKey = () => 'map-buildings-2';
   const bCells = new Map();
   let bJob = null, bRadius = 2800, bBudget = 450e3;
   const C3 = list => list.map(h => new THREE.Color(h));

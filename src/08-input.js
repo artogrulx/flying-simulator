@@ -7,7 +7,7 @@ const Input = (() => {
   const look = { dx: 0, dy: 0, zoom: 0, reset: false };
   const held = { brake: false, rudL: false, rudR: false };
   const out = { e: 0, a: 0, r: 0, brake: 0, user: 0 };
-  let onAction = () => { }, plane = null, active = false, lastPad = '';
+  const padStick = new Map(); let onAction = () => { }, plane = null, active = false, lastPad = '';
   const padPrev = new Map();
   const sign = () => settings.invert === 'inverted' ? -1 : 1;
   const act = (name, arg) => onAction(name, arg);
@@ -43,6 +43,10 @@ const Input = (() => {
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': act('viewSet', +c.slice(5) - 1); break;
       case 'KeyM': act('map'); break;
       case 'KeyI': act('panel'); break;
+      case 'KeyJ': act('check'); break;
+      case 'KeyV': act('replay'); break;
+      case 'KeyK': case 'F9': act('photo'); break;
+      case 'KeyX': act('drop'); break;
       case 'KeyP': case 'Escape': act('pause'); break;
       case 'KeyR': if (sh) act('restart'); break;
     }
@@ -96,8 +100,8 @@ const Input = (() => {
   const pts = new Map();
   let pinch0 = 0;
   canvas.addEventListener('pointerdown', e => {
-    if (!active) return;
-    if (settings.mouse === 'on' && e.pointerType === 'mouse' && e.button === 0) { canvas.requestPointerLock?.(); return; }
+    if (!active && !api.looking) return;
+    if (active && settings.mouse === 'on' && e.pointerType === 'mouse' && e.button === 0) { canvas.requestPointerLock?.(); return; }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
   });
@@ -170,7 +174,12 @@ const Input = (() => {
       const lx = dz(p.axes[2] || 0), ly = dz(p.axes[3] || 0);
       look.dx += lx * dt * 500; look.dy += ly * dt * 400;
       padPrev.set(p.index, p.buttons.slice());
-      if (!active && press(0)) act('padStart');
+      if (!active) { // menus: the D-pad or the left stick moves, A chooses, B goes back
+        const sx = p.axes[0] || 0, sy = p.axes[1] || 0, was = padStick.get(p.index), now = Math.abs(sx) > 0.6 ? 'x' + Math.sign(sx) : Math.abs(sy) > 0.6 ? 'y' + Math.sign(sy) : '';
+        padStick.set(p.index, now); const go = now && now !== was ? now : '';
+        if (press(14) || go === 'x-1') act('menuNav', [-1, 0]); if (press(15) || go === 'x1') act('menuNav', [1, 0]); if (press(12) || go === 'y-1') act('menuNav', [0, -1]); if (press(13) || go === 'y1') act('menuNav', [0, 1]);
+        if (press(0)) act('padStart'); if (press(1)) act('back');
+      }
     }
     return list.length;
   }
@@ -201,11 +210,12 @@ const Input = (() => {
     out.manualRudder = Math.abs(o.r) > 0.05;
     return out;
   }
-  return {
-    update, look, mouse, tilt, setTilt, center, keys,
+  const api = {
+    update, look, mouse, tilt, setTilt, center, keys, looking: false,
     set onAction(f) { onAction = f; },
     set active(v) { active = v; if (!v) { keys.clear(); held.brake = held.rudL = held.rudR = false; } },
     get active() { return active; },
     pollMenus(dt) { pads(dt, { e: 0, a: 0, r: 0, brake: 0 }); },
   };
+  return api;
 })();

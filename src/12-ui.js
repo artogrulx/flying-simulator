@@ -1,15 +1,18 @@
 // ===== Menus, flight setup, world map, settings and the main loop =====
-const OVERLAYS = ['loading', 'menu', 'setup', 'pause', 'settings', 'help', 'mapview', 'result'];
+const OVERLAYS = ['loading', 'menu', 'setup', 'pause', 'settings', 'help', 'mapview', 'result', 'career', 'replay', 'photo'];
 const stack = [];
 const topOverlay = () => stack[stack.length - 1];
 function syncOverlays() {
   const top = topOverlay(), flying = Game.state === 'flying';
   for (const id of OVERLAYS) $(id).hidden = id !== top;
-  $('hud').hidden = !flying;
+  if (top !== 'replay') Replay.close(); if (top !== 'photo') Photo.close();
+  $('hud').hidden = !flying || top === 'replay' || top === 'photo';
   Game.paused = flying && !!top;
   Input.active = flying && !top;
   if (top === 'mapview') MapView.start(); else MapView.stop();
   if (top === 'settings') refreshSettings();
+  if (top === 'menu') showPilot();
+  unfocusPad();
   if (top && document.pointerLockElement) document.exitPointerLock?.();
 }
 function showOnly(id) { stack.length = 0; if (id) stack.push(id); syncOverlays(); }
@@ -35,12 +38,14 @@ function bigMsg(text, ms = 800) { const el = $('bigmsg'); el.textContent = text;
 function showResult(title, html, opt = {}) {
   $('resTitle').textContent = title; $('resBody').innerHTML = html;
   $('result').querySelector('.sheet').className = 'sheet small ' + (opt.kind || (/^(Crash|Off the)/.test(title) ? 'bad' : 'good'));
-  $('resRetry').hidden = !opt.retry; $('resFly').hidden = !opt.fly;
+  $('resRetry').hidden = !opt.retry; $('resFly').hidden = !opt.fly; $('resReplay').hidden = Replay.length < 60;
+  resNextMission = opt.next || null; $('resNext').hidden = !opt.next; $('resRetry').classList.toggle('primary', !opt.next);
+  if (opt.next) $('resNext').textContent = 'Next: ' + opt.next.title;
   openOverlay('result');
 }
 function openPause() {
   $('pTime').value = Env.time; $('pTimeVal').textContent = fmtClock(Env.time);
-  $('pWx').value = Env.weather; $('pWind').value = Env.windName;
+  $('pWx').value = Env.live ? 'live' : Env.weather; $('pWind').value = Env.windName;
   openOverlay('pause');
 }
 function toMenu() {
@@ -53,10 +58,14 @@ function toMenu() {
 // ---------- actions from every input ----------
 function padStart() {
   const top = topOverlay();
+  const f = document.querySelector('.padfocus'); if (f) return f.tagName === 'SELECT' ? (f.selectedIndex = (f.selectedIndex + 1) % f.options.length, f.dispatchEvent(new Event('change'))) : f.click();
   if (top === 'menu') openSetup(setup.mode || 'free');
+  else if (top === 'career') $('careerFly').click();
+  else if (top === 'replay') $('rpPlay').click();
+  else if (top === 'photo') $('phSave').click();
   else if (top === 'setup') $('setupGo').click();
   else if (top === 'pause') $('pResume').click();
-  else if (top === 'result') (!$('resRetry').hidden ? $('resRetry') : !$('resFly').hidden ? $('resFly') : $('resMenu')).click();
+  else if (top === 'result') (!$('resNext').hidden ? $('resNext') : !$('resRetry').hidden ? $('resRetry') : !$('resFly').hidden ? $('resFly') : $('resMenu')).click();
   else if (top === 'help' || top === 'settings' || top === 'mapview') backOverlay();
 }
 Input.onAction = (name, arg) => {
@@ -66,16 +75,95 @@ Input.onAction = (name, arg) => {
     if (name === 'map' && top === 'mapview') return backOverlay();
     if (name === 'back') return backOverlay();
     if (name === 'padStart') return padStart();
+    if (name === 'menuNav') return padMove(arg);
+    if (name === 'replay' && top === 'replay' || name === 'photo' && top === 'photo') return backOverlay();
     return;
   }
   Game.action(name, arg);
 };
 
+// ---- moving through the menus with a controller: jumps to the nearest button in that direction ----
+function unfocusPad() { for (const e of document.querySelectorAll('.padfocus')) e.classList.remove('padfocus'); }
+function padMove([dx, dy]) {
+  const box = $(topOverlay()), cur = box.querySelector('.padfocus'), list = [...box.querySelectorAll('button, select, input[type=range]')].filter(e => e.offsetParent && !e.disabled);
+  if (!list.length) return;
+  if (cur && cur.type === 'range' && dx) { cur.value = +cur.value + dx * Math.max(+cur.step || 1, (cur.max - cur.min) / 20); cur.dispatchEvent(new Event('input')); return; }
+  let best = null, bd = 1e9; const c = cur && cur.getBoundingClientRect();
+  if (!cur) best = list[0]; else for (const e of list) {
+    if (e === cur) continue; const r = e.getBoundingClientRect(), x = (r.left + r.right - c.left - c.right) / 2, y = (r.top + r.bottom - c.top - c.bottom) / 2, along = x * dx + y * dy, side = Math.abs(x * dy) + Math.abs(y * dx);
+    if (along > 6 && along + side * 2.2 < bd) { bd = along + side * 2.2; best = e; }
+  }
+  if (best) { unfocusPad(); best.classList.add('padfocus'); best.scrollIntoView({ block: 'nearest' }); Sound.click(); }
+}
+
 // ---------- main menu ----------
 for (const b of document.querySelectorAll('#menu .mode')) b.addEventListener('click', () => { Sound.init(); openSetup(b.dataset.mode); });
+$('mMissions').onclick = () => openCareer('missions');
+$('mDaily').onclick = () => openCareer('daily');
+$('mLog').onclick = $('pilot').onclick = () => openCareer('log');
+$('mAwards').onclick = () => openCareer('awards');
 $('mSettings').onclick = () => openOverlay('settings');
 $('mHelp').onclick = () => openOverlay('help');
 $('helpClose').onclick = backOverlay;
+
+// ---------- career: missions, the daily challenge, logbook, achievements, statistics ----------
+const PLANE_NAME = id => (PLANES.find(p => p.id === id) || PLANES[0]).name, WX_NAME = id => ([...$('wxSel').options].find(o => o.value === id) || { text: id }).text;
+const starRow = n => `<span class="st3">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
+const nextMission = () => CAREER.missions.find(m => !Career.S.stars[m.id]) || CAREER.missions[0];
+function showPilot() {
+  const r = Career.rank(), S = Career.S, d = Career.daily(), nm = nextMission(), ap = Airports.byIdent.get(d.airport);
+  $('pilotBadge').textContent = r.i + 1; $('pilotRank').textContent = r.name; $('pilotBar').style.width = Math.round(r.frac * 100) + '%';
+  $('pilotXp').textContent = r.next ? `${S.xp.toLocaleString()} XP · ${(r.next.xp - S.xp).toLocaleString()} more for ${r.next.name}` : `${S.xp.toLocaleString()} XP`;
+  $('pilotStars').textContent = `${Career.totalStars()}/${CAREER.missions.length * 3}`; $('pilotAwards').textContent = `${Object.keys(S.awards).length}/${CAREER.awards.length}`;
+  $('heroNext').textContent = Career.totalStars() ? `Next: ${nm.title}` : `${CAREER.missions.length} missions, from your first take-off to storms at night`;
+  $('heroDay').textContent = new Date(d.key + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  $('heroDaily').textContent = Career.dailyDone(d.key) ? `Done today: ${'★'.repeat(Career.dailyDone(d.key))}` : `${KIND_NAMES[d.kind]} at ${ap ? ap.city || ap.name : d.airport}`;
+}
+let careerTab = 'missions', careerPick = null;
+function openCareer(tab, pick) { careerTab = tab; careerPick = pick || (tab === 'daily' ? Career.daily() : nextMission()); openOverlay('career'); drawCareer(); $('career').scrollTop = 0; }
+const GOAL_TEXT = m => ({
+  climb: () => `Climb ${fmtAlt(m.goal / FT)} above the airport`, circuit: () => `Land back with ${m.goal} points or more`, land: () => `Land with ${m.goal} points or more`, route: () => `Land at ${m.dest} and stop`,
+  rings: () => `All rings. Three stars under ${fmtTime(m.goal).slice(0, -3)}`, race: () => m.goal === 1 ? 'Win the race' : `Finish in the first ${m.goal}`, glide: () => 'Reach the runway without an engine', tour: () => `See ${m.points.length} sights: ${m.points.map(p => p.name).join(', ')}`, drop: () => `Deliver to ${m.points.length} places`,
+}[m.kind]());
+function briefHtml(m) {
+  const ap = Airports.byIdent.get(m.airport), to = m.dest && Airports.byIdent.get(m.dest), stars = m.daily ? Career.dailyDone(m.key) : Career.S.stars[m.id] || 0;
+  return `<div class="brief"><div><span class="tag">${KIND_NAMES[m.kind]}</span> ${starRow(stars)}<h3>${esc(m.title)}</h3><p>${esc(m.text || 'The same challenge for everybody in the world, for today only. A new one comes at midnight UTC.')}</p>
+    <dl><dt>Goal</dt><dd>${esc(GOAL_TEXT(m))}</dd><dt>Plane</dt><dd>${esc(PLANE_NAME(m.plane))}</dd><dt>From</dt><dd>${apLine(ap)}</dd>${to ? `<dt>To</dt><dd>${apLine(to)} <small>· ${fmtDist(Geo.dist(ap.lat, ap.lon, to.lat, to.lon))}</small></dd>` : ''}<dt>Weather</dt><dd>${WX_NAME(m.weather)}, ${m.wind} wind, ${fmtClock(m.time)}</dd><dt>Reward</dt><dd>${m.xp} XP</dd></dl></div><canvas id="briefMap"></canvas></div>`;
+}
+function drawCareer() {
+  const S = Career.S, body = $('careerBody'); let h = '';
+  for (const b of $('careerTabs').children) b.classList.toggle('sel', b.dataset.tab === careerTab);
+  if (careerTab === 'missions') {
+    h = briefHtml(careerPick);
+    for (const c of CAREER.chapters) { const list = CAREER.missions.filter(m => m.chapter === c.n), got = list.reduce((t, m) => t + (S.stars[m.id] || 0), 0); h += `<div class="chapter"><b>${c.n}. ${esc(c.name)}</b><small>${esc(c.text)} · ${got}/${list.length * 3} ★</small></div><div class="missions">` + list.map(m => `<button class="mis${S.stars[m.id] ? ' done' : ''}${m === careerPick ? ' sel' : ''}" data-id="${m.id}">${starRow(S.stars[m.id] || 0)}<span class="tag">${KIND_NAMES[m.kind]}</span><b>${esc(m.title)}</b><small>${esc(PLANE_NAME(m.plane))} · ${m.airport}${m.dest ? ' → ' + m.dest : ''}</small></button>`).join('') + '</div>'; }
+  } else if (careerTab === 'daily') {
+    const days = [...Array(7)].map((_, i) => { const d = new Date(Date.now() - (6 - i) * 864e5), k = d.toISOString().slice(0, 10); return { k, n: Career.dailyDone(k), name: d.toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' }) }; });
+    h = briefHtml(careerPick) + `<h3>This week</h3><div class="tiles">${days.map(d => `<div class="tile"><small>${esc(d.name)}</small><b>${d.n ? starRow(d.n) : '–'}</b></div>`).join('')}</div>`;
+  } else if (careerTab === 'log') {
+    h = S.log.length ? `<div class="scroller"><table class="logt"><tr><th>Date</th><th>Plane</th><th>Flight</th><th>Time</th><th>Distance</th><th>Touchdown</th><th>Points</th></tr>${S.log.map(l => `<tr><td>${esc(l.d)}</td><td>${esc(PLANE_NAME(l.p))}</td><td>${esc(l.f)} → ${l.x ? 'crashed' : l.t ? esc(l.t) : l.v != null ? 'off the airport' : 'left in the air'}</td><td>${Math.max(1, Math.round(l.s / 60))} min</td><td>${fmtDist(l.m)}</td><td>${l.v != null ? l.v + ' ft/min' : ''}</td><td>${l.g != null ? l.g : ''}</td></tr>`).join('')}</table></div>` : '<p>Your logbook is empty. Every flight you make is written here.</p>';
+  } else if (careerTab === 'awards') {
+    h = `<p>${Object.keys(S.awards).length} of ${CAREER.awards.length} earned. Each one gives 25 XP.</p><div class="awards">${CAREER.awards.map(a => `<div class="award${S.awards[a.id] ? ' has' : ''}"><i>${S.awards[a.id] ? '★' : '🔒'}</i><div><b>${esc(a.title)}</b><small>${esc(a.text)}${S.awards[a.id] ? ' · ' + S.awards[a.id] : ''}</small></div></div>`).join('')}</div>`;
+  } else {
+    const t = S.stats, r = Career.rank(), tile = (v, n) => `<div class="tile"><b>${v}</b><small>${n}</small></div>`, by = PLANES.map(p => [p.name, S.log.filter(l => l.p === p.id).length]);
+    h = `<div class="tiles">${tile((t.seconds / 3600).toFixed(1) + ' h', 'in the air')}${tile(t.flights, 'flights')}${tile(t.landings, 'landings')}${tile(fmtDist(t.metres), 'flown')}${tile(t.best + ' / 100', 'best landing')}${tile(t.soft ? t.soft + ' ft/min' : '–', 'softest touchdown')}${tile(S.airports.length, 'airports visited')}${tile(S.countries.length, 'countries visited')}${tile(t.wins, 'races won')}${tile(t.drops, 'crates dropped')}${tile(t.crashes, 'crashes')}${tile(Career.totalStars(), 'mission stars')}</div>
+      <h3>Planes flown</h3><div class="tiles">${by.map(([n, c]) => tile(c, esc(n))).join('')}</div>
+      <h3>Ranks</h3><div class="ranks">${CAREER.ranks.map((q, i) => `<span class="${i <= r.i ? 'on' : ''}">${esc(q.name)} · ${q.xp.toLocaleString()} XP</span>`).join('')}</div>
+      <h3>Start again</h3><p class="fine">Clears your XP, stars, logbook and achievements on this device.</p><button id="careerReset">Clear my career</button>`;
+  }
+  body.innerHTML = h; $('careerFly').hidden = careerTab !== 'missions' && careerTab !== 'daily';
+  const reset = $('careerReset'); if (reset) reset.onclick = () => { if (reset.dataset.sure) { Career.reset(); drawCareer(); } else { reset.dataset.sure = 1; reset.textContent = 'Press again to clear everything'; } };
+  drawBrief(0);
+}
+function drawBrief(n) { // the satellite picture sharpens as its tiles arrive
+  const cv = document.getElementById('briefMap'); if (!cv || topOverlay() !== 'career' || !careerPick) return;
+  const ap = Airports.byIdent.get(careerPick.airport), to = careerPick.dest && Airports.byIdent.get(careerPick.dest), far = to ? Geo.dist(ap.lat, ap.lon, to.lat, to.lon) : 0;
+  MapView.onto(cv, to ? (ap.lat + to.lat) / 2 : ap.lat, to ? (ap.lon + to.lon) / 2 : ap.lon, to ? clamp(16.2 - Math.log2(far / 1000), 3, 11) : 12.6, true);
+  if (n < 12) setTimeout(() => { if (document.getElementById('briefMap') === cv) drawBrief(n + 1); }, 350);
+}
+$('careerTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; careerTab = b.dataset.tab; careerPick = careerTab === 'daily' ? Career.daily() : !careerPick || careerPick.daily ? nextMission() : careerPick; drawCareer(); });
+$('careerBody').addEventListener('click', e => { const b = e.target.closest('.mis'); if (!b) return; careerPick = CAREER.missions.find(m => m.id === b.dataset.id); drawCareer(); $('career').scrollTo({ top: 0, behavior: 'smooth' }); });
+$('careerBack').onclick = backOverlay;
+$('careerFly').onclick = () => { if (careerPick) Mission.play(careerPick); };
 
 // ---------- flight setup ----------
 const MODE_TITLES = { free: 'Free flight', rings: 'Rings', landing: 'Landing challenge', race: 'Race' };
@@ -203,11 +291,23 @@ $('pSettings').onclick = () => openOverlay('settings');
 $('pHelp').onclick = () => openOverlay('help');
 $('pMenu').onclick = toMenu;
 $('pTime').addEventListener('input', () => { Env.time = +$('pTime').value; $('pTimeVal').textContent = fmtClock(Env.time); });
-$('pWx').onchange = $('pWind').onchange = () => setWeather($('pWx').value, $('pWind').value);
+$('pWx').onchange = $('pWind').onchange = async () => {
+  if ($('pWx').value !== 'live') return setWeather($('pWx').value, $('pWind').value);
+  const p = Game.plane, w = p && await LiveWeather.get(p.d.lat, p.d.lon); if (!Game.plane || Game.plane !== p) return;
+  if (!w) { $('pWx').value = Env.weather; return toast('The real weather could not be reached.', 'warn'); }
+  setWeather(w.weather, w.wind); Env.windDir = w.dir; Env.windSpeed = w.speed; Env.live = w; $('pWind').value = w.wind; toast(`Real weather here: ${Math.round(w.temp)}°C, wind ${pad3(w.dir)}° ${Math.round(w.speed * KT)} kt`, 'good', 6000);
+};
+$('pReplay').onclick = () => { closeOverlays(); Replay.open(); };
+$('pPhoto').onclick = () => { closeOverlays(); Photo.open(); };
+$('pCheck').onclick = () => { closeOverlays(); Checklist.toggle(); };
+$('pMap').onclick = () => { closeOverlays(); openMap('flight'); };
 
 // ---------- result ----------
 $('resRetry').onclick = () => Game.restart();
 $('resFly').onclick = () => closeOverlays();
+let resNextMission = null;
+$('resNext').onclick = () => { if (resNextMission) Mission.play(resNextMission); };
+$('resReplay').onclick = () => Replay.open();
 $('resMenu').onclick = toMenu;
 
 // ---------- settings ----------
@@ -226,6 +326,9 @@ for (const el of document.querySelectorAll('[data-set]')) {
     if (k === 'mapGround') OSM.restyle();
     if (k === 'real3d' || k === 'gkey') Real3D.restart();
     if (k === 'panel') Panel.relayout();
+    if (k === 'check') $('check').hidden = settings.check !== 'on';
+    if (k === 'life' && Game.state === 'flying') Life.begin();
+    if (k === 'rate') $('speedBtn').textContent = settings.rate + '×';
     if (k === 'tilt') Input.setTilt(settings.tilt === 'on').then(on => { el.value = on ? 'on' : 'off'; if (settings.tilt === 'on' && !on) alert('Tilt steering is not available on this device.'); });
     if (k === 'units' && topOverlay() === 'setup') chooseAirport(setup.airport);
   });
@@ -253,7 +356,7 @@ $('muteBtn').classList.add('on');
 
 // ---------- the world map ----------
 const MapView = (() => {
-  const cv = $('mapcanvas'), g = cv.getContext('2d');
+  const cv = $('mapcanvas'), big = cv.getContext('2d'); let g = big, small = false;
   const EOX = 'https://tiles.maps.eox.at/wmts/1.0.0/';
   // Each layer: where its tiles come from and the deepest zoom it has. Labels (places, roads, borders) are a
   // see-through layer drawn over the photos.
@@ -339,9 +442,9 @@ const MapView = (() => {
     const st = style();
     if (!Terrain.status.imgOff) for (const layer of st.layers) drawLayer(layer);
     g.textBaseline = 'middle';
-    if (z >= 10.5) runways();
+    if (z >= (small ? 9.5 : 10.5)) runways();
     // airports: the big ones first; every airport from zoom 6.5, with names when zoomed in
-    const showAll = z >= 6.5, idents = z >= 8, names = z >= 9.5;
+    const showAll = z >= 6.5, idents = z >= 8, names = z >= 9.5 && !small;
     for (const ap of Airports.list) {
       if (!ap.large && !showAll) continue;
       const X = px(ap.lon), Y = py(ap.lat); if (!visible(X, Y)) continue;
@@ -388,6 +491,12 @@ const MapView = (() => {
         g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; g.setLineDash([3, 4]);
         g.beginPath(); g.moveTo(px(p.d.lon), py(p.d.lat)); g.lineTo(px(p.d.lon) + (px(q.lon) - px(p.d.lon)), py(q.lat)); g.stroke(); g.setLineDash([]);
       }
+      for (const t of Life.traffic) { // other planes
+        if (t.t <= 0) continue; const q = Frame.toGeo(t.P), X = px(q.lon), Y = py(q.lat); if (!visible(X, Y)) continue;
+        g.save(); g.translate(X, Y); g.rotate((t.hd || 0) * DEG); g.fillStyle = '#7fd4ff'; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
+        if (!small) text(t.name, X + 9, Y, '#cfeaff', '500 10px system-ui, sans-serif');
+      }
+      for (const q of Mission.points || []) if (!q.done && Mission.cur) { const X = px(q.lon), Y = py(q.lat); g.fillStyle = '#7dff9a'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.arc(X, Y, 6, 0, 7); g.fill(); g.stroke(); if (!small) text(q.name, X + 10, Y); }
       for (const a of Game.ai || []) { // race opponents
         const q = Frame.toGeo(a.root.position), X = px(q.lon), Y = py(q.lat);
         g.fillStyle = { Red: '#ff5d5d', Teal: '#33d6c4', Purple: '#b07cff' }[a.name] || '#fff';
@@ -399,9 +508,11 @@ const MapView = (() => {
       g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
       // flight data, top right
+      if (small) return;
       const lines = [fmtAlt(p.d.alt), fmtSpeed(p.d.gs) + ' ground speed', 'Track ' + pad3(p.d.track ?? p.d.hdg) + '°'];
       g.textAlign = 'right'; lines.forEach((t, i) => text(t, W - 14, 22 + i * 16, '#fff', '600 12px system-ui, sans-serif')); g.textAlign = 'left';
     }
+    if (small) return;
     if (sel) {
       const X = px(sel.lon), Y = py(sel.lat);
       g.strokeStyle = '#3ddc74'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, 11, 0, 7); g.stroke();
@@ -413,6 +524,22 @@ const MapView = (() => {
     credit.forEach((t, i) => text(t, 10, 50 + i * 13, 'rgba(255,255,255,.85)', '10px system-ui, sans-serif'));
     if (z < 3) text('Zoom in to see more airports', 12, H - 40, 'rgba(255,255,255,.8)', '12px system-ui');
   }
+  // the same map on another small canvas: the round map while flying, and the pictures in the mission list
+  function onto(canvas, lat, lon, zoom, credit) {
+    const w = Math.round(canvas.clientWidth), h = Math.round(canvas.clientHeight); if (w < 8 || h < 8) return;
+    const keep = [g, W, H, dpr, cx, cy, z, sel, purpose, small];
+    dpr = Math.min(devicePixelRatio || 1, 2); if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    g = canvas.getContext('2d'); W = w; H = h; cx = wx(lon); cy = wy(lat); z = zoom; sel = null; purpose = 'pick'; small = true;
+    if (Game.state === 'flying' && !credit) purpose = 'flight';
+    draw(); if (credit) text('Sentinel-2 cloudless by EOX · © OpenStreetMap', 8, H - 10, 'rgba(255,255,255,.75)', '9px system-ui, sans-serif');
+    [g, W, H, dpr, cx, cy, z, sel, purpose, small] = keep; dirty = true;
+  }
+  let miniZ = 12, miniAt = 0;
+  function mini(now, p) {
+    if (running || now - miniAt < 200) return; miniAt = now; const el = $('mini'), on = settings.minimap === 'on'; if (el.hidden === on) el.hidden = !on; if (!on) return;
+    miniZ += (clamp(14.2 - Math.log2(Math.max(25, p.d.gs) / 25) - Math.min(1.6, p.d.agl / 3500), 8.5, 13.6) - miniZ) * 0.06; onto($('miniCanvas'), p.d.lat, p.d.lon, miniZ);
+  }
+  $('mini').onclick = () => openMap('flight');
   function record(now) {
     const p = Game.plane;
     if (!p || Game.state !== 'flying') return;
@@ -485,7 +612,7 @@ const MapView = (() => {
     },
     start() { if (running) return; running = true; resize(); info(); dirty = true; loop(); },
     stop() { running = false; },
-    record,
+    record, mini, onto,
   };
 })();
 function openMap(why) { if (Game.state === 'flying') MapView.open(why); }
@@ -511,7 +638,7 @@ function updateHud(p) {
   $('flapVal').textContent = d.flapNames[p.flapIdx];
   const gb = $('gearBtn'); gb.classList.toggle('down', p.gear > 0.98); gb.classList.toggle('moving', p.gear > 0.02 && p.gear < 0.98);
   $('gearVal').textContent = !d.gearRetract ? 'FIXED' : p.gear > 0.98 ? 'DOWN' : p.gear < 0.02 ? 'UP' : 'MOVING';
-  setOn('parkBtn', p.park); setOn('splBtn', p.spoilerCmd || p.spoiler > 0.5); setOn('engBtn', p.engineOn); setOn('lightBtn', p.lights); setOn('smokeBtn', p.smoke);
+  setOn('parkBtn', p.park); setOn('splBtn', p.spoilerCmd || p.spoiler > 0.5); setOn('engBtn', p.engineOn); setOn('lightBtn', p.lights); setOn('smokeBtn', p.smoke); setOn('miniBtn', settings.minimap === 'on'); setOn('checkBtn', settings.check === 'on'); $('speedBtn').textContent = settings.rate + '×';
   setOn('apBtn', AP.on); setOn('hdgBtn', AP.on && AP.hdgMode); setOn('altBtn', AP.on && AP.altMode); setOn('vsBtn', AP.on && AP.vsMode); setOn('spdBtn', AP.spdMode); setOn('navBtn', AP.on && AP.navMode);
   const m = settings.units === 'metric';
   $('hdgVal').textContent = pad3(AP.on ? AP.hdg : p.d.hdg);
@@ -521,7 +648,7 @@ function updateHud(p) {
   $('modeInfo').textContent = modeText(p);
 }
 function modeText(p) {
-  const G_ = Game, c = G_.course;
+  const G_ = Game, c = G_.course, mt = Mission.text(); if (mt) return mt;
   if (G_.mode === 'rings' && c) return G_.ringIdx >= c.rings.length ? `Rings done · ${fmtTime(G_.finishT)}` : `Ring ${G_.ringIdx + 1} of ${c.rings.length} · ${fmtTime(G_.runT)}`;
   if (G_.mode === 'race' && c) {
     if (G_.countdown > 0) return 'Get ready…';
@@ -583,9 +710,11 @@ function frame(now) {
         if (Game.countdown <= 0) p.simulate(dt, ctl);
         World.follow(p.pos);
         Game.update(dt);
+        if (topOverlay()) break; // a result came up
       }
-    }
-    MapView.record(now);
+      Radio.update(dt); Checklist.update(dt);
+    } else if (top === 'replay') { World.follow(p.pos); Replay.update(dt); }
+    MapView.record(now); if (!$('hud').hidden) MapView.mini(now, p);
   } else if (Game.state === 'loading' && p) {
     Game.loadT += dt;
     World.follow(p.pos); p.sense(); p.readouts(0);
@@ -597,11 +726,11 @@ function frame(now) {
   const inFlight = p && (Game.state === 'flying' || Game.state === 'loading');
   if (inFlight) {
     if (!p.crashed) p.sync(dt); else PlaneFX.update(top ? 0 : dt);
-    Cam.update(dt, p);
+    if (Photo.on) Photo.camera(); else Cam.update(dt, p);
     if (p.crashed) p.root.visible = false;
   } else if (Game.state === 'menu') runAttract(dt);
   // centre the 3D view in the space above the instruments
-  const shift = inFlight && Game.state === 'flying' ? Math.round(clamp((innerHeight - Panel.top) * 0.42, 0, innerHeight * 0.22)) : 0;
+  const shift = inFlight && Game.state === 'flying' && !Photo.on && !Replay.on ? Math.round(clamp((innerHeight - Panel.top) * 0.42, 0, innerHeight * 0.22)) : 0;
   if (shift !== viewShift || (shift && camera.view && camera.view.fullHeight !== innerHeight)) {
     viewShift = shift;
     if (shift) camera.setViewOffset(innerWidth, innerHeight, 0, shift, innerWidth, innerHeight); else camera.clearViewOffset();
@@ -611,15 +740,16 @@ function frame(now) {
   Real3D.update(t, camera.position);
   AirportScene.update(t, camera.position, camGeo);
   updateEnv(Game.state === 'flying' && top ? 0 : dt * (Game.state === 'flying' ? +settings.rate || 1 : 1), camGeo.h, Terrain.heightAt(camGeo.lat, camGeo.lon).h);
+  Life.update(Game.state === 'flying' && top ? 0 : dt, t);
   earth.matrixWorldNeedsUpdate = true;
   if (top === 'setup') PlanePreview.draw(t, dt);
   renderer.render(scene, camera);
-  Panel.draw(Game.state === 'flying' ? p : null, Game);
-  Sound.update(Game.state === 'flying' ? p : null, !!top);
+  Panel.draw(Game.state === 'flying' && !Photo.on && !Replay.on ? p : null, Game);
+  Sound.update(Game.state === 'flying' ? p : null, !!top && top !== 'replay');
   hudT += dt; if (hudT > 0.1 && Game.state === 'flying' && p) { hudT = 0; updateHud(p); }
   // keep the frame rate up on slow machines by drawing fewer pixels
   perfT += dt; perfN++;
-  if (perfT > 2) {
+  if (perfT > 2 && !(DEBUG && params.has('sharp'))) {
     const avg = perfT / perfN; perfT = perfN = 0; let s = dynScale;
     if (avg > 1 / 24 && s > 0.5) s *= 0.85; else if (avg < 1 / 50 && s < 1) s = Math.min(1, s * 1.1);
     if (s !== dynScale) { dynScale = s; renderer.setPixelRatio(pixelScale * dynScale); renderer.setSize(innerWidth, innerHeight, false); }
@@ -639,4 +769,4 @@ if (quick && MODE_TITLES[quick]) {
   if (params.has('auto')) $('setupGo').click();
 } else showOnly('menu');
 requestAnimationFrame(frame);
-if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, showResult, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
+if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, showResult, Career, CAREER, Mission, Life, Replay, Photo, Radio, Checklist, Failures, LiveWeather, openCareer, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };

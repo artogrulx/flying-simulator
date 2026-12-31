@@ -52,6 +52,13 @@ Whatever you choose, the world data the game loads comes from free public server
 - Each one has its own engine, stall, gear and flaps, and its own limits. Land them gently or break them.
 - **19 paint schemes** across the four planes, from a yellow flight-school checker to a black-and-gold executive jet (browser version). Turn the plane around in the preview before you fly.
 
+### A pilot career (browser version)
+- **26 missions** in four chapters, from your first take-off to storms, engine failures and a runway on a cliff. Fly circuits, sightseeing tours, supply drops with parachutes, races and night landings. Each mission has up to **three stars**.
+- **9 ranks** from Student pilot to Legend of the skies. You earn XP for missions, landings and long flights.
+- **30 achievements** to find, some easy, some very hard.
+- **A daily challenge:** a new one every day, the same for everybody in the world.
+- **A logbook** that writes down every flight, and a page of **statistics**.
+
 ### Four ways to play (browser version)
 - **Free flight:** take off anywhere on Earth. Pick a destination and fly there, or just explore.
 - **Rings:** fly through the rings in order, as fast as you can.
@@ -61,7 +68,8 @@ Whatever you choose, the world data the game loads comes from free public server
 
 ### Weather, time and sky
 - **Any time of day** with a slider: sunrise, noon, sunset, night. There is a **moon** at night and a bright **sun glare** when you fly into the light.
-- **Seven kinds of weather:** clear, few clouds, scattered clouds, overcast, rain, **thunderstorm** (with lightning and thunder) and fog.
+- **Nine kinds of weather:** clear, few clouds, scattered clouds, overcast, rain, **thunderstorm** (with lightning and thunder), **snow** that covers the ground and the roofs, fog and **blowing dust**.
+- **Real weather now:** the game can fetch today's real weather and wind for your airport (from MET Norway).
 - **Wind** from calm to light, moderate, strong and strong and gusty. Try a crosswind landing.
 - **Change the time and weather while you fly**, from the pause menu.
 - **Speed up time** to 2x, 4x or 8x for the long trips (browser version).
@@ -71,10 +79,14 @@ Whatever you choose, the world data the game loads comes from free public server
 - **Everything a pilot touches:** flaps, landing gear, spoilers, **reverse thrust**, wheel brakes, parking brake, elevator trim, lights, engine start and stop, and airshow **smoke**.
 - **Autopilot:** heading hold, altitude hold, following your route to the destination, and an **auto-throttle** that holds the speed you choose (browser version).
 - **Four views:** cockpit, chase, orbit around the plane, and a tower or fly-by camera. Drag to look around and use the wheel to zoom.
-- **A moving map** while you fly (browser version).
+- **A moving map**, and a small round map in the corner (browser version).
+- **Fuel** that runs out, and engine, flap and gear **failures** if you want them (browser version).
+- **A tower on the radio**, checklists that tick themselves, **replay** of your last five minutes, and a **photo mode** with filters (browser version).
 - **Choose how forgiving it is:** crashes can be switched to a bounce, and the rudder can steer for you.
 
 ### Looks and effects (browser version)
+- **Waves and sun glitter** on the water, grass and rock close up, cracked **asphalt with tyre marks**, brick walls, tiled roofs and lit windows.
+- **Hot-air balloons, flocks of birds, other planes** in the circuit, **windsocks** that show the wind, and lights that run towards the runway at night.
 - **Wingtip vapour** in hard turns, **sparks** if you scrape the belly, **dust** kicked up off the grass, **spray** off the water, and your plane's **shadow** on the ground.
 - Pick **photo ground** or a **painted** ground coloured by height, and three graphics levels for slower computers.
 - **Optional real 3D cities:** if you have your own Google Maps key you can turn on Google's 3D city models. Google may charge your own account for that, so it is off by default and nothing is sent without your key.

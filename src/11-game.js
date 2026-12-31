@@ -1,4 +1,4 @@
-// ===== Game: setting up flights, the four modes, cockpit actions =====
+// ===== Game: setting up flights, the modes, cockpit actions =====
 const rand = (a, b) => a + Math.random() * (b - a);
 const RACER_COLORS = [['#e63946', '#f1faee', '#1d3557'], ['#2a9d8f', '#e9c46a', '#264653'], ['#8338ec', '#ffbe0b', '#3a0ca3']];
 const Game = {
@@ -12,18 +12,22 @@ const Game = {
     this.clear();
     const def = PLANES.find(p => p.id === setup.plane) || PLANES[0];
     const ap = Airports.byIdent.get(setup.airport) || Airports.byIdent.get('KSFO') || Airports.list[0];
-    const ends = Airports.ends(ap), end = ends.find(e => e.id === setup.runway) || ends[0];
+    const ends = Airports.ends(ap); let end = ends.find(e => e.id === setup.runway) || ends.reduce((b, e) => e.rw.len > b.rw.len + 1 ? e : b);
+    if (!Frame.B) World.setOrigin(ap.lat, ap.lon);
+    const live = setup.weather === 'live' ? await LiveWeather.get(ap.lat, ap.lon) : null; if (this.setup !== setup) return;
     this.ap = ap; this.end = end; this.dest = setup.dest ? Airports.byIdent.get(setup.dest) || null : null;
     // weather and time
     Env.day = Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 864e5);
+    if (setup.mission) Env.day = ap.lat >= 0 ? 115 : 298; // missions always fly in spring, so the light is the same all year
     Env.time = setup.time; Env.baseElev = ap.elev;
-    Env.windDir = wrap360(end.hdg + rand(-35, 35));
+    Env.windDir = live ? live.dir : wrap360(end.hdg + rand(-35, 35));
     // the plane
     const p = this.plane = new Aircraft(def, liveryOf(def.id, (setup.livery || {})[def.id] | 0));
     p.root.visible = false;
     const thr = Airports.threshold(end);
     World.setOrigin(thr.lat, thr.lon);
-    setWeather(setup.weather, setup.wind);
+    setWeather(live ? live.weather : setup.weather === 'live' ? 'few' : setup.weather, live ? live.wind : setup.wind);
+    if (live) { Env.windSpeed = live.speed; Env.live = live; } else if (setup.weather === 'live') toast('The real weather could not be reached. Flying with a few clouds instead.', 'warn', 6000);
     AP.on = false; AP.navMode = false; AP.vsMode = false; AP.spdMode = false; AP.spd = 0;
     let startType = this.mode === 'free' ? setup.start : this.mode === 'landing' ? 'approach' : 'air';
     setLoad('Planning the flight…', 0.12);
@@ -51,6 +55,10 @@ const Game = {
       let ground = 0;
       for (const k of [0, 3000, 6000, 10000]) { const q = Geo.dest(pt.lat, pt.lon, end.hdg, k); ground = Math.max(ground, await Terrain.heightSoon(q.lat, q.lon, 10)); }
       this.placeAir(pt.lat, pt.lon, Math.max(ap.elev + (def.engine === 'jet' ? 900 : 600), ground + (def.engine === 'jet' ? 700 : 450)), end.hdg, def.engine === 'jet' ? 0.75 : 0.85);
+    } else if (startType === 'glide') { // no engine: high above the airport, a little to the side
+      const pt = Airports.pointAt(end.rw, 0, (def.engine === 'jet' ? 5200 : 1100) * end.dir); World.setOrigin(pt.lat, pt.lon);
+      this.placeAir(pt.lat, pt.lon, ap.elev + setup.mission.goal / FT, end.hdg, 0.7);
+      p.vel.multiplyScalar(Math.max(1.35 * def.vs1, def.vy) / KT / Math.max(1, p.vel.length()) * Math.sqrt(1.225 / atmosphere(ap.elev + setup.mission.goal / FT).rho));
     } else this.placeRunway(end);
     this.startType = startType;
     p.events.length = 0;
@@ -90,6 +98,7 @@ const Game = {
     p.thr = tr.thr; p.trim = tr.trim; p.settleEngine(); p.onGround = false; p.airTime = 5; p.omega.set(0, 0, 0);
   },
   clear() {
+    Career.closeFlight(); Mission.clear(); Life.clear(); Replay.clear();
     if (this.plane) { this.plane.dispose(); this.plane = null; }
     for (const a of this.ai) { scene.remove(a.root); PlaneModel.dispose(a.root); }
     this.ai = [];
@@ -99,7 +108,8 @@ const Game = {
     AirportScene.clear();
   },
   begin() {
-    this.state = 'flying'; Terrain.loading = false; this.plane.root.visible = true;
+    this.state = 'flying'; Terrain.loading = false; this.plane.root.visible = true; this.warnedFuel = 0;
+    Career.newFlight(); Life.begin(); Checklist.begin(); Failures.plan(); Radio.begin();
     showOnly(null); Panel.relayout(); hud.plane = null;
     const tips = {
       free: this.startType === 'runway' ? 'Full throttle (F4 or hold =), then pull back gently at ' + Math.round(this.plane.def.vr) + ' kt.' : 'You are flying. Press Z for the autopilot, M for the map.',
@@ -107,9 +117,11 @@ const Game = {
       landing: 'Follow the runway. Aim for 2 white and 2 red PAPI lights. Land softly, then brake (B).',
       race: 'Race through the gates. Beat the computer pilots to the last gate!',
     };
-    toast(tips[this.mode], 'good', 6000);
+    if (!this.setup.mission) toast(tips[this.mode], 'good', 6000);
+    if (Env.live) toast(`Real weather at ${this.ap.ident}: ${Math.round(Env.live.temp)}°C, wind ${pad3(Env.live.dir)}° ${Math.round(Env.live.speed * KT)} kt (MET Norway)`, '', 8000);
+    Mission.begin();
     if (this.mode === 'race') { this.countdown = 3.999; bigMsg('3'); Sound.click(); }
-    if (this.dest && this.mode === 'free') toast(`Destination: ${this.dest.ident} ${this.dest.name}. Press N with the autopilot on (Z) to follow the route.`, '', 7000);
+    if (this.dest && this.mode === 'free' && !this.setup.mission) toast(`Destination: ${this.dest.ident} ${this.dest.name}. Press N with the autopilot on (Z) to follow the route.`, '', 7000);
   },
   restart() { if (this.setup) { closeOverlays(); this.start(this.setup); } },
 
@@ -164,6 +176,11 @@ const Game = {
     if (name === 'mute') { Sound.muted = !Sound.muted; $('muteBtn').classList.toggle('on', !Sound.muted); return; }
     if (name === 'panel') { settings.panel = { classic: 'compact', compact: 'off', off: 'classic' }[settings.panel]; saveSettings(); Panel.relayout(); toast('Instruments: ' + { classic: 'classic gauges', compact: 'compact display', off: 'hidden' }[settings.panel]); return; }
     if (name === 'tilt') { Input.setTilt(!Input.tilt.on).then(on => toast(on ? 'Tilt steering on: hold the phone like a wheel. Tilt it toward you to climb.' : 'Tilt steering off.')); return; }
+    if (name === 'check') return Checklist.toggle();
+    if (name === 'minimap') { settings.minimap = settings.minimap === 'on' ? 'off' : 'on'; saveSettings(); return; }
+    if (name === 'replay') return Replay.open();
+    if (name === 'photo') return Photo.open();
+    if (name === 'speed') { const L = ['1', '2', '4', '8']; settings.rate = L[(L.indexOf(String(settings.rate)) + 1) % 4]; saveSettings(); $('speedBtn').textContent = settings.rate + '×'; toast('Simulation speed ' + settings.rate + '×'); return; }
     if (name === 'apToggle') { $('apbar').classList.toggle('closed'); return; }
     if (name === 'view') return Cam.set(Cam.mode + (arg || 1));
     if (name === 'viewSet') return Cam.set(arg);
@@ -191,10 +208,11 @@ const Game = {
       case 'trim': p.trim = clamp(p.trim + arg, -1, 1); break;
       case 'trimUp': p.trim = clamp(p.trim + 0.025, -1, 1); break;
       case 'trimDn': p.trim = clamp(p.trim - 0.025, -1, 1); break;
-      case 'engine': p.engineOn = !p.engineOn; Sound.click(); toast(p.engineOn ? 'Engine on' : 'Engine off'); break;
+      case 'engine': if (p.fail.engine) { toast('The engine will not start again.', 'warn'); break; } if (p.fuel <= 0 && !p.engineOn) { toast('The tanks are empty.', 'warn'); break; } p.engineOn = !p.engineOn; Sound.click(); toast(p.engineOn ? 'Engine on' : 'Engine off'); break;
       case 'lights': p.lights = !p.lights; Sound.click(); break;
+      case 'drop': Mission.drop(); break;
       case 'smoke': p.smoke = !p.smoke; Sound.click(); break;
-      case 'ap': if (AP.on) { AP.disengage('Autopilot off.'); } else if (p.onGround) toast('Take off first, then turn on the autopilot.'); else AP.engage(p); break;
+      case 'ap': if (p.fail.ap) { toast('The autopilot has failed.', 'warn'); break; } if (AP.on) { AP.disengage('Autopilot off.'); } else if (p.onGround) toast('Take off first, then turn on the autopilot.'); else AP.engage(p); break;
       case 'hdg': AP.hdgMode = !AP.hdgMode; if (AP.hdgMode) { AP.navMode = false; if (!AP.on && !p.onGround) AP.engage(p); } break;
       case 'alt': AP.altMode = !AP.altMode; if (AP.altMode) { AP.vsMode = false; AP.alt = Math.round(p.d.alt * FT / 100) * 100 / FT; if (!AP.on && !p.onGround) AP.engage(p); } break;
       case 'vs': AP.vsMode = !AP.vsMode; if (AP.vsMode) { AP.altMode = false; AP.vs = Math.round(p.d.vs * FPM / 100) * 100 / FPM; if (!AP.on && !p.onGround) AP.engage(p); } else AP.altMode = true; break;
@@ -225,13 +243,17 @@ const Game = {
     } else this.runT += dt;
     this.flown += p.d.gs * dt;
     this.markers = [];
+    Career.tick(dt); Replay.record(dt / clamp(+settings.rate || 1, 1, 8)); Failures.update(dt);
+    if (p.fuel < 0.12 && this.warnedFuel < 1) { this.warnedFuel = 1; toast('Fuel is low. Land soon: the tanks are filled when you stop on a runway.', 'warn', 7000); Sound.warn(); }
+    if (p.fuel <= 0 && this.warnedFuel < 2) { this.warnedFuel = 2; toast('OUT OF FUEL! Glide down and land.', 'warn', 8000); Sound.warn(); }
     if (this.mode === 'rings' || this.mode === 'race') this.updateCourse(dt);
     if (this.mode === 'race') this.updateRacers(dt);
     if (this.mode === 'landing') this.updateLanding(dt);
+    Mission.update(dt);
     if (this.dest && this.mode === 'free') {
       const dd = Geo.dist(p.d.lat, p.d.lon, this.dest.lat, this.dest.lon);
       if (dd < 80000 && dd > 1500) this.markers.push({ pos: Frame.fromGeo(this.dest.lat, this.dest.lon, this.dest.elev + 30, new THREE.Vector3()), label: `${this.dest.ident} ${fmtDist(dd)}`, color: '#ffb84d' });
-      if (!this.arrived && p.onGround && p.d.gs < 2 && dd < 5000 && this.t > 20) {
+      if (!this.setup.mission && !this.arrived && p.onGround && p.d.gs < 2 && dd < 5000 && this.t > 20) {
         this.arrived = true; Sound.win();
         showResult('You arrived!', `<p>Welcome to <b>${esc(this.dest.name)}</b> (${this.dest.ident}).</p><div class="score"><span>Flight time</span><b>${fmtTime(this.t)}</b><span>Distance flown</span><b>${fmtDist(this.flown)}</b></div>`, { fly: true });
       }
@@ -247,11 +269,12 @@ const Game = {
       const fpm = Math.round(-ev.vs * FPM), k = clamp(-ev.vs / 4, 0, 1);
       Sound.thud(k); if (p.d.gs > 20) Sound.screech();
       PadHID.rumble(250, k, 0.4 + k * 0.4);
-      if (this.mode === 'landing') this.scoreTouchdown(ev);
+      const g = this.gradeTouchdown(ev); Career.touchdown(ev, g);
+      if (this.mode === 'landing') this.scoreTouchdown(ev, g);
       else toast(`Touchdown: ${settings.units === 'metric' ? (-ev.vs).toFixed(1) + ' m/s' : fpm + ' ft/min'}${fpm < 120 ? ' — butter!' : fpm < 300 ? ' — nice' : fpm < 600 ? ' — firm' : ' — hard!'}`, fpm < 600 ? 'good' : 'warn');
     } else if (ev.type === 'scrape') { toast('Scrape! Careful near the ground.', 'warn'); Sound.thud(0.3); }
     else if (ev.type === 'crash') {
-      Sound.crash(); PadHID.rumble(900, 1, 1); PadHID.light(255, 0, 0);
+      Career.crashed(); Sound.crash(); PadHID.rumble(900, 1, 1); PadHID.light(255, 0, 0);
       this.explode(); AP.disengage();
       setTimeout(() => { if (this.plane && this.plane.crashed) showResult('Crashed', `<p>${esc(ev.reason)}</p>`, { retry: true }); }, 1800);
     }
@@ -306,10 +329,12 @@ const Game = {
   },
   finishCourse() {
     const key = `${this.mode}:${this.ap.ident}:${this.plane.def.id}`, best = store.get('best', {}), time = this.runT;
-    this.finishT = time;
+    this.finishT = time; const place = this.mode === 'race' ? this.place() : 0;
+    if (this.mode === 'rings') Career.unlock('RING_MASTER'); else if (place === 1) { Career.unlock('RACE_WINNER'); Career.S.stats.wins++; }
+    if (Mission.course(time, place)) return;
+    Career.addXp(this.mode === 'race' ? [90, 60, 40, 20][place - 1] : 45, '');
     let html = `<div class="big">${fmtTime(time)}</div>`;
     if (this.mode === 'race') {
-      const place = this.place();
       html = `<div class="big">${['1st', '2nd', '3rd', '4th'][place - 1]} place</div><p style="text-align:center">Your time ${fmtTime(time)}</p>`;
       Sound.win();
       showResult(place === 1 ? 'You won the race!' : 'Race finished', html + this.raceTable(), { retry: true, fly: true });
@@ -326,17 +351,19 @@ const Game = {
   },
 
   // ---------- landing challenge ----------
-  scoreTouchdown(ev) {
+  // points for a touchdown on any runway, in the direction the plane was going. null when it was not on a runway
+  gradeTouchdown(ev) {
+    const rw = ev.runway, fpm = -ev.vs * FPM; if (!rw) return null;
+    const dir = Math.abs(wrap180(this.plane.d.hdg - rw.rw.hdg1)) < 90 ? 1 : -1, fromThr = dir * rw.along + rw.rw.len / 2;
+    const parts = [40 * clamp(1 - (fpm - 100) / 600, 0, 1), 25 * clamp(1 - Math.abs(rw.cross) / (rw.rw.width * 0.4), 0, 1), fromThr < 0 ? 0 : 25 * clamp(1 - Math.abs(fromThr - 320) / 500, 0, 1), 10 * clamp(1 - Math.abs(ev.bank) / 10, 0, 1)];
+    return { fpm, cross: rw.cross * dir, fromThr, bank: ev.bank, parts, total: Math.round(parts.reduce((a, b) => a + b, 0)), ap: rw.rw.ap, rw: rw.rw };
+  },
+  scoreTouchdown(ev, grade) {
     if (this.land && this.land.scored) return;
     const rw = ev.runway, end = this.end, d = this.plane.def;
     const fpm = -ev.vs * FPM;
     if (!rw || rw.rw !== end.rw) { this.land = { scored: true, off: true, fpm }; toast('You touched down off the runway!', 'warn'); return; }
-    const fromThr = end.dir * rw.along + end.rw.len / 2;
-    const sVs = 40 * clamp(1 - (fpm - 100) / 600, 0, 1);
-    const sCl = 25 * clamp(1 - Math.abs(rw.cross) / (end.rw.width * 0.4), 0, 1);
-    const sTd = fromThr < 0 ? 0 : 25 * clamp(1 - Math.abs(fromThr - 320) / 500, 0, 1);
-    const sBk = 10 * clamp(1 - Math.abs(ev.bank) / 10, 0, 1);
-    this.land = { scored: true, fpm, cross: rw.cross * end.dir, fromThr, bank: ev.bank, parts: [sVs, sCl, sTd, sBk], total: Math.round(sVs + sCl + sTd + sBk), stopT: 0 };
+    this.land = { scored: true, ...grade, stopT: 0 };
     toast(`Touchdown ${Math.round(fpm)} ft/min · now brake to a stop`, 'good');
   },
   updateLanding(dt) {
@@ -349,13 +376,14 @@ const Game = {
     if (p.onGround && p.d.gs < 1.5) L.stopT += dt; else L.stopT = 0;
     const onRw = p.d.runway && p.d.runway.rw === this.end.rw;
     if (L.off || (p.onGround && !onRw && p.d.gs > 3)) {
-      L.done = true; showResult('Off the runway', '<p>You need to touch down and stop on the runway. Line up early and keep the centre line between your wheels.</p>', { retry: true });
+      L.done = true; if (Mission.landScore(0, true)) return; showResult('Off the runway', '<p>You need to touch down and stop on the runway. Line up early and keep the centre line between your wheels.</p>', { retry: true });
       return;
     }
     if (L.stopT > 1.2) {
       L.done = true;
       const key = `landing:${this.ap.ident}:${this.end.id}:${p.def.id}`, best = store.get('best', {}), old = best[key];
       if (!old || L.total > old) { best[key] = L.total; store.set('best', best); }
+      if (Mission.landScore(L.total, false)) return;
       const grade = L.total >= 90 ? 'A+' : L.total >= 80 ? 'A' : L.total >= 70 ? 'B' : L.total >= 55 ? 'C' : L.total >= 40 ? 'D' : 'E';
       const m = settings.units === 'metric';
       Sound.win();

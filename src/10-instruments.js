@@ -143,7 +143,7 @@ const Panel = (() => {
   }
   function status(x, y, w, h, p, game) {
     g.fillStyle = 'rgba(8,10,14,.82)'; g.fillRect(x, y, w, h); g.strokeStyle = '#2a313b'; g.strokeRect(x, y, w, h);
-    const px = Math.max(10, Math.min(13, h / 13)), lh = px * 1.35;
+    const rows = 11 + (p.def.hasSpoilers ? 1 : 0) + (game.dest ? 1 : 0), px = clamp(h / (rows * 1.3 + 0.7), 7.5, 13), lh = px * 1.3;
     let yy = y + px + 4; const L = x + 7, R = x + w - 7;
     const row = (a, b, col = WHITE) => { g.font = font(px * 0.92); g.fillStyle = DIM; g.textAlign = 'left'; g.fillText(a, L, yy); g.font = mono(px); g.fillStyle = col; g.textAlign = 'right'; g.fillText(b, R, yy); yy += lh; };
     g.textBaseline = 'middle';
@@ -151,6 +151,10 @@ const Panel = (() => {
     row('FLAPS', p.def.flapNames[p.flapIdx] + (Math.abs(p.flap - p.def.flaps[p.flapIdx]) > 0.5 ? '…' : ''));
     const gl = p.def.gearRetract ? (p.gear > 0.99 ? 'DOWN' : p.gear < 0.01 ? 'UP' : 'MOVING') : 'FIXED';
     row('GEAR', gl, gl === 'DOWN' || gl === 'FIXED' ? GREEN : gl === 'UP' ? WHITE : RED);
+    { // fuel bar
+      g.font = font(px * 0.92); g.fillStyle = DIM; g.textAlign = 'left'; g.fillText('FUEL', L, yy); const fx = L + w * 0.42, fw = R - fx, f = clamp(p.fuel, 0, 1);
+      g.fillStyle = '#222'; g.fillRect(fx, yy - 4, fw, 8); g.fillStyle = f < 0.12 ? RED : f < 0.25 ? AMBER : GREEN; g.fillRect(fx, yy - 4, fw * f, 8); yy += lh;
+    }
     // trim bar
     g.font = font(px * 0.92); g.fillStyle = DIM; g.textAlign = 'left'; g.fillText('TRIM', L, yy);
     const tx = L + w * 0.42, tw = R - tx; g.fillStyle = '#222'; g.fillRect(tx, yy - 3, tw, 6); g.fillStyle = AMBER; g.fillRect(tx + tw / 2 + p.trim * tw / 2 - 2, yy - 6, 4, 12); yy += lh;
@@ -169,7 +173,9 @@ const Panel = (() => {
     if (!p.onGround && p.d.agl < 150 && p.d.vs < -8 && !(p.d.runway)) w.push(['PULL UP', RED]);
     else if (!p.onGround && p.d.agl < 300 && p.def.gearRetract && p.gear < 0.5 && p.d.vs < -1 && p.thr < 0.4) w.push(['GEAR UP', AMBER]);
     if (p.park && p.thr > 0.3) w.push(['PARKING BRAKE', AMBER]);
-    if (!p.engineOn) w.push(['ENGINE OFF', AMBER]);
+    if (p.fail.engine) w.push(['ENGINE FAILURE', RED]); else if (p.fuel <= 0) w.push(['NO FUEL', RED]); else if (!p.engineOn) w.push(['ENGINE OFF', AMBER]);
+    if (p.fuel > 0 && p.fuel < 0.12) w.push(['LOW FUEL', AMBER]);
+    if (p.fail.flaps) w.push(['FLAPS JAMMED', AMBER]); if (p.fail.gear) w.push(['GEAR JAMMED', AMBER]);
     if (p.reverse) w.push(['REVERSE', AMBER]);
     if (Math.abs(p.d.g) > p.def.gLimit) w.push(['G LIMIT', RED]);
     return w;

@@ -18,6 +18,7 @@ class Aircraft {
     this.flapIdx = 0; this.flap = 0; this.gearCmd = 1; this.gear = 1; this.spoilerCmd = 0; this.spoiler = 0; this.autoSpoiler = false;
     this.trim = 0; this.brake = 0; this.park = false; this.lights = true; this.smoke = false; this.armed = def.hasSpoilers;
     this.ctl = { e: 0, a: 0, r: 0 };
+    this.fuel = 1; this.fail = {}; // tanks 0..1, and what is broken (see Failures)
     this.kInd = 1 / (Math.PI * (def.b * def.b / def.S) * def.e);
     // How far the stick really moves the surfaces. The same stick would be far too violent at speed, so (like a
     // flight-control computer or an aileron limiter) full back stick tops out near the plane's g limit, and full
@@ -77,8 +78,8 @@ class Aircraft {
     this.ctl.e = approach(this.ctl.e, clamp(inp.e, -1, 1), 5);
     this.ctl.a = approach(this.ctl.a, clamp(inp.a, -1, 1), 6);
     this.ctl.r = approach(this.ctl.r, clamp(inp.r, -1, 1), 4);
-    this.flap = approach(this.flap, d.flaps[this.flapIdx], d.flapRate);
-    if (d.gearRetract) this.gear = approach(this.gear, this.gearCmd, 1 / 7);
+    if (!this.fail.flaps) this.flap = approach(this.flap, d.flaps[this.flapIdx], d.flapRate);
+    if (d.gearRetract && !this.fail.gear) this.gear = approach(this.gear, this.gearCmd, 1 / 7);
     const spl = Math.max(this.spoilerCmd, this.autoSpoiler ? 1 : 0);
     this.spoiler = approach(this.spoiler, spl, 1.5);
     const alt = this.d.alt + (this.pos.y - (this._y0 ?? this.pos.y));
@@ -159,18 +160,19 @@ class Aircraft {
   }
 
   engine(dt, rho, V, M) {
-    const d = this.def, sigma = rho / 1.225, thr = this.thr;
+    const d = this.def, sigma = rho / 1.225, thr = this.thr, run = this.engineOn && !this.fail.engine && this.fuel > 0;
+    if (run && settings.fuel === 'on') this.fuel = Math.max(0, this.fuel - dt / (d.hours * 3600) * (0.18 + 0.82 * thr));
     if (d.engine === 'prop') {
-      const target = this.engineOn ? d.rpmIdle + thr * (d.rpmMax - d.rpmIdle) + V * 2 : Math.min(V * 14, 1400);
+      const target = run ? d.rpmIdle + thr * (d.rpmMax - d.rpmIdle) + V * 2 : Math.min(V * 14, 1400);
       this.rpm += (Math.min(target, d.rpmMax * 1.04) - this.rpm) * (1 - Math.exp(-dt / 0.6));
-      const f = this.engineOn ? clamp((this.rpm - d.rpmIdle * 0.85) / (d.rpmMax - d.rpmIdle * 0.85), 0, 1.05) : 0;
+      const f = run ? clamp((this.rpm - d.rpmIdle * 0.85) / (d.rpmMax - d.rpmIdle * 0.85), 0, 1.05) : 0;
       this.thrust = Math.min(d.staticThrust * f * Math.sqrt(sigma), 0.8 * d.power * f * sigma / Math.max(V, 1));
     } else {
-      const target = this.engineOn ? 22 + thr * 78 : Math.min(V * 0.08, 12);
+      const target = run ? 22 + thr * 78 : Math.min(V * 0.08, 12);
       const tau = this.n1 < 60 ? 2.4 : 1.2;
       this.n1 += (target - this.n1) * (1 - Math.exp(-dt / tau));
       const f = clamp((this.n1 - 22) / 78, 0, 1);
-      let T = this.engineOn && this.n1 > 18 ? d.thrust * Math.pow(sigma, 0.75) * (1 - 0.28 * Math.min(M, 1)) * (0.045 + 0.955 * Math.pow(f, 1.5)) : 0;
+      let T = run && this.n1 > 18 ? d.thrust * Math.pow(sigma, 0.75) * (1 - 0.28 * Math.min(M, 1)) * (0.045 + 0.955 * Math.pow(f, 1.5)) : 0;
       if (this.reverse && this.onGround) T *= -0.45;
       this.thrust = T;
     }

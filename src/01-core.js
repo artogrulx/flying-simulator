@@ -35,6 +35,7 @@ const settings = Object.assign({
   units: 'avia', quality: DESKTOP ? 'high' : lowEnd ? 'low' : 'medium', look: 'photo',
   panel: innerWidth < 900 || IS_TOUCH ? 'compact' : 'classic', invert: 'yoke', autorudder: IS_TOUCH ? 'on' : 'off',
   crashes: 'on', mouse: 'off', padLayout: 'triggers', mapStyle: 'hybrid', scenery: 'on', mapGround: 'on', real3d: 'off', gkey: '', tilt: 'off', rate: '1', volume: 0.7,
+  fuel: 'on', failures: 'off', radio: 'on', voice: 'off', minimap: 'on', check: 'off', traffic: 'on', life: 'on',
 }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 

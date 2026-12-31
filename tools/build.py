@@ -22,8 +22,9 @@ SRC = ROOT / "src"
 OUT = ROOT / "public" / "index.html"
 SITE = "https://flying-simulator.onrender.com"
 PARTS = [
-    "01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "05b-real3d.js", "06-aircraft.js",
-    "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "12-ui.js", "12b-desktop.js",
+    "01-core.js", "02-airports.js", "03-terrain.js", "03b-osm.js", "04-scene.js", "05-airports3d.js", "05b-real3d.js", "06-aircraft.js", "06b-life.js",
+    "07-physics.js", "08-input.js", "09-systems.js", "10-instruments.js", "11-game.js", "11b-career.js",
+    "11c-cockpit.js", "12-ui.js", "12b-desktop.js",
 ]
 CHAT_PARTS = ["13-chat.js"]
 LOCAL_THREE = "'./vendor/three.module.min.js'"
@@ -66,7 +67,7 @@ def render(chat=None):
         main = swap(main, "/*CHAT_SERVER*/''", json.dumps(chat), "13-chat.js")
         style += "\n" + read("chat.css")
     for key, value in (("/*STYLE*/", style), ("/*AIRPORTS*/", read("airports.txt").strip()),
-                       ("/*PSHID*/", read("pshid.js")), ("/*MAIN*/", main)):
+                       ("/*CAREER*/", read("career.txt").strip()), ("/*PSHID*/", read("pshid.js")), ("/*MAIN*/", main)):
         page = swap(page, key, value, "page.html")
     return page
 

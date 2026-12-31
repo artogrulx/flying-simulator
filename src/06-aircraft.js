@@ -62,7 +62,7 @@ const PLANES = [
       colors: ['#f7f8fa', '#2a62c9', '#0f2a5c'], livery: 'tail', reg: 'FS-ALB', title: 'ALBATROSS', tc: [0.14, 0.1], camber: 0.02, washout: 3, winglet: 2.3, kink: [0.34, 0.6], wingColor: '#cfd4db', belly: true },
   },
 ];
-for (const p of PLANES) p.flapMax = p.flaps[p.flaps.length - 1] || 1;
+for (const p of PLANES) { p.flapMax = p.flaps[p.flaps.length - 1] || 1; p.hours = { trainer: 4, aero: 2, bizjet: 3.5, liner: 5 }[p.id]; } // hours: how long full tanks last at full power
 
 // Paint schemes to choose from, per plane: [base, accent, dark] colours and a pattern. The first is the plane's own.
 // Patterns: stripe, sunburst, cheat, tail, wave, checker, twotone, solid. All names and designs are made up.

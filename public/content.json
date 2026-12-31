@@ -1,10 +1,10 @@
 {
- "content": "2e57061897b60810",
+ "content": "7f8dce4ad5693af1",
  "minShell": "1.0.0",
  "files": {
   "index.html": {
-   "sha256": "92c16e75789a2c0ec947e5d960da5465253c30e43542e3cd1b7ea254f164aa96",
-   "size": 981966
+   "sha256": "183c2db935a9b55a66d4b442334a5a8ec3195102a3ef53bf57936e021373d50a",
+   "size": 1101281
   },
   "vendor/draco/NOTICE.txt": {
    "sha256": "44d609d24117ee79508262bb777bddd85908a9cf65ffaea7a6401f2b6d861ccf",

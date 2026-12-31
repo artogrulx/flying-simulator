@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b1726">
-<meta name="description" content="Fly anywhere on the real Earth: real terrain, satellite photos and thousands of real airports. Free flight, rings, landing challenge and races.">
+<meta name="description" content="Fly anywhere on the real Earth: real terrain, satellite photos and thousands of real airports. Missions, free flight, rings, landing challenge and races.">
 <title>Flying Simulator</title>
 <style>
 /*STYLE*/
@@ -15,10 +15,14 @@
 <canvas id="ov"></canvas>
 
 <div id="hud" hidden>
-  <div id="topbar"><div id="modeInfo"></div><div id="toasts"></div></div>
+  <div id="topbar"><div id="modeInfo"></div><div id="toasts"></div><div id="radio" hidden></div></div>
   <div id="quick">
     <button data-act="view" title="Change view (C)">VIEW</button>
     <button data-act="map" title="Map (M)">MAP</button>
+    <button data-act="check" id="checkBtn" title="Checklist (J)">CHECKLIST</button>
+    <button data-act="photo" title="Photo mode (K or F9)">PHOTO</button>
+    <button data-act="replay" title="Watch the flight again (V)">REPLAY</button>
+    <button data-act="speed" id="speedBtn" title="Simulation speed">1×</button>
     <button data-act="tilt" class="touchonly" id="tiltBtn" title="Steer by tilting the phone">TILT</button>
     <button data-act="panel" title="Instruments (I)">GAUGES</button>
     <button data-act="mute" id="muteBtn" title="Sound">SOUND</button>
@@ -49,31 +53,71 @@
         <button data-act="engine" id="engBtn">ENGINE</button>
         <button data-act="lights" id="lightBtn">LIGHTS</button>
         <button data-act="smoke" id="smokeBtn">SMOKE</button>
+        <button data-act="drop" id="dropBtn" title="Drop a crate on a parachute (X)">DROP</button>
+        <button data-act="minimap" id="miniBtn" title="Small map">MINI MAP</button>
         <button data-act="rudL" class="hold touchonly">◀ RUDDER</button>
         <button data-act="rudR" class="hold touchonly">RUDDER ▶</button>
       </div>
     </div>
   </div>
+  <div id="mini" title="Open the map"><canvas id="miniCanvas"></canvas><b>N</b></div>
+  <div id="check" hidden></div>
   <div id="stick" class="touchonly"><div class="knob"></div><span>PITCH / ROLL</span></div>
   <div id="credits">Imagery: Sentinel‑2 cloudless by EOX (Copernicus Sentinel data 2016) · Terrain: AWS Terrain Tiles · Roads, buildings, names: © OpenStreetMap contributors, OpenFreeMap, OpenMapTiles · Airports: OurAirports</div>
 </div>
 
 <div id="vignette"></div>
 <div id="bigmsg" hidden></div>
+<div id="notice" hidden></div>
+<div id="xpPop" hidden></div>
 
 <div id="loading" class="overlay"><div class="box"><div class="spinner"></div><div id="loadText">Loading the 3D engine…</div><div class="bar"><i id="loadBar"></i></div><button id="loadSkip" hidden>Start now</button></div></div>
 
 <div id="menu" class="overlay" hidden>
   <div class="menuwrap">
     <header class="brand"><div class="logo"><svg viewBox="0 0 24 24" width="54" height="54" aria-hidden="true"><path fill="currentColor" d="M12 1.5 13.6 8l8.4 4.6v2.2l-8.4-2.4-.5 5.9 2.6 1.9v1.6L12 20.6l-3.7 1.2v-1.6l2.6-1.9-.5-5.9L2 14.8v-2.2L10.4 8z"/></svg></div><h1>FLYING<br><span>SIMULATOR</span></h1><p>The real Earth: real mountains, oceans and cities from space photos, and 4,000+ real airports.</p></header>
+    <button id="pilot" class="pilot" title="Your logbook"><span class="badge" id="pilotBadge"></span><span class="who"><b id="pilotRank"></b><span class="xpbar"><i id="pilotBar"></i></span><small id="pilotXp"></small></span><span class="tot"><b id="pilotStars"></b><small>stars</small></span><span class="tot"><b id="pilotAwards"></b><small>awards</small></span></button>
+    <div class="heroes">
+      <button class="hero" id="mMissions"><small>Career</small><b>Missions</b><span id="heroNext"></span></button>
+      <button class="hero daily" id="mDaily"><small id="heroDay">Today</small><b>Daily challenge</b><span id="heroDaily"></span></button>
+    </div>
     <div class="modes">
       <button class="mode" data-mode="free"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><b>Free flight</b><span>Take off anywhere on Earth. Pick a destination and fly there, or just explore.</span></button>
       <button class="mode" data-mode="rings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="4" ry="9"/><ellipse cx="12" cy="12" rx="2" ry="5" opacity=".55"/><path d="M2 12h3M19 12h3" /></svg><b>Rings</b><span>Fly through the rings in order, as fast as you can.</span></button>
       <button class="mode" data-mode="landing"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l5 18H4z"/><path d="M12 6v2.5M12 11v3M12 16.5V19" /></svg><b>Landing challenge</b><span>Start on final approach. Land softly, on the centre line, in the touchdown zone.</span></button>
       <button class="mode" data-mode="race"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V3"/><path d="M5 4h13l-2.5 4 2.5 4H5"/></svg><b>Race</b><span>Race three computer pilots through the gates.</span></button>
     </div>
-    <div class="menurow"><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
-    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Roads, 3D buildings, forests and place names on the ground © OpenStreetMap contributors, from OpenFreeMap (OpenMapTiles schema) · Airports from OurAirports (public domain).</p>
+    <div class="menurow"><button id="mLog">📖 Logbook</button><button id="mAwards">🏅 Achievements</button><button id="mSettings">⚙ Settings</button><button id="mHelp">🎮 Controls</button></div>
+    <p class="fine">Map data: Sentinel‑2 cloudless by EOX IT Services (contains modified Copernicus Sentinel data 2016, CC BY 4.0) · AWS Terrain Tiles (Mapzen, USGS, SRTM, ETOPO1 and others) · Map labels and street map © OpenStreetMap contributors, rendered by EOX · Roads, 3D buildings, forests and place names on the ground © OpenStreetMap contributors, from OpenFreeMap (OpenMapTiles schema) · Airports from OurAirports (public domain) · “Real weather now” from MET Norway (CC BY 4.0).</p>
+  </div>
+</div>
+
+<div id="career" class="overlay" hidden>
+  <div class="sheet wide">
+    <div class="tabs" id="careerTabs"><button data-tab="missions">Missions</button><button data-tab="daily">Daily challenge</button><button data-tab="log">Logbook</button><button data-tab="awards">Achievements</button><button data-tab="stats">Statistics</button></div>
+    <div id="careerBody"></div>
+    <div class="actions"><button id="careerBack">← Back</button><button id="careerFly" class="primary" hidden>FLY ✈</button></div>
+  </div>
+</div>
+
+<div id="replay" class="overlay clear" hidden>
+  <div class="dock">
+    <button id="rpPlay" title="Play or pause">▶</button><input type="range" id="rpSeek" min="0" max="100" step="0.05" aria-label="Place in the replay"><span id="rpTime"></span>
+    <label>Speed <select id="rpSpeed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <button id="rpView">Camera</button><button id="rpExit" class="primary">Back to flying</button>
+  </div>
+</div>
+
+<div id="photo" class="overlay clear" hidden>
+  <div class="dock grid">
+    <label>Zoom <input type="range" id="phFov" min="12" max="100" step="1" value="45"></label>
+    <label>Tilt <input type="range" id="phRoll" min="-45" max="45" step="1" value="0"></label>
+    <label>Left / right <input type="range" id="phX" min="-1" max="1" step="0.01" value="0"></label>
+    <label>Up / down <input type="range" id="phY" min="-1" max="1" step="0.01" value="0"></label>
+    <label>Time of day <input type="range" id="phTime" min="0" max="24" step="0.1"></label>
+    <label>Look <select id="phLook"><option value="none">Natural</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="vivid">Vivid</option><option value="mono">Black and white</option><option value="old">Old photo</option><option value="drama">Drama</option></select></label>
+    <div class="row"><button id="phSave" class="primary">📷 Save picture</button><button id="phExit">Close</button></div>
+    <small>Drag the view to move round the plane. Scroll to go closer.</small>
   </div>
 </div>
 
@@ -98,7 +142,7 @@
     <section><h3>Time and weather</h3>
       <div class="row"><label class="grow">Time of day <input type="range" id="timeSel" min="0" max="24" step="0.25" value="13"> <b id="timeVal">13:00</b></label></div>
       <div class="row">
-        <label>Weather <select id="wxSel"><option value="clear">Clear</option><option value="few">Few clouds</option><option value="scattered">Scattered clouds</option><option value="overcast">Overcast</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="fog">Fog</option></select></label>
+        <label>Weather <select id="wxSel"><option value="live">Real weather now</option><option value="clear">Clear</option><option value="few">Few clouds</option><option value="scattered">Scattered clouds</option><option value="overcast">Overcast</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="snow">Snow</option><option value="fog">Fog</option><option value="dust">Blowing dust</option></select></label>
         <label>Wind <select id="windSel"><option value="calm">Calm</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="strong">Strong</option><option value="gusty">Strong and gusty</option></select></label>
       </div>
     </section>
@@ -112,8 +156,9 @@
     <div class="stack">
       <button id="pResume" class="primary">Resume</button>
       <button id="pRestart">Restart this flight</button>
-      <button id="pSettings">Settings</button>
-      <button id="pHelp">Controls</button>
+      <div class="pair"><button id="pReplay">Watch replay</button><button id="pPhoto">Photo mode</button></div>
+      <div class="pair"><button id="pCheck">Checklist</button><button id="pMap">Map</button></div>
+      <div class="pair"><button id="pSettings">Settings</button><button id="pHelp">Controls</button></div>
       <button id="pMenu">Main menu</button>
     </div>
     <div class="row"><label>Time of day <input type="range" id="pTime" min="0" max="24" step="0.25"> <b id="pTimeVal"></b></label></div>
@@ -124,22 +169,46 @@
 <div id="settings" class="overlay" hidden>
   <div class="sheet">
     <h2>Settings</h2>
+    <h3>Flying</h3>
     <div class="grid2">
       <label>Units <select data-set="units"><option value="avia">Aviation (knots, feet)</option><option value="metric">Metric (km/h, metres)</option></select></label>
+      <label>Fuel <select data-set="fuel"><option value="on">Burns as you fly</option><option value="off">Never runs out</option></select></label>
+      <label>Failures <select data-set="failures"><option value="off">Off</option><option value="rare">Now and then</option><option value="often">Often</option></select></label>
+      <label>Crashes <select data-set="crashes"><option value="on">On</option><option value="off">Off (bounce instead)</option></select></label>
+      <label>Auto-rudder <select data-set="autorudder"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Simulation speed <select data-set="rate"><option value="1">1× (real time)</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+    </div>
+    <h3>Screen</h3>
+    <div class="grid2">
+      <label>Instruments <select data-set="panel"><option value="classic">Classic gauges</option><option value="compact">Compact display</option><option value="off">Hidden</option></select></label>
+      <label>Small map <select data-set="minimap"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Checklist <select data-set="check"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Tower radio messages <select data-set="radio"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Spoken radio <select data-set="voice"><option value="off">Off</option><option value="on">On: your browser’s voice</option></select></label>
+    </div>
+    <h3>World</h3>
+    <div class="grid2">
       <label>Graphics <select data-set="quality"><option value="low">Low (fast)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+      <label>Ground look <select data-set="look"><option value="photo">Satellite photos</option><option value="painted">Painted (colours by height)</option></select></label>
       <label>3D buildings and trees <select data-set="scenery"><option value="on">On</option><option value="off">Off (faster)</option></select></label>
       <label>Roads and place names <select data-set="mapGround"><option value="on">On, like the map</option><option value="off">Off (photos only)</option></select></label>
-      <label>Ground look <select data-set="look"><option value="photo">Satellite photos</option><option value="painted">Painted (colours by height)</option></select></label>
-      <label>Instruments <select data-set="panel"><option value="classic">Classic gauges</option><option value="compact">Compact display</option><option value="off">Hidden</option></select></label>
-      <label>Pitch <select data-set="invert"><option value="yoke">Like a yoke: up arrow = nose down</option><option value="inverted">Inverted: up arrow = nose up</option></select></label>
-      <label>Auto-rudder <select data-set="autorudder"><option value="on">On</option><option value="off">Off</option></select></label>
-      <label>Crashes <select data-set="crashes"><option value="on">On</option><option value="off">Off (bounce instead)</option></select></label>
-      <label>Mouse yoke <select data-set="mouse"><option value="off">Off</option><option value="on">On: click the view, then move the mouse</option></select></label>
-      <label>Phone tilt steering <select data-set="tilt"><option value="off">Off</option><option value="on">On</option></select></label>
-      <label>Simulation speed <select data-set="rate"><option value="1">1× (real time)</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+      <label>Other planes <select data-set="traffic"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Balloons and birds <select data-set="life"><option value="on">On</option><option value="off">Off</option></select></label>
+    </div>
+    <h3>Real 3D cities</h3>
+    <div class="grid2">
       <label>Real 3D cities <select data-set="real3d"><option value="off">Off</option><option value="on">On: Google Photorealistic 3D</option></select></label>
       <label>Google Maps API key <input type="password" data-set="gkey" autocomplete="off" spellcheck="false" placeholder="Your own key, kept on this device"></label>
       <p class="fine span2" id="real3dNote">Real 3D cities shows Google’s 3D photo models of the world instead of this game’s ground. It needs your own Google Maps API key with the Map Tiles API turned on, and a Google billing account: Google may charge you once the free monthly allowance is used. The key stays in this browser and is only sent to Google. <b id="real3dStatus"></b></p>
+    </div>
+    <h3>Steering</h3>
+    <div class="grid2">
+      <label>Pitch <select data-set="invert"><option value="yoke">Like a yoke: up arrow = nose down</option><option value="inverted">Inverted: up arrow = nose up</option></select></label>
+      <label>Mouse yoke <select data-set="mouse"><option value="off">Off</option><option value="on">On: click the view, then move the mouse</option></select></label>
+      <label>Phone tilt steering <select data-set="tilt"><option value="off">Off</option><option value="on">On</option></select></label>
+    </div>
+    <h3>Sound</h3>
+    <div class="grid2">
       <label class="span2">Sound volume <input type="range" data-set="volume" min="0" max="1" step="0.05"></label>
     </div>
     <h3>Controller</h3>
@@ -180,6 +249,8 @@
         <tr><td>C, or 1 2 3 4</td><td>Views: cockpit, chase, orbit, tower / fly-by</td></tr>
         <tr><td>Mouse drag · wheel</td><td>Look around · zoom</td></tr>
         <tr><td>M · I · P or Esc</td><td>Map · instruments · pause</td></tr>
+        <tr><td>J · V · K (or F9)</td><td>Checklist · watch the flight again · photo mode</td></tr>
+        <tr><td>X</td><td>Drop a crate on a parachute</td></tr>
       </table></div>
       <div><h3>Controller (PS5, PS4, Xbox…)</h3><table>
         <tr><td>Left stick</td><td>Pitch and roll</td></tr>
@@ -193,6 +264,7 @@
         <tr><td>D-pad ← →</td><td>Change view</td></tr>
         <tr><td>L3</td><td>Autopilot</td></tr>
         <tr><td>Options (Menu) · Create (View)</td><td>Pause · map</td></tr>
+        <tr><td>In the menus</td><td>D-pad or left stick moves, ✕ (A) chooses, ○ (B) goes back</td></tr>
       </table>
       <h3>Touch</h3><table>
         <tr><td>Stick (bottom left)</td><td>Pitch and roll. Or press TILT to steer by tilting the phone</td></tr>
@@ -204,6 +276,8 @@
         <p><b>Take off:</b> full throttle (F4 or hold =). At the rotate speed shown in the bottom left, pull back gently. Raise the gear (G) once you are climbing.</p>
         <p><b>Land:</b> line up with the runway early. Lower the flaps step by step as you slow down, and lower the gear. The four lights to the left of the runway (PAPI) show two white and two red when you are on the right slope. Close to the ground, idle the throttle and raise the nose a little. Then brake.</p>
         <p><b>Stall:</b> fly too slow and the wing stops lifting. A horn sounds. Push the nose down and add power.</p>
+        <p><b>Fuel:</b> the tanks empty as you fly. Stop on any runway and a truck fills them. You can turn this off in Settings.</p>
+        <p><b>Engine dead?</b> Lower the nose to keep your speed, turn to the nearest runway and use the flaps only when you are sure to reach it.</p>
         <p><b>Autopilot:</b> press Z. It holds your heading and height. Change them with the + and − buttons. NAV flies to your destination.</p>
       </div>
     </div>
@@ -220,10 +294,13 @@
   <div class="sheet small">
     <h2 id="resTitle">Result</h2>
     <div id="resBody"></div>
-    <div class="stack"><button id="resRetry" class="primary">Try again</button><button id="resFly">Keep flying</button><button id="resMenu">Main menu</button></div>
+    <div class="stack"><button id="resNext" class="primary" hidden>Next mission</button><button id="resRetry" class="primary">Try again</button><button id="resReplay">Watch replay</button><button id="resFly">Keep flying</button><button id="resMenu">Main menu</button></div>
   </div>
 </div>
 
+<script type="text/plain" id="careerData">
+/*CAREER*/
+</script>
 <script type="text/plain" id="airportData">
 /*AIRPORTS*/
 </script>
