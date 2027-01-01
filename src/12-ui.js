@@ -313,7 +313,7 @@ $('resMenu').onclick = toMenu;
 // ---------- settings ----------
 function refreshSettings() {
   for (const el of document.querySelectorAll('[data-set]')) el.value = settings[el.dataset.set];
-  $('padStatus').textContent = padText();
+  $('padStatus').textContent = padText(); $('sharpInfo').textContent = Sharp.info;
 }
 let padNames = '';
 const padText = () => padNames ? 'Connected: ' + padNames + (PadHID.connected ? ' · ' + PadHID.message : '') : PadHID.connected ? PadHID.message : 'No controller yet. Plug one in or pair it, then press any button.';
@@ -321,7 +321,8 @@ for (const el of document.querySelectorAll('[data-set]')) {
   const k = el.dataset.set;
   el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
     settings[k] = el.type === 'range' ? +el.value : el.value; saveSettings();
-    if (k === 'quality') { applyQuality(); dynScale = 1; }
+    if (k === 'quality') { store.set('weak', 0); applyQuality(); }
+    if (k === 'quality' || k === 'sharp') { Sharp.reset(); $('sharpInfo').textContent = Sharp.info; }
     if (k === 'look') Terrain.relook();
     if (k === 'mapGround') OSM.restyle();
     if (k === 'real3d' || k === 'gkey') Real3D.restart();
@@ -688,11 +689,11 @@ function runAttract(dt) {
 }
 
 // ---------- the main loop ----------
-let last = performance.now(), hudT = 0, perfT = 0, perfN = 0, dynScale = 1, viewShift = 0;
+let last = performance.now(), hudT = 0, viewShift = 0;
 const camGeo = { lat: 0, lon: 0, h: 0 };
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, Math.max(0.0005, (now - last) / 1000)); last = now;
+  const raw = (now - last) / 1000, dt = Math.min(0.1, Math.max(0.0005, raw)); last = now;
   const t = now / 1000, p = Game.plane, top = topOverlay();
   if (!Input.active) Input.pollMenus(dt);
   if (Game.state === 'flying' && p) {
@@ -747,15 +748,8 @@ function frame(now) {
   Panel.draw(Game.state === 'flying' && !Photo.on && !Replay.on ? p : null, Game);
   Sound.update(Game.state === 'flying' ? p : null, !!top && top !== 'replay');
   hudT += dt; if (hudT > 0.1 && Game.state === 'flying' && p) { hudT = 0; updateHud(p); }
-  // keep the frame rate up on slow machines by drawing fewer pixels
-  perfT += dt; perfN++;
-  if (perfT > 2 && !(DEBUG && params.has('sharp'))) {
-    const avg = perfT / perfN; perfT = perfN = 0; let s = dynScale;
-    if (avg > 1 / 24 && s > 0.5) s *= 0.85; else if (avg < 1 / 50 && s < 1) s = Math.min(1, s * 1.1);
-    if (s !== dynScale) { dynScale = s; renderer.setPixelRatio(pixelScale * dynScale); renderer.setSize(innerWidth, innerHeight, false); }
-  }
+  if (!(DEBUG && params.has('sharp'))) Sharp.step(raw, Game.state === 'flying' && !top && !document.hidden);
 }
-Events.on('resize', () => { if (dynScale !== 1) { renderer.setPixelRatio(pixelScale * dynScale); renderer.setSize(innerWidth, innerHeight, false); } });
 
 // ---------- start ----------
 document.addEventListener('visibilitychange', () => { if (document.hidden && Game.state === 'flying' && !topOverlay()) openPause(); });
@@ -769,4 +763,4 @@ if (quick && MODE_TITLES[quick]) {
   if (params.has('auto')) $('setupGo').click();
 } else showOnly('menu');
 requestAnimationFrame(frame);
-if (DEBUG) window.FS = { Game, AP, Cam, PlaneFX, showResult, Career, CAREER, Mission, Life, Replay, Photo, Radio, Checklist, Failures, LiveWeather, openCareer, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };
+if (DEBUG) window.FS = { Game, Sharp, AP, Cam, PlaneFX, showResult, Career, CAREER, Mission, Life, Replay, Photo, Radio, Checklist, Failures, LiveWeather, openCareer, Terrain, OSM, Real3D, Airports, AirportScene, Env, Input, settings, camera, scene, renderer, World, Frame, Geo, PLANES, setWeather, MapView, toMenu };

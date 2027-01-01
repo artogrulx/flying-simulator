@@ -154,6 +154,40 @@ class BuiltPage(unittest.TestCase):
             self.assertIn(f'data-mode="{mode}"', self.page)
 
 
+class SharpPicture(unittest.TestCase):
+    """The guard that draws fewer pixels on slow computers must never turn the picture into blocks."""
+
+    SIM = """
+const lim = (v, a, b) => Math.min(b, Math.max(a, v)), clamp = lim;
+const settings = { quality: 'low', sharp: 'auto' }, saved = {}, store = { get: (k, f) => saved[k] ?? f, set: (k, v) => { saved[k] = v; } };
+const canvas = { width: 0, height: 0 }, renderer = { setPixelRatio() {}, setSize() {} }, innerWidth = 1366, innerHeight = 768; let pixelScale = 1;
+GUARD
+const fly = (mode, model, secs = 90) => { settings.sharp = mode; Sharp.reset(); let T = 0, n = 0, low = 1; while (T < secs) { const d = model(Sharp.scale, T, n++); Sharp.step(d, true); T += d; low = Math.min(low, Sharp.scale); } return [low, Sharp.scale]; };
+console.log(JSON.stringify({
+  fast: fly('auto', () => 1 / 60), code: fly('auto', () => 0.045), chip: fly('auto', s => 0.02 + 0.12 * s * s),
+  stutter: fly('auto', (s, T, n) => n % 12 ? 1 / 60 : 0.3), recovers: fly('auto', (s, T) => T < 20 ? 0.01 + 0.05 * s * s : 0.005 + 0.015 * s * s),
+  full: fly('full', s => 0.02 + 0.12 * s * s), fastest: fly('fast', s => 0.02 + 0.12 * s * s),
+}));
+"""
+
+    def test_it_stays_sharp_enough_and_comes_back(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        src = (ROOT / "src" / "04-scene.js").read_text(encoding="utf-8")
+        part = src[src.index("const Sharp = (() => {"):src.index("function applyQuality() {")]
+        done = subprocess.run([node, "-e", self.SIM.replace("GUARD", part)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        r = json.loads(done.stdout)
+        self.assertEqual(r["fast"], [1, 1])
+        self.assertEqual(r["stutter"], [1, 1], "loading stutters are no reason to draw fewer pixels")
+        self.assertEqual(r["code"][1], 1, "fewer pixels did not help, so it goes back to the sharp picture")
+        self.assertEqual(r["chip"], [0.8, 0.8], "never below 80% on Automatic")
+        self.assertEqual(r["recovers"][1], 1)
+        self.assertEqual(r["full"], [1, 1])
+        self.assertEqual(r["fastest"], [0.5, 0.5])
+
+
 class AirportData(unittest.TestCase):
     def test_airports_parse(self):
         lines = (ROOT / "src" / "airports.txt").read_text(encoding="utf-8").strip().split("\n")

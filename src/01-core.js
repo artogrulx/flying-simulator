@@ -32,11 +32,25 @@ const store = {
 const DESKTOP = !!window.desktop;
 const lowEnd = !DESKTOP && (/CrOS|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4);
 const settings = Object.assign({
-  units: 'avia', quality: DESKTOP ? 'high' : lowEnd ? 'low' : 'medium', look: 'photo',
+  units: 'avia', quality: DESKTOP ? 'high' : lowEnd ? 'low' : 'medium', look: 'photo', sharp: 'auto',
   panel: innerWidth < 900 || IS_TOUCH ? 'compact' : 'classic', invert: 'yoke', autorudder: IS_TOUCH ? 'on' : 'off',
   crashes: 'on', mouse: 'off', padLayout: 'triggers', mapStyle: 'hybrid', scenery: 'on', mapGround: 'on', real3d: 'off', gkey: '', tilt: 'off', rate: '1', volume: 0.7,
   fuel: 'on', failures: 'off', radio: 'on', voice: 'off', minimap: 'on', check: 'off', traffic: 'on', life: 'on',
 }, store.get('settings', {}));
+// Is there no graphics chip, so that the processor paints everything? Asked once, with a tiny picture of its own.
+const noChip = (() => {
+  let known = null;
+  const ask = () => {
+    try {
+      const g = document.createElement('canvas').getContext('webgl2'), x = g.getExtension('WEBGL_debug_renderer_info');
+      const name = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext();
+      return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch { return false; }
+  };
+  return () => known ??= ask();
+})();
+// on low graphics, these computers go without smooth edges and ground grain: no graphics chip, or too slow last time
+const tooWeak = () => !!store.get('weak', 0) || noChip();
 const saveSettings = () => store.set('settings', settings);
 
 // ---- units ----

@@ -684,7 +684,7 @@ float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     splitK = q === 'low' ? 1.3 : q === 'high' ? 2.4 : 1.8;
     anisotropy = q === 'low' ? 2 : q === 'high' ? 8 : 4;
     keepTiles = q === 'low' ? 360 : q === 'high' ? 600 : 480;
-    detail.value = q === 'low' ? 0 : 1; // the grain costs drawing time: not on low
+    detail.value = q === 'low' && tooWeak() ? 0 : 1; // the grain costs drawing time
     Scenery.quality(q); OSM.quality(q);
   }
   function relook() { for (const t of tiles.values()) { applyLook(t); } }

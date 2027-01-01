@@ -1,6 +1,7 @@
 // ===== Renderer, sky, sun, weather =====
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: DEBUG });
+// smooth edges on every level, except for weak computers on low
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low' || !tooWeak(), logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: DEBUG });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
@@ -10,13 +11,45 @@ scene.add(camera);
 const earth = new THREE.Group(); earth.name = 'earth'; earth.matrixAutoUpdate = false;
 scene.add(earth); earth.add(Terrain.group, Terrain.scenery, OSM.root);
 let pixelScale = 1;
+// Keeps the game smooth on slow computers by drawing fewer pixels, but never so few that the picture turns into blocks.
+// It only judges steady flight (loading stutters do not count), and if fewer pixels do not make the game faster,
+// the picture is not what slows it down: then it goes back to full sharpness.
+const Sharp = (() => {
+  const SLOW = 1 / 25, FAST = 1 / 42;
+  let s = 1, list = [], sum = 0, clock = 0, before = null, steps = 0, noDrop = 0, noRise = 0, risen = 0, settle = 4, last = 0;
+  const lowest = () => settings.sharp === 'full' ? 1 : Math.min(1, (settings.sharp === 'fast' ? 0.5 : 0.8) / pixelScale);
+  function apply() { s = clamp(s, lowest(), 1); renderer.setPixelRatio(pixelScale * s); renderer.setSize(innerWidth, innerHeight, false); }
+  const set = v => { v = clamp(v, lowest(), 1); if (v !== s) { s = v; apply(); } };
+  function reset() { s = 1; list = []; sum = 0; before = null; steps = 0; noDrop = noRise = clock; risen = 0; settle = 4; apply(); }
+  // dt: the real time of this frame in seconds; steady: false while loading, paused or hidden
+  function step(dt, steady) {
+    if (!steady || dt > 1) { list = []; sum = 0; settle = Math.max(settle, 2); return; }
+    clock += dt;
+    if (settle > 0) { settle -= dt; return; }
+    list.push(dt); sum += dt;
+    if (sum < 2 || list.length < 10) return;
+    // the usual frame: the slowest sixth are stutters, such as a new piece of ground arriving
+    list.sort((a, b) => a - b); const n = Math.ceil(list.length * 5 / 6); let v = 0; for (let i = 0; i < n; i++) v += list[i]; v /= n;
+    list = []; sum = 0; last = v;
+    if (before && (steps >= 2 || s <= lowest() + 1e-3)) { // two steps down: did they help?
+      const b = before; before = null; steps = 0;
+      if (v > b.v * 0.9) { noDrop = clock + 120; set(b.s); return; }
+    }
+    if (v > SLOW) {
+      if (risen) { set(risen); risen = 0; noRise = clock + 60; return; } // the last step up was too much
+      if (s > lowest() + 1e-3) { if (clock >= noDrop) { before = before || { s, v }; steps++; set(s * 0.82); } }
+      else if (settings.quality === 'low' && settings.sharp !== 'full' && clock >= noDrop && v > SLOW * 1.3) store.set('weak', 1);
+    } else if (v < FAST && s < 1 && clock >= noRise) { risen = s; before = null; steps = 0; set(s * 1.12); }
+    else risen = 0;
+  }
+  return { apply, reset, step, get scale() { return s; }, get info() { return `${canvas.width} × ${canvas.height} dots${last ? ` · ${Math.round(1 / last)} pictures a second` : ''}`; } };
+})();
 function applyQuality() {
   const q = settings.quality;
   pixelScale = Math.min(devicePixelRatio || 1, q === 'low' ? 1 : q === 'high' ? 2 : 1.5);
   const budget = DESKTOP && q === 'high' ? 8.3e6 : 3.2e6; // pixels per frame: the installed program draws up to 4K, and the frame-rate guard below backs off if the card cannot keep up
   if (innerWidth * innerHeight * pixelScale * pixelScale > budget) pixelScale = Math.sqrt(budget / (innerWidth * innerHeight));
-  renderer.setPixelRatio(pixelScale);
-  renderer.setSize(innerWidth, innerHeight, false);
+  Sharp.apply();
   Terrain.setQuality(q);
   document.body.classList.toggle('lowq', q === 'low'); // slow machines skip the screen-edge shading and the glass blur
 }
@@ -50,7 +83,8 @@ const skyMat = new THREE.ShaderMaterial({
     ground: { value: new THREE.Color(0.05, 0.06, 0.07) }, sunColor: { value: new THREE.Color(1, 0.95, 0.85) },
     dip: { value: 0 }, night: { value: 0 }, cover: { value: 0 }, moonDir: { value: new THREE.Vector3(0, -1, 0) },
   },
-  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  // drawn after the ground, at the far end of the depth range: only the sky that shows is painted
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
   fragmentShader: `uniform vec3 sunDir, moonDir, zenith, horizon, ground, sunColor; uniform float dip, night, cover; varying vec3 vDir;
     float hash3(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
     float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -64,10 +98,12 @@ const skyMat = new THREE.ShaderMaterial({
       col += sunColor * smoothstep(0.99955, 0.99975, sd) * 6.0 * open;
       // twilight: a warm glow along the horizon under the sun, and a pink belt opposite it
       float twi = smoothstep(0.32, 0.0, abs(sunDir.y - 0.03)) * step(-0.18, sunDir.y);
+      if (twi > 0.0) {
       vec2 hz = normalize(d.xz + 1e-5), sz = normalize(sunDir.xz + 1e-5); float az = dot(hz, sz);
       float band = exp(-abs(h) * 6.5) * step(-0.02, h);
       col += vec3(1.0, 0.5, 0.22) * pow(max(az, 0.0), 3.0) * band * twi * (0.45 + 0.4 * open);
       col += vec3(0.55, 0.3, 0.5) * pow(max(-az, 0.0), 2.0) * exp(-abs(h) * 4.5) * step(0.0, h) * twi * 0.22 * open;
+      }
       if (night > 0.01 && h > 0.0) {
         vec3 p = floor(d * 380.0); float r = hash3(p);
         vec3 tint = mix(vec3(1.0, 0.82, 0.7), vec3(0.72, 0.85, 1.0), fract(r * 91.7));
@@ -87,10 +123,10 @@ const skyMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
     }`,
-  side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false,
+  side: THREE.BackSide, depthWrite: false, fog: false,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), skyMat);
-sky.renderOrder = -100; sky.frustumCulled = false; scene.add(sky);
+sky.renderOrder = 100; sky.frustumCulled = false; scene.add(sky);
 const sunLight = new THREE.DirectionalLight(0xffffff, 2); scene.add(sunLight); scene.add(sunLight.target);
 const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x3a3020, 1); scene.add(hemi);
 scene.fog = new THREE.FogExp2(0xa9c9e6, 1e-5);
