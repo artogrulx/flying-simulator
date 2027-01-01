@@ -51,7 +51,7 @@ struct Shared {
     queue: Mutex<VecDeque<(Kind, Key)>>, cv: Condvar, results: Mutex<Vec<Res>>, stop: AtomicBool, busy: AtomicUsize,
 }
 
-fn cache_dir() -> PathBuf {
+pub fn cache_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
         .or_else(|| std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
@@ -137,6 +137,7 @@ pub struct Terrain {
     pub frame: u64,
     pub version: u64, // grows whenever new data arrives
     pub offline: bool,
+    pub finest: u8, // the finest squares that are drawn
     last_ok: Instant,
 }
 
@@ -168,7 +169,7 @@ impl Terrain {
                 sh.busy.fetch_sub(1, Ordering::Relaxed);
             });
         }
-        Terrain { sh, sat: HashMap::new(), dem: HashMap::new(), pending: HashSet::new(), missing: HashSet::new(), retry: HashMap::new(), frame: 0, version: 0, offline: false, last_ok: Instant::now() }
+        Terrain { sh, sat: HashMap::new(), dem: HashMap::new(), pending: HashSet::new(), missing: HashSet::new(), retry: HashMap::new(), frame: 0, version: 0, finest: 15, offline: false, last_ok: Instant::now() }
     }
 
     pub fn pending(&self) -> usize { self.pending.len() }
@@ -219,6 +220,10 @@ impl Terrain {
     pub fn sat_key(k: Key) -> Key { k.ancestor(k.z.min(SAT_MAX_Z)) }
     pub fn dem_key(k: Key) -> Key { k.ancestor(k.z.min(DEM_MAX_Z)) }
     pub fn request(&mut self, k: Key, urgent: bool) { self.want(Kind::Sat, Self::sat_key(k), urgent); self.want(Kind::Dem, Self::dem_key(k), urgent); }
+    /// are the heights of this tile here (or known to be missing)? If not, they are fetched.
+    pub fn has_dem(&mut self, k: Key) -> bool { if self.dem.contains_key(&k) || self.missing.contains(&(Kind::Dem, k)) { return true; } self.want(Kind::Dem, k, true); false }
+    /// a photo for the map, if the world itself is not busy loading
+    pub fn request_sat(&mut self, k: Key) { if self.pending.len() < 40 { self.want(Kind::Sat, k, true); } }
     /// the few coarse tiles around a point, loaded first so there is always something to draw
     pub fn request_base(&mut self, lat: f64, lon: f64) {
         for z in 0..=11u8 {
@@ -282,7 +287,7 @@ impl Terrain {
 
 impl Drop for Terrain { fn drop(&mut self) { self.sh.stop.store(true, Ordering::Relaxed); self.sh.cv.notify_all(); } }
 
-fn sample_dem(d: &Dem, k: Key, lat: f64, lon: f64) -> f64 {
+pub fn sample_dem(d: &Dem, k: Key, lat: f64, lon: f64) -> f64 {
     let fx = ((tile_xf(lon, k.z) - k.x as f64) * 256.0 - 0.5).clamp(0.0, 255.0);
     let fy = ((tile_yf(lat, k.z) - k.y as f64) * 256.0 - 0.5).clamp(0.0, 255.0);
     let (x0, y0) = (fx.floor() as usize, fy.floor() as usize);
@@ -292,19 +297,24 @@ fn sample_dem(d: &Dem, k: Key, lat: f64, lon: f64) -> f64 {
     lerp(lerp(h(x0, y0), h(x1, y0), tx), lerp(h(x0, y1), h(x1, y1), tx), ty)
 }
 
+/// how far beside a runway the ground is level: a whole square of the mesh, so that coarse ground never covers the runway
+pub fn flat(size: f64, n: usize) -> f64 { (size / n as f64 * 1.5).clamp(70.0, 320.0) }
 /// ground height: the heights, flattened to the runway near airports
-pub fn blend_runways(h: f64, lat: f64, lon: f64, ap: &Airports) -> f64 {
-    let mut h = h;
-    for rw in ap.runways_near(lat, lon, 2500.0) {
+pub fn blend_runways(h: f64, lat: f64, lon: f64, ap: &Airports, flat: f64) -> f64 {
+    let (mut h, mut low) = (h, f64::MAX);
+    for rw in ap.runways_near(lat, lon, flat + 220.0) {
         let (al, cr) = rw.local(lat, lon);
         let (dx, dy) = ((al.abs() - rw.len / 2.0).max(0.0), (cr.abs() - rw.width / 2.0).max(0.0));
-        let w = 1.0 - smooth(70.0, 280.0, dx.hypot(dy));
-        if w > 0.0 { h = lerp(h, rw.elev_at(clamp(al, -rw.len / 2.0, rw.len / 2.0)), w); }
+        let w = 1.0 - smooth(flat, flat + 210.0, dx.hypot(dy));
+        // the slope goes on past the ends: a bend there would lift the ground between two points of the mesh above the runway
+        let e = lerp(rw.e1, rw.e2, al.clamp(-rw.len / 2.0 - flat, rw.len / 2.0 + flat) / rw.len + 0.5);
+        if w > 0.0 { h = lerp(h, e, w); } if w >= 1.0 { low = low.min(e); }
     }
-    h
+    h.min(low)
 }
 
 /// what the physics asks the world: height, water, runway
+#[derive(Clone)]
 pub struct World { pub terrain: Arc<Mutex<Terrain>>, pub airports: Arc<Airports> }
 impl Surface for World {
     fn ground(&self, lat: f64, lon: f64) -> Ground {
@@ -315,14 +325,14 @@ impl Surface for World {
         }
         let raw = t.raw_height(lat, lon);
         let water = raw.map(|r| t.is_water(lat, lon, r)).unwrap_or(false);
-        let h = blend_runways(raw.unwrap_or(0.0).max(0.0), lat, lon, &self.airports);
+        let h = blend_runways(raw.unwrap_or(0.0).max(0.0), lat, lon, &self.airports, flat(Key::at(lat, lon, t.finest).size(), GRID));
         Ground { h, water, runway: false }
     }
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-pub struct TerrainVertex { pub pos: [f32; 3], pub uv: [f32; 2], pub nrm: [f32; 3] }
+pub struct TerrainVertex { pub pos: [f32; 3], pub uv: [f32; 2], pub nrm: [f32; 3], pub misc: [f32; 2] } // misc: could be water (level ground), height
 
 pub struct MeshData { pub verts: Vec<TerrainVertex>, pub idx: Vec<u32>, pub centre: DVec3, pub radius: f64 }
 
@@ -333,20 +343,31 @@ pub fn build_mesh(k: Key, dem: Option<(Key, Arc<Dem>)>, ap: &Airports) -> MeshDa
     let centre = ecef((n + s) / 2.0, co, 0.0);
     let _ = cl;
     let g = GRID + 1;
-    let flatten = k.z >= 11;
+    let (flatten, margin) = (k.z >= 11, flat(k.size(), GRID));
     let mut pts = Vec::with_capacity(g * g);
     let mut hs = Vec::with_capacity(g * g);
+    let mut raws = Vec::with_capacity(g * g);
     for j in 0..g {
         let lat = tile_lat(k.y as f64 + j as f64 / GRID as f64, k.z);
         for i in 0..g {
             let lon = lerp(w, e, i as f64 / GRID as f64);
-            let mut h = dem.as_ref().map(|(dk, d)| sample_dem(d, *dk, lat, lon)).unwrap_or(0.0).max(0.0);
-            if flatten { h = blend_runways(h, lat, lon, ap); }
+            let raw = dem.as_ref().map(|(dk, d)| sample_dem(d, *dk, lat, lon)).unwrap_or(0.0);
+            let mut h = raw.max(0.0);
+            if flatten { h = blend_runways(h, lat, lon, ap, margin); }
+            raws.push(if (h - raw.max(0.0)).abs() > 0.05 { f64::NAN } else { raw }); // the ground was levelled for a runway: not water
             hs.push(h);
             pts.push(ecef(lat, lon, h));
         }
     }
     let at = |i: usize, j: usize| pts[j * g + i];
+    // lakes are perfectly level in the height data, and the sea is at or below zero
+    let tol = 0.12 + k.size() / 60_000.0;
+    let level = |raws: &[f64], i: usize, j: usize| -> f32 {
+        let c = raws[j * g + i]; if c.is_nan() { return 0.0; } if c <= 0.0 { return 1.0; }
+        let mut worst: f64 = 0.0;
+        for (di, dj) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)] { let (a, b) = (i as i32 + di, j as i32 + dj); if a < 0 || b < 0 || a >= g as i32 || b >= g as i32 { continue; } let v = raws[b as usize * g + a as usize]; worst = worst.max(if v.is_nan() { 9.0 } else { (v.max(0.0) - c).abs() }); }
+        (1.0 - (worst - tol).max(0.0) / (tol * 2.0)).clamp(0.0, 1.0) as f32
+    };
     let mut verts = Vec::with_capacity(g * g + 4 * g);
     for j in 0..g {
         for i in 0..g {
@@ -356,7 +377,7 @@ pub fn build_mesh(k: Key, dem: Option<(Key, Arc<Dem>)>, ap: &Airports) -> MeshDa
             if nrm.length_squared() < 1e-12 { nrm = at(i, j); }
             let nrm = if nrm.dot(at(i, j)) < 0.0 { -nrm } else { nrm }.normalize();
             let p = at(i, j) - centre;
-            verts.push(TerrainVertex { pos: [p.x as f32, p.y as f32, p.z as f32], uv: [i as f32 / GRID as f32, j as f32 / GRID as f32], nrm: [nrm.x as f32, nrm.y as f32, nrm.z as f32] });
+            verts.push(TerrainVertex { pos: [p.x as f32, p.y as f32, p.z as f32], uv: [i as f32 / GRID as f32, j as f32 / GRID as f32], nrm: [nrm.x as f32, nrm.y as f32, nrm.z as f32], misc: [level(&raws, i, j), hs[j * g + i] as f32] });
         }
     }
     let mut idx = Vec::with_capacity(GRID * GRID * 6 + GRID * 24);
@@ -384,7 +405,6 @@ pub fn build_mesh(k: Key, dem: Option<(Key, Arc<Dem>)>, ap: &Airports) -> MeshDa
     edge(&(0..g).map(|j| j * g).collect::<Vec<_>>(), &mut idx, &mut verts);
     edge(&(0..g).map(|j| j * g + g - 1).collect::<Vec<_>>(), &mut idx, &mut verts);
     let radius = pts.iter().map(|p| (*p - centre).length()).fold(0.0, f64::max) + skirt;
-    let _ = hs;
     MeshData { verts, idx, centre, radius }
 }
 

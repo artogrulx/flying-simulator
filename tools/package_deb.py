@@ -27,7 +27,7 @@ TARGET, GLIBC, TARGET_DIR = "x86_64-unknown-linux-gnu", "2.31", "target-deb-linu
 # the program needs symbols of glibc up to 2.30 (it is linked against 2.31 headers, which asks for nothing newer)
 DEPENDS = "libc6 (>= 2.30), libudev1, libvulkan1, libxkbcommon0, libx11-6 | libwayland-client0"
 RECOMMENDS = "mesa-vulkan-drivers | nvidia-vulkan-icd, libpulse0 | pipewire-pulse, libxcursor1, libxi6, libxkbcommon-x11-0, libegl1"
-RELEASE_DATE = datetime.datetime(2026, 12, 27, 12, 0, tzinfo=datetime.timezone.utc)
+RELEASE_DATE = datetime.datetime(2027, 1, 1, 3, 0, tzinfo=datetime.timezone.utc)
 
 SYNOPSIS = "fly anywhere on Earth over real satellite photos"
 LONG_DESCRIPTION = """Flying Simulator is a 3D flight game. It starts at one of more than 4,000
@@ -35,9 +35,11 @@ real airports and draws the real world under the plane: satellite photos
 for the ground and real heights for the mountains.
 .
 Four aircraft that feel different: a light trainer, a quick aerobatic
-plane, a business jet and an airliner. Free flight and a landing
-challenge, cockpit and outside views, an autopilot, nine achievements,
-and keyboard or game controller (the menus work with only a controller).
+plane, a business jet and an airliner. A pilot career with 26 missions,
+ranks and 30 achievements, a daily challenge, free flight, rings, races
+and landings. Roads, buildings and forests, nine kinds of weather, a map,
+a replay and a photo mode. Keyboard, mouse or game controller (the menus
+work with only a controller).
 .
 There are no sound files: the engines, wind, tyres and warnings are made
 by the program while you fly.
@@ -47,6 +49,16 @@ an internet connection is needed. A graphics driver with Vulkan support
 is needed too. This is a game, not a trainer."""
 
 CHANGELOG = [
+    ("0.3.0", datetime.datetime(2027, 1, 1, 3, 0, tzinfo=datetime.timezone.utc), [
+        "A pilot career: 26 missions, nine ranks, 30 achievements, a daily challenge and a logbook.",
+        "New ways to play: rings, and races against three computer pilots.",
+        "The ground has roads, buildings, trees and forests from the real map, and the airports have taxiways, hangars, towers, signs and windsocks.",
+        "Textures everywhere: ground, water, runways, buildings, 19 paint schemes and a cockpit with working instruments.",
+        "Nine kinds of weather with rain, snow, fog, dust and lightning, or the real weather of today.",
+        "A map, a photo mode, a replay, a radio tower, checklists, fuel and failures. The autopilot flies to your destination and lines up with the runway.",
+        "New menus and a new flight display.",
+        "Fixed: Medium graphics could stop the game at the start on some graphics cards, and some runways at very wide airports were hidden under the ground.",
+    ]),
     ("0.2.1", datetime.datetime(2026, 12, 27, 12, 0, tzinfo=datetime.timezone.utc), [
         "First .deb package, with menu entry, icons, AppStream data and a man page.",
         "New options --version and --help.",
@@ -86,7 +98,8 @@ def licenses_text():
     head = ("Libraries inside Flying Simulator\n\n"
             "The program is written in Rust and contains the libraries below. Each one is under the licence shown\n"
             "(a choice between licences is written with OR). All are permissive licences.\n\n")
-    return head + "".join(f"{n} {v}  --  {lic}  {repo}\n" for n, v, lic, repo in rows)
+    font = open(os.path.join(NATIVE, "assets", "fonts", "OFL.txt"), encoding="utf-8").read()
+    return head + "".join(f"{n} {v}  --  {lic}  {repo}\n" for n, v, lic, repo in rows) + "\n\nThe typeface in the program\n\n" + font
 
 
 def build():

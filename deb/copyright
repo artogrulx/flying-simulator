@@ -18,11 +18,22 @@ License: MIT or Apache-2.0 or ISC or Zlib or Unicode-3.0
  each library, which are kept in the library's own source, must stay with
  copies of it.
 
+Files: usr/games/flying-simulator
+Copyright: 2026 artogrulx, 2016-2023 The Inter Project Authors (the typeface)
+License: all-rights-reserved and OFL-1.1
+ The program is under the terms above. The letters inside it are the Inter
+ typeface, https://github.com/rsms/inter, under the SIL Open Font License 1.1;
+ its full text is at the end of third-party-licenses.txt.
+
 Comment: Data the program loads or contains
  - Satellite photos (loaded from the internet): Sentinel-2 cloudless by
    EOX IT Services GmbH, https://s2maps.eu. Contains modified Copernicus
    Sentinel data 2016. CC BY 4.0.
  - Heights (loaded from the internet): AWS Terrain Tiles (Mapzen terrarium
    format) from SRTM, GMTED, ETOPO1, USGS NED and other public sources.
+ - Roads, buildings, forests and place names (loaded from the internet):
+   (c) OpenStreetMap contributors, ODbL, vector tiles from OpenFreeMap in the
+   OpenMapTiles layout.
+ - Real weather, if chosen (loaded from the internet): MET Norway, CC BY 4.0.
  - Airports and runways (inside the program): OurAirports, public domain,
    https://ourairports.com

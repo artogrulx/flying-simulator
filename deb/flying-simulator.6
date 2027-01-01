@@ -30,6 +30,15 @@ Time of day, 0 to 24.
 .BI \-\-start " runway|air|final"
 Start on the runway, in the air, or on final approach.
 .TP
+.BI \-\-dest " ICAO"
+Where to go.
+.TP
+.BI \-\-mission " id|daily"
+Start a mission or the daily challenge.
+.TP
+.BI \-\-weather " id|live"
+clear, few, scattered, overcast, rain, storm, snow, fog, dust, or live for the real weather.
+.TP
 .B \-\-version
 Print the version and exit.
 .TP
@@ -64,11 +73,32 @@ Autopilot.
 T, Y
 Trim.
 .TP
+N, U
+The autopilot flies to your destination; U picks the next airport nearby.
+.TP
+M
+Map.
+.TP
+Page Up, Page Down
+Time faster and slower (up to 8 times).
+.TP
+K, F9
+Photo mode; F9 takes a picture at once.
+.TP
+V
+Watch the replay.
+.TP
+H, J
+More or less on the screen; checklists.
+.TP
+X, O
+Drop a crate (missions); smoke.
+.TP
 L
 Lights.
 .TP
 C
-Change view (Shift+C goes back). 1, 2 and 3 pick a view.
+Change view. 1 to 6 pick a view: chase, cockpit, orbit, fly-by, wing, tail.
 .TP
 P or Esc
 Pause.
@@ -80,7 +110,7 @@ A game controller works too: the left stick flies, the triggers are the throttle
 .SH FILES
 .TP
 .I ~/.config/FlyingSimulator/settings.json
-Settings and achievements.
+Settings. Your career is in career.json next to it.
 .TP
 .I ~/.cache/FlyingSimulator/tiles
 The map picture cache. It can be deleted at any time.

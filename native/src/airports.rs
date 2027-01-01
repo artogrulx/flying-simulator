@@ -2,11 +2,12 @@
 use crate::geo::*;
 use std::collections::HashMap;
 
+#[derive(Clone)]
 pub struct Runway {
     pub id1: String, pub id2: String,
     pub lat1: f64, pub lon1: f64, pub lat2: f64, pub lon2: f64,
     pub width: f64, pub e1: f64, pub e2: f64, pub len: f64, pub hdg1: f64,
-    pub clat: f64, pub clon: f64, pub elev: f64,
+    pub clat: f64, pub clon: f64, pub elev: f64, pub grass: bool,
     cos_lat: f64, sin_h: f64, cos_h: f64,
 }
 impl Runway {
@@ -21,12 +22,23 @@ impl Runway {
         let dx = along * self.sin_h + cross * self.cos_h;
         (self.clat + dy / M_PER_DEG, self.clon + dx / (M_PER_DEG * self.cos_lat))
     }
+    /// the number painted at one end, with its letter: 27 -> 27, 09L -> 49, 09C -> 89, 09R -> 129
+    pub fn code(&self, end: usize) -> f32 {
+        let id = if end == 0 { &self.id1 } else { &self.id2 };
+        let n: String = id.chars().filter(|c| c.is_ascii_digit()).collect();
+        let hdg = if end == 0 { self.hdg1 } else { wrap360(self.hdg1 + 180.0) };
+        let n = n.parse::<f32>().ok().filter(|n| (1.0..=36.0).contains(n)).unwrap_or_else(|| { let h = (hdg / 10.0).round() as f32; if h < 1.0 { 36.0 } else { h } });
+        n + match id.chars().last() { Some('L') => 40.0, Some('C') => 80.0, Some('R') => 120.0, _ => 0.0 }
+    }
     pub fn elev_at(&self, along: f64) -> f64 { lerp(self.e1, self.e2, clamp(along / self.len + 0.5, 0.0, 1.0)) }
 }
 
+#[derive(Clone)]
 pub struct Airport {
     pub ident: String, pub name: String, pub city: String, pub cc: String,
     pub lat: f64, pub lon: f64, pub elev: f64, pub large: bool, pub runways: Vec<Runway>, key: String,
+    /// how far the farthest end of a runway is from the airport's own point
+    reach: f64,
 }
 
 pub struct Airports { pub list: Vec<Airport>, cells: HashMap<(i32, i32), Vec<usize>> }
@@ -63,14 +75,14 @@ impl Airports {
                 let w = num(g[6]);
                 runways.push(Runway {
                     id1: g[0].to_string(), id2: g[1].to_string(), lat1, lon1, lat2, lon2,
-                    width: ((if w > 0.0 { w } else { 100.0 }) / FT).max(18.0), e1, e2, len, hdg1, clat, clon, elev: (e1 + e2) / 2.0,
+                    width: ((if w > 0.0 { w } else { 100.0 }) / FT).max(18.0), e1, e2, len, hdg1, clat, clon, elev: (e1 + e2) / 2.0, grass: g[9] == "G",
                     cos_lat: (clat * DEG).cos(), sin_h: (hdg1 * DEG).sin(), cos_h: (hdg1 * DEG).cos(),
                 });
             }
             if runways.is_empty() { continue; }
-            let elev = runways[0].elev;
+            let elev = runways[0].elev; let (lat, lon) = (num(f[4]), num(f[5])); let reach = runways.iter().fold(0.0f64, |m, r| m.max(dist(lat, lon, r.clat, r.clon) + r.len / 2.0));
             let key = fold(&format!("{} {} {} {}", f[0], f[1], f[2], f[3]));
-            list.push(Airport { ident: f[0].into(), name: f[1].into(), city: f[2].into(), cc: f[3].into(), lat: num(f[4]), lon: num(f[5]), elev, large: f[7] == "L", runways, key });
+            list.push(Airport { ident: f[0].into(), name: f[1].into(), city: f[2].into(), cc: f[3].into(), lat, lon, reach, elev, large: f[7] == "L", runways, key });
         }
         let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
         for (i, a) in list.iter().enumerate() { cells.entry((a.lat.floor() as i32, a.lon.floor() as i32)).or_default().push(i); }
@@ -90,25 +102,30 @@ impl Airports {
         hits.sort_by(|x, y| y.0.cmp(&x.0).then(x.1.name.len().cmp(&y.1.name.len())));
         hits.into_iter().take(limit).map(|h| h.1).collect()
     }
-    /// every runway within `radius` metres
+    /// the runways of every airport that has one within `radius` metres
     pub fn runways_near(&self, lat: f64, lon: f64, radius: f64) -> Vec<&Runway> {
-        let d_lat = (radius / M_PER_DEG).ceil() as i32;
-        let d_lon = ((radius / (M_PER_DEG * (lat * DEG).cos().max(0.05))).ceil() as i32).min(180);
+        let wide = radius + 9000.0; let d_lat = (wide / M_PER_DEG).ceil() as i32;
+        let d_lon = ((wide / (M_PER_DEG * (lat * DEG).cos().max(0.05))).ceil() as i32).min(180);
         let (la0, lo0) = (lat.floor() as i32, lon.floor() as i32);
         let mut out = Vec::new();
         for a in (la0 - d_lat)..=(la0 + d_lat) {
             for o in (lo0 - d_lon)..=(lo0 + d_lon) {
                 let o = ((o + 180).rem_euclid(360)) - 180;
                 if let Some(c) = self.cells.get(&(a, o)) {
-                    for &i in c { let ap = &self.list[i]; if dist(lat, lon, ap.lat, ap.lon) < radius { out.extend(ap.runways.iter()); } }
+                    for &i in c { let ap = &self.list[i]; if dist(lat, lon, ap.lat, ap.lon) < radius + ap.reach { out.extend(ap.runways.iter()); } }
                 }
             }
         }
         out
     }
+    /// the places in `list` of the airports within `r` metres
+    pub fn near(&self, lat: f64, lon: f64, r: f64) -> Vec<usize> {
+        let mut v: Vec<(f64, usize)> = self.list.iter().enumerate().filter(|(_, a)| (a.lat - lat).abs() * 111_000.0 < r && !a.runways.is_empty()).map(|(i, a)| (dist(lat, lon, a.lat, a.lon), i)).filter(|e| e.0 < r).collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0)); v.into_iter().map(|e| e.1).collect()
+    }
     /// the runway (if any) under this point, for the ground height and the wheels' friction
     pub fn runway_at(&self, lat: f64, lon: f64) -> Option<&Runway> {
-        for rw in self.runways_near(lat, lon, 4000.0) {
+        for rw in self.runways_near(lat, lon, 100.0) {
             let (along, cross) = rw.local(lat, lon);
             if along.abs() <= rw.len / 2.0 + 20.0 && cross.abs() <= rw.width / 2.0 + 25.0 { return Some(rw); }
         }
@@ -128,5 +145,12 @@ mod tests {
         assert!(a.search("zurich", 5).iter().any(|x| x.ident == "LSZH"));
         let rw = &z.runways[0];
         assert!(a.runway_at(rw.clat, rw.clon).is_some());
+    }
+    /// both ends of every runway in the world are found as runway, also at airports that are very wide
+    #[test]
+    fn every_runway_end_is_runway() {
+        let a = Airports::load(); let (mut n, mut far) = (0, 0.0f64);
+        for ap in &a.list { far = far.max(ap.reach); for r in &ap.runways { for (la, lo) in [(r.lat1, r.lon1), (r.lat2, r.lon2), (r.clat, r.clon)] { n += 1; assert!(a.runway_at(la, lo).is_some(), "{} {}", ap.ident, r.id1); } } }
+        eprintln!("{n} points, the widest airport reaches {far:.0} m"); assert!(far < 9000.0, "{far}");
     }
 }

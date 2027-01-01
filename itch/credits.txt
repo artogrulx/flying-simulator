@@ -5,7 +5,11 @@ Flying Simulator is a game. Please do not use it to learn to fly, or to fly, a r
 The world comes from the internet while you play (you need to be online):
   - Satellite photos: Sentinel-2 cloudless by EOX IT Services GmbH (https://s2maps.eu). Contains modified Copernicus Sentinel data 2016 (CC BY 4.0).
   - Heights: AWS Terrain Tiles (Mapzen terrarium format), from SRTM, GMTED, ETOPO1, USGS NED and other public sources.
+  - Roads, buildings, forests and place names: (c) OpenStreetMap contributors (ODbL), as vector tiles from OpenFreeMap in the OpenMapTiles layout.
+  - Real weather, if you choose it: MET Norway (CC BY 4.0).
   - Airports and runways: OurAirports (public domain), https://ourairports.com
+
+The letters in the game are the Inter typeface, Copyright 2016-2023 The Inter Project Authors, SIL Open Font License 1.1 (the full text is below).
 
 Made with Rust, wgpu and egui. Every sound is made by the program itself while you fly; there are no sound files.
 

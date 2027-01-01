@@ -103,7 +103,7 @@ def layout(app_id, win_depot, lin_depot):
     for osname in ("windows", "linux"):
         dst = os.path.join(content, osname)
         shutil.copytree(os.path.join(pre, osname), dst)
-        shutil.copy(os.path.join(STEAM, "credits.txt"), os.path.join(dst, "Credits.txt"))
+        open(os.path.join(dst, "Credits.txt"), "w", encoding="utf-8").write(open(os.path.join(STEAM, "credits.txt"), encoding="utf-8").read() + "\n\n" + open(os.path.join(os.path.dirname(STEAM), "native", "assets", "fonts", "OFL.txt"), encoding="utf-8").read())
         if app_id:
             open(os.path.join(dst, "app_id.txt"), "w", newline="\n").write(f"{app_id}\n")
     os.chmod(os.path.join(content, "linux", "FlyingSimulator"), 0o755)
@@ -126,7 +126,7 @@ def make_zip():
     import zipfile
     out = os.path.join(STEAM, "output", "Flying-Simulator-Steam-package.zip")
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    keep = ["steam/README.md", "steam/ACHIEVEMENTS.md", "steam/credits.txt", "tools/package_steam.py"]
+    keep = ["steam/README.md", "steam/ACHIEVEMENTS.md", "steam/credits.txt", "native/assets/fonts/OFL.txt", "tools/package_steam.py"]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in keep:
             z.write(os.path.join(ROOT, rel), "flying-simulator-steam/" + rel)

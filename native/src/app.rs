@@ -1,848 +1,217 @@
-use crate::airports::{Airport, Airports};
+//! The window: the game's state, and every frame from the controller to the picture. The flight itself is in flight.rs, the
+//! pages in menu.rs and the flight display in hud.rs.
+use crate::airports::Airports;
+use crate::audio::{Audio, Cue, Params};
 use crate::autopilot::Autopilot;
+use crate::career::{Career, State};
+use crate::cockpit;
+use crate::crew::{Radio, Replay};
+use crate::flight::Plan;
+use crate::fx::{self, Fx};
 use crate::geo::*;
-use crate::hud::{self, HudInfo};
-use crate::input::{Action, InputState, Nav};
-use crate::physics::{Aircraft, Controls, Env, Event, Surface};
+use crate::input::{InputState, Nav};
+use crate::life::{self, Life};
+use crate::map::Map;
+use crate::model::{Points, Pose};
+use crate::modes::{Card, Game, Mode, Tone};
+use crate::physics::Aircraft;
 use crate::planes::{self, PlaneDef};
-use crate::render::{PlaneInst, Renderer, SceneCallback, SceneInput};
+use crate::render::{Fall, PlaneInst, Post, Renderer, SceneCallback, SceneInput, Sheet, Sky, Sprite, Stats, ThingDraw, Upload};
+use crate::scenery::{self, Scenery};
 use crate::settings::Settings;
 use crate::terrain::{Key, Terrain, World};
-use crate::update::{self, State as UpState, Updater};
-use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, RichText, Stroke};
+use crate::ui;
+use crate::update::Updater;
+use crate::weather::{Live, Weather};
+use eframe::egui::{self, pos2, Align2, Color32};
 use eframe::egui_wgpu;
-use glam::{DMat3, DQuat, DVec3};
+use glam::{DMat3, DVec3};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Screen { Menu, Fly, Pause, Down }
-#[derive(Clone, Copy, PartialEq)]
-pub enum StartKind { Runway, Air, Final }
-#[derive(Clone, Copy, PartialEq)]
-pub enum Mode { Free, Landing }
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Screen { Menu, Fly, Pause, Down, Card, Map, Photo, Replay }
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum StartKind { Runway, Air, Final, Glide }
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Page { Home, Fly, Missions, Daily, Log, Awards, Settings, Controls }
+#[derive(Clone, Copy)]
+pub struct Cam { pub pos: DVec3, pub fwd: DVec3, pub up: DVec3, pub fov: f64, pub near: f32 }
+#[derive(Clone, Copy)]
+pub struct Photo { pub yaw: f64, pub pitch: f64, pub dist: f64, pub fov: f64, pub roll: f64, pub look: usize, pub hour: f64, pub back: Screen }
+/// photo looks: name, brightness, contrast, saturation, warmth, vignette, grain, one colour
+pub const LOOKS: [(&str, [f32; 7]); 7] = [("Natural", [0.0, 1.0, 1.0, 0.0, 0.16, 0.0, 0.0]), ("Warm", [0.01, 1.05, 1.22, 1.3, 0.25, 0.0, 0.0]), ("Cool", [0.02, 1.02, 1.08, -1.2, 0.2, 0.0, 0.0]), ("Vivid", [0.0, 1.12, 1.55, 0.1, 0.16, 0.0, 0.0]), ("Black and white", [0.0, 1.15, 0.0, 0.0, 0.3, 0.02, 0.0]), ("Old film", [0.03, 0.95, 0.5, 0.6, 0.55, 0.09, 0.75]), ("Drama", [-0.02, 1.38, 0.8, -0.2, 0.5, 0.0, 0.0])];
 
 #[derive(Default, Clone)]
 pub struct Args {
-    pub shot: Option<String>, pub after: u64, pub airport: Option<String>, pub plane: Option<usize>, pub hour: Option<f64>, pub view: Option<usize>,
-    pub start: Option<String>, pub size: Option<(f32, f32)>, pub wait_tiles: bool, pub menu: bool, pub selftest: bool, pub quality: Option<u8>, pub script: Option<String>, pub fullscreen: bool, pub sound_wav: Option<String>, pub sound_test: bool,
+    pub shot: Option<String>, pub after: u64, pub airport: Option<String>, pub plane: Option<usize>, pub hour: Option<f64>, pub view: Option<usize>, pub start: Option<String>, pub size: Option<(f32, f32)>, pub wait_tiles: bool, pub menu: bool, pub selftest: bool, pub quality: Option<u8>,
+    pub script: Option<String>, pub fullscreen: bool, pub sound_wav: Option<String>, pub sound_test: bool, pub weather: Option<String>, pub mode: Option<String>, pub mission: Option<String>, pub page: Option<String>, pub livery: Option<usize>, pub dest: Option<String>, pub screen: Option<String>, pub hud: Option<u8>, pub warp: Option<u32>,
 }
 
 pub struct App {
-    terrain: Arc<Mutex<Terrain>>, airports: Arc<Airports>, world: World,
-    defs: Vec<PlaneDef>, sel_plane: usize,
-    plane: Aircraft, frame: Frame,
-    screen: Screen, mode: Mode, start: StartKind,
-    settings: Settings, input: InputState, ap: Autopilot, updater: Updater,
-    search: String, sel_airport: usize, sel_end: usize, sel_rw: usize,
-    view: usize, look: (f64, f64), cam_pos: DVec3, cam_hdg: f64, cam_pitch: f64, tower: Option<DVec3>, orbit: f64,
-    time: f64, fps: f64, prop_angle: f64, toast: Option<(String, f64)>, down_text: String, landed: Option<String>,
-    args: Args, frames: u64, shot_done: bool, quit: bool, gpu: String, last_leaves: Vec<Key>, threshold_t: f64,
-    day: f64, started_at: f64, shot_flag: Arc<std::sync::atomic::AtomicBool>, next_check: f64,
-    steam: crate::steam::Steam, ach: crate::achievements::Achievements,
-    audio: crate::audio::Audio, audio_on: bool, last_dist: f32, radial: f32, gear_moving: bool, was_ap: bool, last_flap_idx: usize,
-    menu_row: usize, down_since: f64, pad: Option<String>, big_airports: Vec<usize>, applied_fullscreen: bool,
+    pub terrain: Arc<Mutex<Terrain>>, pub airports: Arc<Airports>, pub world: World, pub scenery: Scenery, pub stats: Arc<Mutex<Stats>>, pub last_leaves: usize,
+    pub defs: Vec<PlaneDef>, pub points: Vec<Points>, pub plane: Aircraft, pub frame: Frame, pub plan: Plan, pub game: Game, pub career: Career,
+    pub weather: Weather, pub live: Live, pub fx: Fx, pub life: Life, pub radio: Radio, pub replay: Replay, pub map: Map, pub ap: Autopilot, pub nav: Option<bool>, pub warp: u32,
+    pub screen: Screen, pub back: Screen, pub page: Page, pub settings: Settings, pub input: InputState, pub nav_keys: Vec<Nav>, pub updater: Updater, pub input_map: (egui::Vec2, f32), pub steam: crate::steam::Steam, pub audio: Audio, pub audio_on: bool,
+    pub field: usize, pub dest: Option<usize>, pub sel_plane: usize, pub search: [String; 2], pub picking: Option<bool>, pub mission: Option<String>, pub today: f64, // picking on the map: from (false) or to (true)
+    pub view: usize, pub flight_view: usize, pub look: (f64, f64), pub cam_pos: DVec3, pub cam_hdg: f64, pub cam_pitch: f64, pub tower: Option<DVec3>, pub orbit: f64, pub menu_turn: f64, pub photo: Photo, pub last_cam: Option<DVec3>, pub fallen: DVec3,
+    pub time: f64, pub fps: f64, pub prop_angle: f64, pub toasts: Vec<(String, Tone, f64, f64)>, pub card: Option<Card>, pub down_text: String, pub down_since: f64, pub started_at: f64, pub loading: Option<f64>, pub load_part: f32, pub booms: Vec<f64>, pub saved_at: f64, pub scraped: f64, pub gloc: f64, pub flown: bool, pub done_t: f64, pub seed: i32, pub want_focus: bool,
+    pub shoot: u8, pub got: Arc<Mutex<Option<String>>>, pub args: Args, pub frames: u64, shot_done: bool, pub quit: bool, pub gpu: String, shot_flag: Arc<AtomicBool>, next_check: f64, pub was_nav: bool,
+    last_dist: f32, radial: f32, gear_moving: bool, pub was_ap: bool, pub last_flap_idx: usize, applied_fullscreen: bool, uploads: Vec<Upload>, pub sky_el: f64,
 }
 
 fn today() -> f64 {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    // day of the year from days since 1970 (good enough for the sun's height)
-    let days = (secs / 86400) as i64;
-    let (mut y, mut d) = (1970i64, days);
+    let days = (crate::career::now_secs() / 86400) as i64; let (mut y, mut d) = (1970i64, days);
     loop { let len = if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 { 366 } else { 365 }; if d < len { break; } d -= len; y += 1; }
     d as f64 + 1.0
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, args: Args) -> App {
-        let mut settings = Settings::load();
-        if let Some(q) = args.quality { settings.quality = q; }
-        if let Some(h) = args.hour { settings.hour = h; }
-        let airports = Arc::new(Airports::load());
-        let terrain = Arc::new(Mutex::new(Terrain::new(8)));
-        let rs = cc.wgpu_render_state.as_ref().expect("a graphics card with DirectX 12 or Vulkan is needed");
-        let info = rs.adapter.get_info();
-        let gpu = format!("{} ({:?})", info.name, info.backend);
+        let mut settings = Settings::load(); let test = args.selftest || args.shot.is_some();
+        if let Some(q) = args.quality { settings.quality = q; } if let Some(h) = args.hour { settings.hour = h; } if let Some(w) = &args.weather { settings.weather = w.clone(); } if let Some(m) = &args.mode { settings.mode = m.clone(); } if let Some(h) = args.hud { settings.hud = h; } if let Some(s) = &args.start { settings.start = s.clone(); }
+        let airports = Arc::new(Airports::load()); let terrain = Arc::new(Mutex::new(Terrain::new(8)));
+        let rs = cc.wgpu_render_state.as_ref().expect("a graphics card with DirectX 12 or Vulkan is needed"); let info = rs.adapter.get_info(); let gpu = format!("{} ({:?})", info.name, info.backend);
         crate::diag::log(&format!("graphics: {gpu}, driver {} {}", info.driver, info.driver_info));
-        let renderer = Renderer::new(rs, terrain.clone(), airports.clone());
-        rs.renderer.write().callback_resources.insert(renderer);
-        let defs = planes::all();
-        let world = World { terrain: terrain.clone(), airports: airports.clone() };
-        let ident = args.airport.clone().unwrap_or_else(|| settings.airport.clone());
-        let sel_airport = airports.list.iter().position(|a| a.ident.eq_ignore_ascii_case(&ident)).or_else(|| airports.list.iter().position(|a| a.ident == "LSZH")).unwrap_or(0);
-        let sel_plane = args.plane.unwrap_or(settings.plane).min(defs.len() - 1);
-        let mut input = InputState::new();
-        input.trigger_layout = settings.trigger_layout; input.invert_pitch = settings.invert_pitch;
-        let auto = settings.auto_update;
-        let steam = if (args.selftest || args.shot.is_some()) && std::env::var_os("FLYSIM_STEAM_INIT").is_none() { crate::steam::Steam::start_offline() } else { crate::steam::Steam::start() };
-        if steam.on_deck || args.fullscreen { settings.fullscreen = true; }
-        let ach = crate::achievements::Achievements::new(settings.unlocked.clone(), settings.flown.clone(), settings.landed_at.clone(), defs.len());
-        // the airports a controller steps through: the large ones, by city
-        let mut big_airports: Vec<usize> = airports.list.iter().enumerate().filter(|(_, a)| a.large && !a.runways.is_empty()).map(|(i, _)| i).collect();
-        big_airports.sort_by(|a, b| airports.list[*a].city.cmp(&airports.list[*b].city).then(airports.list[*a].ident.cmp(&airports.list[*b].ident)));
-        let audio_on = !(args.selftest || args.shot.is_some()) || std::env::var_os("FLYSIM_AUDIO").is_some();
-        let audio = if audio_on { crate::audio::Audio::start() } else { crate::audio::Audio::off() };
+        rs.renderer.write().callback_resources.insert(Renderer::new(rs, terrain.clone(), airports.clone()));
+        let defs = planes::all(); let world = World { terrain: terrain.clone(), airports: airports.clone() };
+        let find = |id: &str| airports.list.iter().position(|a| a.ident.eq_ignore_ascii_case(id)); let field = find(args.airport.as_deref().unwrap_or(&settings.airport)).or_else(|| find("LSZH")).unwrap_or(0); let dest = find(args.dest.as_deref().unwrap_or(&settings.dest)).filter(|d| *d != field);
+        let sel_plane = args.plane.unwrap_or(settings.plane).min(defs.len() - 1); if let Some(l) = args.livery { settings.livery[sel_plane] = l; }
+        let mut input = InputState::new(); input.trigger_layout = settings.trigger_layout; input.invert_pitch = settings.invert_pitch; input.mouse = settings.mouse;
+        let steam = if test && std::env::var_os("FLYSIM_STEAM_INIT").is_none() { crate::steam::Steam::start_offline() } else { crate::steam::Steam::start() }; if steam.on_deck || args.fullscreen { settings.fullscreen = true; }
+        let mut career = Career::new(State::load(), defs.iter().map(|d| d.id.to_string()).collect()); career.import(&settings.unlocked);
+        let audio_on = !test || std::env::var_os("FLYSIM_AUDIO").is_some(); let audio = if audio_on { Audio::start() } else { Audio::off() };
+        let points = defs.iter().enumerate().map(|(i, d)| crate::model::build(d, crate::skins::livery(i, 0)).at).collect(); let uploads = defs.iter().enumerate().map(|(i, d)| { let m = cockpit::interior(d.model.canopy); Upload::Mesh(cockpit::INSIDE + i as u64, m.v, m.i) }).collect();
+        let life = { let a = &airports.list[field]; Life::new(&airports, field, &a.runways[0], true, false, true, 1) }; let plan = Plan { mode: Mode::Free, plane: sel_plane, field, rw: 0, end: 0, at: StartKind::Runway, hour: settings.hour, day: today(), weather: 1, live: false, wind: (0.0, 0.0, 0.0), mission: None, dest: None, seed: 1 };
+        let (auto, v) = (settings.auto_update, args.view.unwrap_or(0));
         let mut app = App {
-            terrain, airports, world, plane: Aircraft::new(defs[sel_plane].clone()), frame: Frame::new(47.0, 8.0), defs, sel_plane,
-            screen: Screen::Menu, mode: Mode::Free, start: StartKind::Runway, settings, input, ap: Autopilot::default(), updater: Updater::new(auto && !args.selftest && args.shot.is_none()),
-            search: String::new(), sel_airport, sel_end: 0, sel_rw: 0, view: args.view.unwrap_or(0), look: (0.0, 0.0), cam_pos: DVec3::ZERO, cam_hdg: 0.0, cam_pitch: 0.0, tower: None, orbit: 0.0,
-            time: 0.0, fps: 60.0, prop_angle: 0.0, toast: None, down_text: String::new(), landed: None, args: args.clone(), frames: 0, shot_done: false, quit: false, gpu,
-            last_leaves: vec![], threshold_t: 0.0, day: today(), started_at: 0.0, shot_flag: Arc::new(std::sync::atomic::AtomicBool::new(false)), next_check: 3.0 * 3600.0,
-            steam, ach, audio, audio_on, last_dist: 0.0, radial: 0.0, gear_moving: false, was_ap: false, last_flap_idx: 0, menu_row: 7, down_since: 0.0, pad: None, big_airports, applied_fullscreen: args.fullscreen,
+            scenery: Scenery::new(airports.clone(), 2), stats: Default::default(), last_leaves: 0, terrain, airports, world, plane: Aircraft::new(defs[sel_plane].clone()), frame: Frame::new(47.0, 8.0), defs, points, plan, game: Game::new(Mode::Free, None, field, (0.0, 0.0, 0.0), 0, false, 1), career,
+            weather: Weather::new(1), live: Live::default(), fx: Fx::default(), life, radio: Radio::default(), replay: Replay::default(), map: Map::default(), ap: Autopilot::default(), nav: None, warp: 1,
+            screen: Screen::Menu, back: Screen::Fly, page: Page::Home, settings, input, nav_keys: vec![], input_map: Default::default(), updater: Updater::new(auto && !test), steam, audio, audio_on, field, dest, sel_plane, search: Default::default(), picking: None, mission: None, today: today(),
+            view: v, flight_view: v, look: (0.0, 0.0), cam_pos: DVec3::ZERO, cam_hdg: 0.0, cam_pitch: 0.0, tower: None, orbit: 0.0, menu_turn: 0.0, photo: Photo { yaw: 0.0, pitch: 8.0, dist: 20.0, fov: 45.0, roll: 0.0, look: 0, hour: 12.0, back: Screen::Fly }, last_cam: None, fallen: DVec3::ZERO,
+            time: 0.0, fps: 60.0, prop_angle: 0.0, toasts: vec![], card: None, down_text: String::new(), down_since: 0.0, started_at: 0.0, loading: None, load_part: 0.0, booms: vec![], saved_at: 0.0, scraped: 0.0, gloc: 0.0, flown: false, done_t: 0.0, seed: 1, want_focus: false,
+            shoot: 0, got: Default::default(), frames: 0, shot_done: false, quit: false, gpu, shot_flag: Arc::new(AtomicBool::new(false)), next_check: 3.0 * 3600.0, was_nav: false, last_dist: 0.0, radial: 0.0, gear_moving: false, was_ap: false, last_flap_idx: 0, applied_fullscreen: args.fullscreen, uploads, sky_el: 30.0, args: args.clone(),
         };
-        app.longest_runway();
-        app.place(match args.start.as_deref() { Some("air") => StartKind::Air, Some("final") => StartKind::Final, _ => StartKind::Runway });
-        if args.shot.is_some() && !args.menu { app.screen = Screen::Fly; app.set_free_start(); }
-        app.style(&cc.egui_ctx);
+        ui::setup(&cc.egui_ctx); app.preview();
+        if let Some(p) = &args.page { app.page = match p.as_str() { "fly" => Page::Fly, "missions" => Page::Missions, "daily" => Page::Daily, "log" => Page::Log, "awards" => Page::Awards, "settings" => Page::Settings, "controls" => Page::Controls, _ => Page::Home }; }
+        let book = crate::career::book(); if let Some(m) = args.mission.as_ref().and_then(|id| if id == "daily" { Some(crate::career::daily(&crate::career::date_key(crate::career::now_secs()))) } else { book.missions.iter().find(|m| m.id == *id).cloned() }) { let p = app.mission_plan(&m); app.begin(p); } else if args.shot.is_some() && !args.menu { let p = app.free_plan(); app.begin(p); }
         app
     }
 
-    fn style(&self, ctx: &egui::Context) {
-        let mut v = egui::Visuals::dark();
-        v.window_corner_radius = 12.0.into();
-        v.widgets.noninteractive.corner_radius = 8.0.into(); v.widgets.inactive.corner_radius = 8.0.into(); v.widgets.hovered.corner_radius = 8.0.into(); v.widgets.active.corner_radius = 8.0.into();
-        v.selection.bg_fill = Color32::from_rgb(40, 120, 220);
-        v.window_fill = Color32::from_rgba_unmultiplied(14, 20, 30, 235);
-        v.panel_fill = Color32::from_rgba_unmultiplied(10, 16, 26, 210);
-        ctx.set_visuals(v);
-        let mut st = (*ctx.global_style()).clone();
-        st.spacing.item_spacing = vec2(8.0, 7.0); st.spacing.button_padding = vec2(12.0, 6.0);
-        ctx.set_global_style(st);
-    }
-
-    fn set_free_start(&mut self) { self.mode = Mode::Free; }
-
-    fn airport(&self) -> &Airport { &self.airports.list[self.sel_airport] }
-    fn longest_runway(&mut self) {
-        let a = &self.airports.list[self.sel_airport];
-        self.sel_rw = a.runways.iter().enumerate().max_by(|x, y| x.1.len.partial_cmp(&y.1.len).unwrap()).map(|r| r.0).unwrap_or(0);
-        self.sel_end = 0;
-    }
-
-    /// put a fresh plane at the chosen airport
-    pub fn place(&mut self, kind: StartKind) {
-        self.start = kind;
-        self.ach.new_flight();
-        let def = self.defs[self.sel_plane].clone();
-        let (rw_len, hdg1, along_thr, sign);
-        let (lat, lon, elev, hdg, alt, v, gamma_deg);
-        {
-            let ap = &self.airports.list[self.sel_airport];
-            let rw = &ap.runways[self.sel_rw.min(ap.runways.len() - 1)];
-            rw_len = rw.len; hdg1 = rw.hdg1;
-            sign = if self.sel_end == 0 { 1.0 } else { -1.0 }; // +1: traveling toward end 2
-            along_thr = -sign * rw_len / 2.0;
-            hdg = if self.sel_end == 0 { hdg1 } else { wrap360(hdg1 + 180.0) };
-            elev = rw.elev;
-            match kind {
-                StartKind::Runway => { let (a, b) = rw.point_at(along_thr + sign * 35.0, 0.0); lat = a; lon = b; alt = 0.0; v = 0.0; gamma_deg = 0.0; }
-                StartKind::Air => {
-                    let (a, b) = rw.point_at(0.0, 0.0); lat = a; lon = b;
-                    alt = if def.engine == planes::Engine::Jet { 2500.0 } else { 900.0 };
-                    v = (def.vcruise.min(def.vno) * if def.engine == planes::Engine::Jet && alt < 3500.0 { 0.62 } else { 0.85 }).max(1.3 * def.vs1) / KT; gamma_deg = 0.0;
-                }
-                StartKind::Final => {
-                    let d = 7500.0;
-                    let (a, b) = rw.point_at(along_thr - sign * d, 0.0); lat = a; lon = b;
-                    alt = (d + 300.0) * (3.0 * DEG).tan(); v = def.vapp * 1.05 / KT; gamma_deg = -3.0;
-                }
-            }
-        }
-        let mut p = Aircraft::new(def.clone());
-        p.env = Env { wind_speed: self.settings.wind_kt / KT, wind_dir: self.settings.wind_dir, gust: 0.25, turb: self.settings.turbulence };
-        self.frame = Frame::new(lat, lon);
-        let h = elev + alt;
-        match kind {
-            StartKind::Runway => {
-                let gh = self.world.ground(lat, lon).h;
-                p.pos = DVec3::new(0.0, gh - def.main[1] - def.compress * 0.9, 0.0);
-                p.set_heading(hdg, 0.0, 0.0);
-                p.thr = 0.0; p.park = true; p.flap_idx = def.takeoff_flaps; p.flap = def.flaps[def.takeoff_flaps]; p.on_ground = true; p.settle_engine();
-                p.d.alt = gh;
-            }
-            _ => {
-                if def.gear_retract { let down = kind == StartKind::Final; p.gear = if down { 1.0 } else { 0.0 }; p.gear_cmd = p.gear; }
-                if kind == StartKind::Final { p.flap_idx = def.approach_flaps; p.flap = def.flaps[def.approach_flaps]; }
-                p.d.alt = h;
-                let (alpha, thr, trim) = p.trim_for(v, gamma_deg, h);
-                p.pos = DVec3::new(0.0, h, 0.0);
-                p.set_heading(hdg, alpha * RAD + gamma_deg, 0.0);
-                let hr = hdg * DEG; let g = gamma_deg * DEG;
-                p.vel = DVec3::new(hr.sin() * g.cos(), g.sin(), -hr.cos() * g.cos()) * v + p.env.wind_at(h, alt.max(30.0), 0.0);
-                p.thr = thr; p.trim = trim; p.on_ground = false; p.air_time = 10.0; p.settle_engine();
-            }
-        }
-        self.plane = p;
-        self.plane.sense(&self.frame, &self.world);
-        self.plane.simulate(0.0, Controls::default(), &self.frame, &self.world);
-        self.ap = Autopilot::default();
-        self.landed = None; self.tower = None; self.look = (0.0, 0.0);
-        self.cam_hdg = hdg; self.cam_pitch = 0.0;
-        self.cam_pos = self.plane.pos;
-        self.started_at = self.time;
-    }
-
-    fn sun(&self) -> DVec3 {
-        let (lat, _, _) = self.frame.to_geo(self.plane.pos);
-        let dec = 23.44 * DEG * ((360.0 / 365.0 * (self.day - 81.0)) * DEG).sin();
-        let ha = (self.settings.hour - 12.0) * 15.0 * DEG;
-        let la = lat * DEG;
-        let sin_el = la.sin() * dec.sin() + la.cos() * dec.cos() * ha.cos();
-        let el = sin_el.clamp(-1.0, 1.0).asin();
-        let north = dec.sin() * la.cos() - dec.cos() * la.sin() * ha.cos();
-        let east = -dec.cos() * ha.sin();
-        let az = east.atan2(north);
-        DVec3::new(el.cos() * az.sin(), el.sin(), -el.cos() * az.cos())
-    }
-
-    fn rebase(&mut self) {
-        let old = self.frame;
-        if let Some(nf) = self.plane.rebase(&old, 6000.0) {
-            let mv = |p: DVec3| nf.to_local(old.to_ecef(p));
-            self.cam_pos = mv(self.cam_pos);
-            if let Some(t) = self.tower { self.tower = Some(mv(t)); }
-            self.frame = nf;
-        }
-    }
-
-    fn act(&mut self, a: Action) {
-        let d = self.defs[self.sel_plane].clone();
-        let p = &mut self.plane;
-        match a {
-            Action::Gear => if d.gear_retract && !p.on_ground { p.gear_cmd = if p.gear_cmd > 0.5 { 0.0 } else { 1.0 }; } else if d.gear_retract { self.toast("The gear stays down on the ground", 2.0); },
-            Action::FlapsUp => p.flap_idx = p.flap_idx.saturating_sub(1),
-            Action::FlapsDown => p.flap_idx = (p.flap_idx + 1).min(d.flaps.len() - 1),
-            Action::FlapsSet(i) => p.flap_idx = i.min(d.flaps.len() - 1),
-            Action::Spoilers => if d.has_spoilers { if p.armed && !p.on_ground { p.spoiler_cmd = if p.spoiler_cmd > 0.5 { 0.0 } else { 1.0 }; } else { p.armed = !p.armed; p.spoiler_cmd = 0.0; } },
-            Action::Park => p.park = !p.park,
-            Action::Ap => { if self.ap.on { self.ap.on = false; self.toast("Autopilot off", 1.5); } else if !p.on_ground { self.ap.engage(p); self.toast("Autopilot on: holding heading, altitude and speed", 2.5); } },
-            Action::Lights => p.lights = !p.lights,
-            Action::View(v) => { if v >= 100 { self.view = (v - 100) as usize; } else { self.view = ((self.view as i32 + v).rem_euclid(4)) as usize; } self.tower = None; }
-            Action::Pause => { if self.screen == Screen::Fly { self.screen = Screen::Pause; } else if self.screen == Screen::Pause { self.screen = Screen::Fly; } }
-            Action::Restart => { let k = self.start; self.place(k); self.screen = Screen::Fly; }
-            Action::Engine => { p.engine_on = !p.engine_on; }
-            Action::Reverse => if d.has_reverse { p.reverse = !p.reverse; },
-        }
-    }
-    fn toast(&mut self, s: &str, secs: f64) { self.toast = Some((s.to_string(), self.time + secs)); }
-
-    fn step_game(&mut self, dt: f64, ctx: &egui::Context) {
-        let typing = ctx.egui_wants_keyboard_input();
-        let mut inp = self.input.poll(ctx, dt, typing);
-        self.pad = inp.pad.clone();
-        if self.args.script.is_some() && self.screen == Screen::Fly { self.scripted(&mut inp); }
-        for a in &inp.actions { self.act(*a); }
-        // pause and crash windows with a controller: A = go on, Y = start again, X = menu
-        let ready = self.time - self.down_since > 1.0;
-        if self.screen == Screen::Pause || (self.screen == Screen::Down && ready) {
-            for n in &inp.nav {
-                match n {
-                    Nav::Accept if self.screen == Screen::Pause => self.screen = Screen::Fly,
-                    Nav::Accept | Nav::Y => { let k = self.start; self.place(k); self.screen = Screen::Fly; break; }
-                    Nav::X => { self.screen = Screen::Menu; self.place(StartKind::Runway); break; }
-                    _ => {}
-                }
-            }
-        }
-        if self.screen != Screen::Fly { return; }
-        let p = &mut self.plane;
-        if let Some(t) = inp.throttle_set { p.thr = t; self.ap.int_thr_hint(t); }
-        let (mut e, mut a) = (inp.e, inp.a);
-        if self.ap.on {
-            // the keys move the autopilot's targets
-            self.ap.hdg = wrap360(self.ap.hdg + a * 14.0 * dt);
-            self.ap.alt += -e * 9.0 * dt * 3.0;
-            self.ap.speed = (self.ap.speed + inp.throttle_step * 14.0 * dt).clamp(p.def.vs1 / KT * 1.2, p.def.vne / KT);
-            let (ce, ca) = self.ap.step(p, dt);
-            e = ce; a = ca;
-        } else {
-            p.thr = (p.thr + inp.throttle_step * dt).clamp(0.0, 1.0);
-        }
-        p.trim = (p.trim + inp.trim * dt).clamp(-1.0, 1.0);
-        p.brake = if inp.brake { 1.0 } else { 0.0 };
-        let mut stick = p.stick(e, a);
-        stick.r = inp.r;
-        p.simulate(dt, stick, &self.frame, &self.world);
-        self.look.0 += inp.look.0 as f64 * dt * 2.0; self.look.1 += inp.look.1 as f64 * dt * 1.5;
-        if !self.ap.on && self.plane.on_ground { self.ap.on = false; }
-        for ev in std::mem::take(&mut self.plane.events) {
-            match ev {
-                Event::Touchdown { vs, bank, speed, .. } => {
-                    let fpm = -vs * FPM;
-                    let grade = if fpm < 150.0 { "Smooth landing" } else if fpm < 300.0 { "Good landing" } else if fpm < 500.0 { "Firm landing" } else { "Hard landing" };
-                    let (la, lo, _) = self.frame.to_geo(self.plane.pos);
-                    let mut where_ = String::new();
-                    if let Some(rw) = self.airports.runway_at(la, lo) {
-                        let (al, cr) = rw.local(la, lo);
-                        let past = (al + rw.len / 2.0 * if (wrap180(self.plane.d.hdg - rw.hdg1)).abs() < 90.0 { 1.0 } else { -1.0 }) * if (wrap180(self.plane.d.hdg - rw.hdg1)).abs() < 90.0 { 1.0 } else { -1.0 };
-                        where_ = format!(" · {:.0} m off the centreline · {:.0} m past the threshold", cr.abs(), past);
-                    }
-                    let mut on_rwy = None;
-                    if let Some(rw) = self.airports.runway_at(la, lo) {
-                        let (al, cr) = rw.local(la, lo);
-                        let fwd = (wrap180(self.plane.d.hdg - rw.hdg1)).abs() < 90.0;
-                        on_rwy = Some((cr, (al + rw.len / 2.0 * if fwd { 1.0 } else { -1.0 }) * if fwd { 1.0 } else { -1.0 }));
-                    }
-                    let ident = self.airports.list[self.sel_airport].ident.clone();
-                    self.audio.cue(crate::audio::Cue::Touchdown(fpm as f32));
-                    self.ach.touchdown(fpm, on_rwy, crate::achievements::is_night(self.settings.hour), &ident);
-                    let msg = format!("{grade}: {fpm:.0} fpm, {:.0}° bank, {:.0} kt{where_}", bank.abs(), speed * KT);
-                    self.landed = Some(msg.clone());
-                    self.toast = Some((msg, self.time + 7.0));
-                }
-                Event::Crash(why) => { self.audio.cue(crate::audio::Cue::Crash); self.down_text = why; self.screen = Screen::Down; self.down_since = self.time; }
-                Event::Scrape => { self.audio.cue(crate::audio::Cue::Scrape); self.toast("Scraping along the ground", 1.5) }
-            }
-        }
-        let d = &self.plane.d;
-        self.ach.tick(self.sel_plane, self.plane.on_ground, d.agl, d.gs, d.alt * FT, dt);
-        self.deliver_achievements();
-        self.rebase();
-    }
-
-    /// new achievements: a message on screen, the settings file, and Steam
     /// full screen, interface size (bigger on the Steam Deck's small screen), F11 / Alt+Enter
     fn window_options(&mut self, ctx: &egui::Context) {
         if ctx.input(|i| i.key_pressed(egui::Key::F11) || (i.modifiers.alt && i.key_pressed(egui::Key::Enter))) { self.settings.fullscreen = !self.settings.fullscreen; }
-        if self.settings.fullscreen != self.applied_fullscreen {
-            self.applied_fullscreen = self.settings.fullscreen;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.settings.fullscreen));
-        }
-        let z = self.settings.ui_scale.clamp(0.7, 2.0) * if self.steam.on_deck { 1.2 } else { 1.0 };
-        if (ctx.zoom_factor() - z).abs() > 0.001 { ctx.set_zoom_factor(z); }
+        if self.settings.fullscreen != self.applied_fullscreen { self.applied_fullscreen = self.settings.fullscreen; ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.settings.fullscreen)); }
+        let z = self.settings.ui_scale.clamp(0.7, 2.0) * if self.steam.on_deck { 1.2 } else { 1.0 }; if (ctx.zoom_factor() - z).abs() > 0.001 { ctx.set_zoom_factor(z); }
     }
 
     /// tell the sound maker what is going on
     fn update_audio(&mut self, cam: DVec3, dt: f64) {
-        if !self.audio_on { return; }
-        let p = &self.plane;
-        let d = &p.d;
-        let dist = (cam - p.pos).length() as f32;
-        if self.last_dist > 0.0 && dt > 0.0 { self.radial += (((dist - self.last_dist) / dt as f32) - self.radial) * 0.2; }
-        self.last_dist = dist;
-        let (cylinders, blades) = crate::audio::engine_kind(p.def.id);
-        let jet = p.def.engine == planes::Engine::Jet;
-        let flap_max = p.def.flaps.iter().cloned().fold(0.01, f64::max);
-        let flap_target = p.def.flaps.get(p.flap_idx).copied().unwrap_or(0.0);
-        let moving = (p.gear > 0.001 && p.gear < 0.999) || (p.flap - flap_target).abs() > 0.01;
-        // the gear reaching the end of its travel
-        let gear_moving = p.gear > 0.001 && p.gear < 0.999;
-        if self.gear_moving && !gear_moving { self.audio.cue(crate::audio::Cue::Thunk); }
-        self.gear_moving = gear_moving;
-        if p.flap_idx != self.last_flap_idx { self.audio.cue(crate::audio::Cue::Click); self.last_flap_idx = p.flap_idx; }
-        if self.was_ap && !self.ap.on && self.screen == Screen::Fly { self.audio.cue(crate::audio::Cue::ApOff); }
-        self.was_ap = self.ap.on;
-        self.audio.set(crate::audio::Params {
-            master: self.settings.volume.clamp(0.0, 1.0),
-            active: self.screen == Screen::Fly || self.screen == Screen::Down,
-            inside: self.view == 1,
-            jet, cylinders, blades,
-            engine_on: p.engine_on && p.crashed.is_none(),
-            rev_hz: (p.rpm / 60.0) as f32,
-            n1: (p.n1 / 100.0) as f32,
-            load: p.thr as f32,
-            reverse: p.reverse,
-            ias: d.ias as f32, gs: d.gs as f32,
-            on_ground: p.on_ground,
-            brake: p.brake as f32,
-            stall_warn: p.stall_warn,
-            overspeed: d.ias * KT > p.def.vne * 0.98,
-            buffet: p.buffet as f32,
-            motors: if moving { 1.0 } else { 0.0 },
-            drag_bits: ((p.gear as f32) * 0.5 + (p.flap / flap_max) as f32 * 0.5).clamp(0.0, 1.0),
-            gust: self.settings.turbulence as f32,
-            distance: dist, radial: self.radial,
-        });
-    }
-
-    fn deliver_achievements(&mut self) {
-        let new = self.ach.take_new();
-        if new.is_empty() { return; }
-        for d in &new {
-            self.toast(&format!("Achievement: {} — {}", d.title, d.text), 6.0);
-            self.audio.cue(crate::audio::Cue::Chime);
-            self.steam.unlock(d.id);
-        }
-        self.settings.unlocked = self.ach.done.clone();
-        self.settings.flown = self.ach.flown().to_vec();
-        self.settings.landed_at = self.ach.airports().to_vec();
-        self.settings.save();
-    }
-
-    /// a pilot made of code, for testing the whole game loop without anyone at the keys: takes off and climbs
-    fn scripted(&mut self, inp: &mut crate::input::Input) {
-        if self.time - self.started_at < 0.3 { inp.throttle_set = Some(1.0); self.plane.park = false; }
-        let p = &self.plane;
-        let (ias, agl) = (p.d.ias * KT, p.d.agl);
-        let rot = ias > p.def.vr * 0.98 || !p.on_ground;
-        if rot { inp.e = clamp((9.0 - p.d.pitch) * 0.05, -0.3, 0.5); inp.a = clamp(-p.d.bank * 0.03, -0.3, 0.3); }
-        else { inp.r = clamp((self.frame.to_geo(p.pos).1 * 0.0) - 0.0, -1.0, 1.0); }
-        if agl > 25.0 && p.def.gear_retract && p.gear_cmd > 0.5 { inp.actions.push(Action::Gear); }
-        if agl > 120.0 && p.flap_idx > 0 { inp.actions.push(Action::FlapsUp); }
-    }
-
-    // ---------------- camera ----------------
-    fn camera(&mut self, dt: f64, ctx: &egui::Context) -> (DVec3, DVec3, DVec3, f64) {
-        let p = &self.plane;
-        let q = p.quat;
-        let def = &p.def;
-        let fov = self.settings.fov * DEG;
-        // drag with the mouse to look around
-        let drag = ctx.input(|i| if i.pointer.primary_down() && !ctx.egui_wants_pointer_input() { i.pointer.delta() } else { egui::Vec2::ZERO });
-        self.look.0 += drag.x as f64 * 0.006; self.look.1 = (self.look.1 + drag.y as f64 * 0.005).clamp(-1.2, 1.2);
-        if drag == egui::Vec2::ZERO && ctx.input(|i| !i.pointer.primary_down()) { let k = (-dt * 1.2).exp(); if self.view != 2 { self.look.0 *= k; self.look.1 *= k; } }
-        match self.view {
-            1 => {
-                let eye = p.pos + q * DVec3::from(def.eye);
-                let lq = q * DQuat::from_rotation_y(-self.look.0) * DQuat::from_rotation_x(-self.look.1);
-                (eye, lq * DVec3::new(0.0, 0.0, -1.0), lq * DVec3::Y, fov * 1.05)
-            }
-            3 => {
-                // a camera on the ground that the plane flies past
-                let need = match self.tower { None => true, Some(t) => (t - p.pos).length() > 1100.0 };
-                if need {
-                    let f = DVec3::new((p.d.track * DEG).sin(), 0.0, -(p.d.track * DEG).cos());
-                    let side = DVec3::new(-f.z, 0.0, f.x);
-                    let mut pos = p.pos + f * (p.d.gs.max(25.0) * 7.0).min(700.0) + side * if p.d.agl < 250.0 { 90.0 } else { 60.0 + p.def.len * 2.0 };
-                    pos.y = if p.d.agl < 250.0 { p.pos.y - p.d.agl + 6.0 } else { p.pos.y - 12.0 };
-                    self.tower = Some(pos);
-                }
-                let t = self.tower.unwrap();
-                let look = (p.pos - t).normalize();
-                (t, look, DVec3::Y, fov * 0.55)
-            }
-            v => {
-                // chase (0) or orbit (2)
-                let dist = def.len * 1.25 + 5.0 + if def.engine == planes::Engine::Jet { 2.0 } else { 0.0 };
-                let (yaw, pitch);
-                if v == 0 {
-                    let k = 1.0 - (-dt * 3.2).exp();
-                    self.cam_hdg += wrap180(p.d.hdg - self.cam_hdg) * k;
-                    self.cam_pitch += (p.d.pitch * 0.5 - self.cam_pitch) * k;
-                    yaw = self.cam_hdg * DEG + self.look.0; pitch = self.cam_pitch * DEG + self.look.1 + 0.12;
-                } else {
-                    self.orbit += dt * 0.12;
-                    yaw = self.orbit + self.look.0 + p.d.hdg * DEG + 2.4; pitch = 0.18 + self.look.1;
-                }
-                let dirq = DQuat::from_euler(glam::EulerRot::YXZ, -yaw, pitch, 0.0);
-                let behind = dirq * DVec3::new(0.0, 0.0, dist);
-                let mut pos = p.pos + behind;
-                pos.y += def.len * 0.05;
-                let target = p.pos + DVec3::new(0.0, def.rad_y(), 0.0);
-                // stay out of the ground
-                let (_, _, alt) = self.frame.to_geo(pos);
-                let gh = self.world.ground(self.frame.to_geo(pos).0, self.frame.to_geo(pos).1).h;
-                if alt - gh < 2.5 { pos.y += 2.5 - (alt - gh); }
-                let look = (target - pos).normalize();
-                self.cam_pos = pos;
-                (pos, look, DVec3::Y, fov)
-            }
-        }
+        if !self.audio_on { return; } let p = &self.plane; let d = &p.d; let dist = (cam - p.pos).length() as f32; if self.last_dist > 0.0 && dt > 0.0 { self.radial += ((dist - self.last_dist) / dt as f32 - self.radial) * 0.2; } self.last_dist = dist;
+        let (cylinders, blades) = crate::audio::engine_kind(p.def.id); let flap_max = p.def.flaps.iter().cloned().fold(0.01, f64::max); let want = p.def.flaps.get(p.flap_idx).copied().unwrap_or(0.0); let gear_moving = p.gear > 0.001 && p.gear < 0.999; let moving = gear_moving || (p.flap - want).abs() > 0.01;
+        if self.gear_moving && !gear_moving { self.audio.cue(Cue::Thunk); } self.gear_moving = gear_moving; if p.flap_idx != self.last_flap_idx { self.audio.cue(Cue::Click); self.last_flap_idx = p.flap_idx; } if self.was_ap && !self.ap.on && self.screen == Screen::Fly { self.audio.cue(Cue::ApOff); } self.was_ap = self.ap.on;
+        self.audio.set(Params { master: self.settings.volume.clamp(0.0, 1.0), active: matches!(self.screen, Screen::Fly | Screen::Down | Screen::Replay) && self.loading.is_none(), inside: self.view == 1, jet: crate::modes::is_jet(&p.def), cylinders, blades, engine_on: p.engine_on && p.crashed.is_none(), rev_hz: (p.rpm / 60.0) as f32, n1: (p.n1 / 100.0) as f32, load: p.thr as f32, reverse: p.reverse,
+            ias: d.ias as f32, gs: d.gs as f32, on_ground: p.on_ground, brake: p.brake as f32, stall_warn: p.stall_warn, overspeed: d.ias * KT > p.def.vne * 0.98, buffet: p.buffet as f32, motors: moving as u8 as f32, drag_bits: ((p.gear as f32) * 0.5 + (p.flap / flap_max) as f32 * 0.5).clamp(0.0, 1.0), gust: (self.weather.k().turb as f32).min(1.0), distance: dist, radial: self.radial });
     }
 
     fn update_terrain(&mut self, cam: DVec3, zmax: u8) -> Vec<Key> {
-        let (lat, lon, alt) = self.frame.to_geo(cam);
-        let (plat, plon, _) = self.frame.to_geo(self.plane.pos);
-        let mut t = self.terrain.lock().unwrap();
-        t.poll();
-        t.request_base(lat, lon);
-        let mut leaves = vec![];
-        t.select(lat, lon, alt.max(2.0), zmax, &mut leaves);
-        let cam_e = self.frame.to_ecef(cam);
-        leaves.sort_by(|a, b| {
-            let da = (ecef(a.centre().0, a.centre().1, 0.0) - cam_e).length();
-            let db = (ecef(b.centre().0, b.centre().1, 0.0) - cam_e).length();
-            da.partial_cmp(&db).unwrap()
-        });
-        for k in leaves.iter().take(160) { t.request(*k, false); }
-        t.request(Key::at(plat, plon, crate::terrain::DEM_MAX_Z), true);
-        leaves
+        let (lat, lon, alt) = self.frame.to_geo(cam); let (plat, plon, _) = self.frame.to_geo(self.plane.pos); let mut t = self.terrain.lock().unwrap(); t.finest = zmax; t.poll(); t.request_base(lat, lon);
+        let mut leaves = vec![]; t.select(lat, lon, alt.max(2.0), zmax, &mut leaves); let cam_e = self.frame.to_ecef(cam); leaves.sort_by_cached_key(|k| { let c = k.centre(); (ecef(c.0, c.1, 0.0) - cam_e).length() as i64 });
+        for k in leaves.iter().take(160) { t.request(*k, false); } t.request(Key::at(plat, plon, crate::terrain::DEM_MAX_Z), true); self.last_leaves = leaves.len(); leaves
     }
 
-    // ---------------- user interface ----------------
-    fn menu_ui(&mut self, root: &mut egui::Ui) {
-        let mut start: Option<StartKind> = None;
-        let mut changed_airport = false;
-        let mut changed_plane = false;
-        egui::Panel::left("menu").exact_size(430.0).frame(egui::Frame::NONE.fill(Color32::from_rgba_unmultiplied(8, 13, 22, 225)).inner_margin(egui::Margin::same(22))).show(root, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.label(RichText::new("FLYING SIMULATOR").size(30.0).strong().color(Color32::from_rgb(235, 245, 255)));
-                ui.label(RichText::new(format!("{} · version {}", if crate::steam::ENABLED { "Steam" } else if cfg!(feature = "itch") { "itch.io" } else if cfg!(feature = "deb") { "Linux package" } else if cfg!(windows) { "Native for Windows" } else { "Native" }, update::VERSION)).size(12.0).color(Color32::from_rgb(130, 160, 190)));
-                ui.add_space(8.0);
-                if self.pad.is_some() || self.steam.on_deck { self.pad_card(ui); }
-                ui.label(RichText::new("AIRCRAFT").size(12.0).strong().color(Color32::from_rgb(110, 170, 230)));
-                for i in 0..self.defs.len() {
-                    let d = &self.defs[i];
-                    let sel = i == self.sel_plane;
-                    let r = ui.add_sized([ui.available_width(), 54.0], egui::Button::new(RichText::new(format!("{}\n{}", d.name, d.kind)).size(14.0)).selected(sel).fill(if sel { Color32::from_rgb(28, 70, 120) } else { Color32::from_rgba_unmultiplied(255, 255, 255, 10) }));
-                    if r.clicked() { self.sel_plane = i; changed_plane = true; }
-                    if sel { ui.label(RichText::new(d.desc).size(12.0).color(Color32::from_rgb(170, 190, 210))); }
-                }
-                ui.add_space(6.0);
-                ui.label(RichText::new("AIRPORT").size(12.0).strong().color(Color32::from_rgb(110, 170, 230)));
-                let ap = self.airport();
-                ui.label(RichText::new(format!("{}  {}", ap.ident, ap.name)).size(15.0).strong());
-                ui.label(RichText::new(format!("{} · {}", ap.city, ap.cc)).size(12.0).color(Color32::from_rgb(150, 170, 190)));
-                let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search: Zurich, JFK, Heathrow…").desired_width(f32::INFINITY));
-                let _ = r;
-                if !self.search.trim().is_empty() {
-                    let hits: Vec<usize> = self.airports.search(&self.search, 7).iter().map(|a| self.airports.list.iter().position(|x| std::ptr::eq(x, *a)).unwrap()).collect();
-                    for i in hits {
-                        let a = &self.airports.list[i];
-                        if ui.add(egui::Button::new(format!("{}  {} — {}", a.ident, a.name, a.city)).frame(false)).clicked() { self.sel_airport = i; self.search.clear(); changed_airport = true; break; }
-                    }
-                }
-                let rws: Vec<String> = { let a = self.airport(); a.runways.iter().map(|r| format!("{}/{}  {:.0} m", r.id1, r.id2, r.len)).collect() };
-                ui.horizontal(|ui| {
-                    egui::ComboBox::from_id_salt("rw").selected_text(rws.get(self.sel_rw).cloned().unwrap_or_default()).show_ui(ui, |ui| {
-                        for (i, n) in rws.iter().enumerate() { if ui.selectable_value(&mut self.sel_rw, i, n).changed() { changed_airport = true; } }
-                    });
-                    let (id1, id2) = { let a = self.airport(); let r = &a.runways[self.sel_rw.min(a.runways.len() - 1)]; (r.id1.clone(), r.id2.clone()) };
-                    if ui.selectable_value(&mut self.sel_end, 0, format!("Runway {id1}")).changed() { changed_airport = true; }
-                    if ui.selectable_value(&mut self.sel_end, 1, format!("Runway {id2}")).changed() { changed_airport = true; }
-                });
-                ui.add_space(6.0);
-                ui.label(RichText::new("WORLD").size(12.0).strong().color(Color32::from_rgb(110, 170, 230)));
-                ui.add(egui::Slider::new(&mut self.settings.hour, 0.0..=24.0).text("Time of day (h)"));
-                ui.add(egui::Slider::new(&mut self.settings.wind_kt, 0.0..=40.0).text("Wind (kt)"));
-                ui.add(egui::Slider::new(&mut self.settings.wind_dir, 0.0..=359.0).text("Wind from (°)"));
-                ui.add(egui::Slider::new(&mut self.settings.turbulence, 0.0..=1.0).text("Turbulence"));
-                ui.add(egui::Slider::new(&mut self.settings.visibility_km, 4.0..=120.0).text("Visibility (km)"));
-                ui.add_space(6.0);
-                ui.label(RichText::new("GRAPHICS").size(12.0).strong().color(Color32::from_rgb(110, 170, 230)));
-                ui.horizontal(|ui| { for (i, n) in ["Low", "Medium", "High", "Ultra"].iter().enumerate() { ui.selectable_value(&mut self.settings.quality, i as u8, *n); } });
-                ui.add(egui::Slider::new(&mut self.settings.ui_scale, 0.8..=1.6).text("Interface size"));
-                ui.add(egui::Slider::new(&mut self.settings.volume, 0.0..=1.0).text("Sound volume"));
-                if self.audio_on && self.time > 4.0 && !self.audio.is_working() { ui.label(RichText::new("No sound output was found, so the game is silent.").size(11.0).color(Color32::from_rgb(230, 150, 120))); }
-                ui.checkbox(&mut self.settings.fullscreen, "Full screen (F11)");
-                ui.label(RichText::new(format!("Graphics card: {}", self.gpu)).size(11.0).color(Color32::from_rgb(130, 150, 170)));
-                ui.add_space(10.0);
-                ui.label(RichText::new("START").size(12.0).strong().color(Color32::from_rgb(110, 170, 230)));
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.mode, Mode::Free, "Free flight");
-                    ui.selectable_value(&mut self.mode, Mode::Landing, "Landing challenge");
-                });
-                let big = |t: &str| egui::Button::new(RichText::new(t).size(16.0).strong()).fill(Color32::from_rgb(30, 120, 220)).min_size(vec2(ui.available_width(), 42.0));
-                if ui.add(big(if self.mode == Mode::Landing { "FLY THE APPROACH" } else { "FLY — ON THE RUNWAY" })).clicked() { start = Some(if self.mode == Mode::Landing { StartKind::Final } else { StartKind::Runway }); }
-                if self.mode == Mode::Free {
-                    ui.horizontal(|ui| {
-                        if ui.button("In the air").clicked() { start = Some(StartKind::Air); }
-                        if ui.button("On final approach").clicked() { start = Some(StartKind::Final); }
-                    });
-                }
-                ui.add_space(10.0);
-                egui::CollapsingHeader::new(RichText::new(format!("ACHIEVEMENTS  {}/{}", self.ach.done.len(), crate::achievements::ALL.len())).size(12.0).strong().color(Color32::from_rgb(110, 170, 230))).show(ui, |ui| {
-                    for d in crate::achievements::ALL.iter() {
-                        let got = self.ach.has(d.id);
-                        ui.label(RichText::new(format!("{} {} — {}", if got { "[x]" } else { "[ ]" }, d.title, d.text)).size(12.0).color(if got { Color32::from_rgb(255, 215, 110) } else { Color32::from_rgb(130, 150, 170) }));
-                    }
-                });
-                ui.add_space(6.0);
-                self.update_ui(ui);
-                ui.add_space(6.0);
-                ui.label(RichText::new("Keys: W/S pitch · A/D roll · Q/E rudder · F1–F4 or +/- throttle · G gear · [ ] flaps · B brake · Z autopilot · C view · Esc pause. A game controller works too (R2 throttle up, L2 down).").size(11.0).color(Color32::from_rgb(140, 160, 180)));
-                ui.label(RichText::new("Photos: Sentinel-2 cloudless (s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus Sentinel data. Heights: AWS Terrain Tiles. Airports: OurAirports.").size(10.0).color(Color32::from_rgb(110, 130, 150)));
-            });
-        });
-        if changed_airport || changed_plane { self.longest_runway_if(changed_airport && self.search.is_empty() && false); let k = self.start; self.place(if k == StartKind::Final && self.mode == Mode::Free { StartKind::Runway } else { StartKind::Runway }); }
-        if let Some(k) = start { self.begin(k); }
-    }
-
-    /// leave the menu and fly
-    fn begin(&mut self, k: StartKind) {
-        self.settings.airport = self.airport().ident.clone(); self.settings.plane = self.sel_plane;
-        self.settings.save();
-        self.place(k); self.screen = Screen::Fly;
-        let text = format!("Flying the {} from {}", self.defs[self.sel_plane].name, self.airport().name);
-        self.steam.presence(&text);
-        if self.plane.on_ground { self.toast("Release the parking brake (Shift+B), push the throttle up (F4) and roll", 6.0); }
-    }
-
-    /// the menu with only a controller: up/down choose a row, left/right change it, A (or Start) flies
-    fn menu_nav(&mut self, nav: &[Nav]) -> Option<StartKind> {
-        const ROWS: usize = 8;
-        let mut go = None;
-        let mut replace = false;
-        for n in nav {
-            match n {
-                Nav::Up => self.menu_row = (self.menu_row + ROWS - 1) % ROWS,
-                Nav::Down => self.menu_row = (self.menu_row + 1) % ROWS,
-                Nav::Left | Nav::Right => {
-                    let d: i32 = if *n == Nav::Right { 1 } else { -1 };
-                    match self.menu_row {
-                        0 => { self.sel_plane = (self.sel_plane as i32 + d).rem_euclid(self.defs.len() as i32) as usize; replace = true; }
-                        1 => {
-                            let at = self.big_airports.iter().position(|i| *i == self.sel_airport);
-                            let n = self.big_airports.len() as i32;
-                            if n > 0 {
-                                let next = match at { Some(p) => (p as i32 + d).rem_euclid(n) as usize, None => if d > 0 { 0 } else { n as usize - 1 } };
-                                self.sel_airport = self.big_airports[next];
-                                self.longest_runway(); self.sel_end = 0; replace = true;
-                            }
-                        }
-                        2 => {
-                            let rws = self.airport().runways.len() as i32;
-                            let cur = self.sel_rw.min(rws as usize - 1) as i32 * 2 + self.sel_end as i32;
-                            let next = (cur + d).rem_euclid(rws * 2);
-                            self.sel_rw = (next / 2) as usize; self.sel_end = (next % 2) as usize; replace = true;
-                        }
-                        3 => self.settings.hour = (self.settings.hour + 0.5 * d as f64).rem_euclid(24.0),
-                        4 => self.settings.wind_kt = (self.settings.wind_kt + 2.0 * d as f64).clamp(0.0, 40.0),
-                        5 => self.settings.quality = (self.settings.quality as i32 + d).clamp(0, 3) as u8,
-                        6 => self.mode = if self.mode == Mode::Free { Mode::Landing } else { Mode::Free },
-                        _ => {}
-                    }
-                }
-                Nav::Accept | Nav::Start => go = Some(if self.mode == Mode::Landing { StartKind::Final } else { StartKind::Runway }),
-                Nav::Y => go = Some(StartKind::Air),
-                Nav::X => go = Some(StartKind::Final),
-                Nav::Back => {}
-            }
+    /// everything there is to see this frame
+    fn scene(&mut self, cam: Cam, dt: f64, size: [u32; 2]) -> SceneInput {
+        let (mut scale, msaa, zmax) = self.settings.gfx(); if self.screen == Screen::Photo && self.shoot > 0 { scale = scale.max(1.35); } let leaves = self.update_terrain(cam.pos, zmax); let geo = self.frame.to_geo(cam.pos); let sun = self.sun(); let el = sun.y.asin() * RAD; self.sky_el = el;
+        let w = &self.weather; let k = w.k(); let sky: Sky = crate::render::sky_state(el).weathered(k.gray * w.shade(geo.2), k.tint); let light = std::array::from_fn(|i| sky.sun_col[i] * sky.sun_k + sky.ambient[i]); let (rain, snow) = w.falling(geo.2); let p = &self.plane; let pl = self.plan.plane; let inside = self.view == 1 && !matches!(self.screen, Screen::Photo | Screen::Menu); let px = 2.0 * (cam.fov / 2.0).tan() / size[1] as f64;
+        let rpm = if p.def.engine == planes::Engine::Prop { p.rpm } else { 0.0 }; self.prop_angle = (self.prop_angle + rpm / 60.0 * std::f64::consts::TAU * dt) % std::f64::consts::TAU; let dark = (sky.night.max(1.0 - smooth(0.25, 0.8, sky.sun_k as f64) as f32)).clamp(0.0, 1.0);
+        let pose = Pose { flap: p.flap as f32, aileron: p.ctl.a as f32, elevator: p.ctl.e as f32, rudder: p.ctl.r as f32, spoiler: p.spoiler as f32, gear: p.gear as f32, prop: self.prop_angle as f32, fan: (self.time * 30.0 * (p.n1 / 60.0)) as f32 };
+        let livery = self.settings.livery.get(pl).copied().unwrap_or(0); let (mut planes_v, mut things, mut sprites): (Vec<PlaneInst>, Vec<ThingDraw>, Vec<Sprite>) = (vec![], vec![], vec![]); let crashed = p.crashed.is_some();
+        planes_v.push(PlaneInst { plane: pl, livery, pos: p.pos, quat: p.quat, pose, blur: smooth(500.0, 1500.0, rpm) as f32, own: true, inside, tint: if crashed { [0.30, 0.28, 0.27] } else { [1.0; 3] }, glow: p.lights as u8 as f32 });
+        if inside { things.push(ThingDraw { cast: false, ..ThingDraw::one(cockpit::INSIDE + pl as u64, DMat3::from_quat(p.quat), p.pos + p.quat * DVec3::from(p.def.eye), 4.0) }); }
+        // clouds first, then everything that glows or drifts in front of them
+        let under = if k.layer && geo.2 < w.ground + k.base + k.thick { 1.0 - 0.62 * k.gray as f32 } else { 1.0 }; w.clouds(cam.pos, geo.2, sun, light.map(|v: f32| v * under), sky.ambient.map(|v| v * 1.3 * under), [0.55, 0.8, 1.0, 1.25][self.settings.quality.min(3) as usize], &mut sprites);
+        { let mut t = self.terrain.lock().unwrap(); let d = scenery::detail(self.settings.quality, zmax); self.scenery.update(&mut t, &self.airports, &self.frame, cam.pos, geo.0, geo.1, p.d.agl.max(0.0), d, (self.plan.wind.0, self.plan.wind.1), self.time, &mut things); }
+        let few = [6, 12, 24, 40][self.settings.quality.min(3) as usize]; let pk = self.scenery.parked(geo.0, geo.1, 4200.0); life::parked(&pk, few, &self.frame, &self.defs, &mut planes_v);
+        self.life.draw(&self.frame, cam.pos, self.time, dark, px, light, &self.points, &mut things, &mut planes_v, &mut sprites);
+        // rings, racers, markers and crates
+        if let Some(c) = &self.game.course {
+            let big = c.race || crate::modes::is_jet(&p.def);
+            for (i, r) in c.rings.iter().enumerate() { if r.passed { continue; } let at = self.frame.to_local(r.at); let n = self.frame.to_local(r.at + r.n) - at; let x = DVec3::Y.cross(n).normalize_or(DVec3::X); let m = DMat3::from_cols(x, n.cross(x).normalize(), n.normalize()) * r.radius; let (q, a) = (i as i32 - c.next as i32, 1.0 + 0.25 * (self.time * 5.0).sin() as f32); let t = if q == 0 { if c.race { [0.25 * a, 2.1 * a, 2.4 * a, 1.0] } else { [2.4 * a, 1.25 * a, 0.18 * a, 1.0] } } else if q == 1 { [0.95, 0.75, 0.40, 1.0] } else { [0.42, 0.50, 0.62, 1.0] }; things.push(ThingDraw { tint: t, cast: q < 3, ..ThingDraw::one(if big { scenery::RING_BIG } else { scenery::RING }, m, at, r.radius * 1.1) });
+                if q == 0 { for k in 0..18 { let a = k as f64 / 18.0 * std::f64::consts::TAU + self.time * 0.6; fx::lamp(&mut sprites, at + m * DVec3::new(a.cos(), a.sin(), 0.0) - cam.pos, if c.race { [0.3, 0.9, 1.0] } else { [1.0, 0.7, 0.25] }, 0.55, r.radius * 0.07, px * 0.4); } } }
+            for r in &c.racers { let (pos, quat) = c.show(r, &self.frame); planes_v.push(PlaneInst { plane: pl, livery: r.livery, pos, quat, pose: Pose { prop: (self.time * 100.0) as f32, fan: (self.time * 30.0) as f32, ..Pose::default() }, blur: 1.0, own: false, inside: false, tint: r.col.map(|v| 0.55 + 0.45 * v), glow: 1.0 }); fx::plane_lights(&self.points[pl], pos, quat, cam.pos, self.time + r.speed, dark, px, false, &mut sprites); fx::lamp(&mut sprites, pos - cam.pos, r.col, 0.35, 5.0, px * 0.8); }
         }
-        if replace { self.place(StartKind::Runway); }
-        go
+        let drop = self.game.kind() == Some(crate::career::Kind::Drop); let goal = self.game.mission.as_ref().map(|m| m.goal).unwrap_or(250.0);
+        for g in self.game.goals.iter().filter(|g| !g.done) { if drop { let at = self.frame.from_geo(g.lat, g.lon, g.alt); let v = at + DVec3::Y * 300.0 - cam.pos; if v.length() < 60_000.0 { for (s, a) in [(goal * 0.16, 0.22), (goal * 0.05, 0.5)] { sprites.push(Sprite { pos: v.as_vec3().to_array(), size: s as f32, axis: [0.0, 1.0, 0.0], len: 760.0, col: [0.3, 1.0, 0.45, a], misc: [crate::texgen::GLOW as f32, 1.0, 0.0, 0.0] }); } } } else { let at = self.frame.from_geo(g.lat, g.lon, g.alt); let to = DVec3::new(cam.pos.x - at.x, 0.0, cam.pos.z - at.z).normalize_or(DVec3::Z); let x = DVec3::Y.cross(to); let a = 1.0 + 0.2 * (self.time * 4.0).sin() as f32; things.push(ThingDraw { tint: [2.2 * a, 1.7 * a, 0.15, 1.0], cast: false, ..ThingDraw::one(scenery::RING_BIG, DMat3::from_cols(x, DVec3::Y, to) * 260.0, at, 290.0) }); } }
+        for c in &self.game.crates { let q = DMat3::from_rotation_y(c.turn * DEG); things.push(ThingDraw::one(scenery::CRATE, q, c.p, 1.5)); let o = Game::chute_open(c.t); if o > 0.02 && !c.down { things.push(ThingDraw::one(scenery::CHUTE, q * DMat3::from_diagonal(DVec3::new(0.25 + 0.75 * o, 0.6 + 0.4 * o, 0.25 + 0.75 * o)), c.p, 11.0)); } }
+        self.fx.most = [500, 1200, 2600, 4200][self.settings.quality.min(3) as usize]; self.fx.sprites(cam.pos, light, &mut sprites);
+        if p.lights && !crashed && !inside { let low = p.d.agl < 900.0 && p.gear > 0.5; fx::plane_lights(&self.points[pl], p.pos, p.quat, cam.pos, self.time, dark, px, low, &mut sprites); }
+        let lamp = (sky.night * 1.25).max((k.gray * 1.1 - 0.25) as f32).max(0.30 * dark).min(1.35); scenery::runway_lights(&self.airports, &self.frame, cam.pos, geo, lamp, px, self.time, &mut sprites);
+        // a closed cloud layer from below and above, rain and snow, lightning
+        let drift = self.fallen; let sheets = if k.layer { let g = 1.0 - 0.45 * k.gray as f32 * if k.rain > 1.5 { 1.25 } else { 1.0 }; let c = light.map(|v: f32| v * g * 0.85 + self.weather.flash as f32 * 0.35); let d = (-drift.x, -drift.z); let base = self.weather.ground + k.base; vec![Sheet { height: base, top: false, col: c.map(|v| v * 0.72), alpha: 0.97, drift: d }, Sheet { height: base + k.thick, top: true, col: std::array::from_fn(|i| sky.sun_col[i] * sky.sun_k.max(0.25) + sky.ambient[i]), alpha: 1.0, drift: d }] } else { vec![] };
+        let vel = match self.last_cam { Some(c) if dt > 0.0 && (cam.pos - c).length() < 60.0 => (cam.pos - c) / dt, _ => DVec3::ZERO }; self.last_cam = Some(cam.pos); let wind = p.env.wind_at(geo.2, 100.0, self.time); let wet = rain > 0.0; let sinking = if wet { 9.0 } else { 1.6 }; self.fallen += DVec3::new(wind.x, -sinking, wind.z) * dt; let moving = if matches!(self.screen, Screen::Photo | Screen::Pause | Screen::Map | Screen::Card) { DVec3::ZERO } else { vel };
+        let fall = if rain > 0.02 || snow > 0.02 { let day = 0.35 + 0.65 * (1.0 - dark); let o = (self.fallen - cam.pos) / 46.0; let streak = (DVec3::new(wind.x, -sinking, wind.z) - moving) * if wet { 0.016 + 0.006 * rain } else { 0.006 }; let streak = if streak.length() > 3.2 { streak.normalize() * 3.2 } else { streak }; let n = [2600.0, 4200.0, 6500.0, 9000.0][self.settings.quality.min(3) as usize]; Some(Fall { offset: [o.x.rem_euclid(1.0) as f32, o.y.rem_euclid(1.0) as f32, o.z.rem_euclid(1.0) as f32], streak: streak.as_vec3().to_array(), size: if wet { 0.010 } else { 0.045 }, n: (n * if wet { 0.5 + 0.5 * rain } else { 4.5 * snow }) as u32, col: if wet { [0.78 * day, 0.85 * day, 0.93 * day] } else { [0.95 * day, 0.96 * day, day] }, alpha: if wet { (0.34 + 0.10 * rain) as f32 } else { 0.9 }, snow: !wet }) } else { None };
+        let mut post = Post::default(); let t = (self.time % 1000.0) as f32; post.a[3] = t; if self.screen == Screen::Photo { let l = LOOKS[self.photo.look].1; post.look = [l[0], l[1], l[2], l[3]]; post.a[0] = l[4]; post.a[1] = l[5]; post.b[3] = l[6]; } else if self.screen != Screen::Menu { post.b = [self.gloc.max(0.0) as f32, (-self.gloc).max(0.0) as f32, if inside && wet { (rain * smooth(5.0, 40.0, p.d.ias + 6.0)) as f32 * 0.9 } else { 0.0 }, 0.0]; }
+        let mut uploads = std::mem::take(&mut self.uploads); uploads.append(&mut self.scenery.uploads); let snow_k = k.snow as f32;
+        SceneInput { frame: self.frame, cam_pos: cam.pos, cam_fwd: cam.fwd, cam_up: cam.up, fov_y: cam.fov, near: cam.near, cam_geo: geo, size, scale, msaa, sun_local: sun, moon_local: self.moon(), sky, visibility: self.weather.visibility(geo.2), ground_fog: self.weather.ground_fog(geo.2), time: self.time as f32, tiles: leaves, planes: planes_v, snow: snow_k, wet: k.rain.min(1.0) as f32, flash: self.weather.flash as f32, cirrus: (0.0, 0.0), sprites, sheets, fall, uploads, things,
+            shadow_res: [1024, 1536, 2048, 3072][self.settings.quality.min(3) as usize], own_at: self.plane.pos, own_size: self.plane.def.b.max(self.plane.def.len), own_agl: self.plane.d.agl.max(0.0), post }
     }
 
-    /// the controller's list at the top of the menu (shown when a controller or a Steam Deck is there)
-    fn pad_card(&self, ui: &mut egui::Ui) {
-        let ap = self.airport();
-        let rw = &ap.runways[self.sel_rw.min(ap.runways.len() - 1)];
-        let end = if self.sel_end == 0 { &rw.id1 } else { &rw.id2 };
-        let rows = [
-            ("Aircraft", self.defs[self.sel_plane].name.to_string()),
-            ("Airport", format!("{}  {}", ap.ident, ap.city)),
-            ("Runway", format!("{end}  ({:.0} m)", rw.len)),
-            ("Time of day", format!("{:02}:{:02}", self.settings.hour as u32 % 24, ((self.settings.hour.fract()) * 60.0).round() as u32 % 60)),
-            ("Wind", format!("{:.0} kt", self.settings.wind_kt)),
-            ("Graphics", ["Low", "Medium", "High", "Ultra"][self.settings.quality as usize].to_string()),
-            ("Mode", if self.mode == Mode::Free { "Free flight" } else { "Landing challenge" }.to_string()),
-            ("", if self.mode == Mode::Landing { "FLY THE APPROACH" } else { "FLY" }.to_string()),
-        ];
-        egui::Frame::NONE.fill(Color32::from_rgba_unmultiplied(20, 40, 70, 200)).corner_radius(8.0).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-            for (i, (k, v)) in rows.iter().enumerate() {
-                let on = i == self.menu_row;
-                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), egui::Sense::hover());
-                if on { ui.painter().rect_filled(rect, 6.0, Color32::from_rgb(30, 110, 210)); }
-                let col = if on { Color32::WHITE } else { Color32::from_rgb(190, 205, 220) };
-                if k.is_empty() { ui.painter().text(rect.center(), Align2::CENTER_CENTER, v, egui::FontId::proportional(17.0), col); continue; }
-                ui.painter().text(rect.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, *k, egui::FontId::proportional(13.0), if on { Color32::from_rgb(220, 235, 255) } else { Color32::from_rgb(120, 150, 180) });
-                let txt = if on && i < 7 { format!("<   {v}   >") } else { v.clone() };
-                ui.painter().text(rect.right_center() - vec2(10.0, 0.0), Align2::RIGHT_CENTER, txt, egui::FontId::proportional(16.0), col);
-            }
-            ui.add_space(4.0);
-            ui.label(RichText::new("D-pad up/down: choose   left/right: change   A: fly   Y: in the air   X: on final").size(12.0).color(Color32::from_rgb(150, 175, 200)));
-        });
-        ui.add_space(8.0);
-    }
-    fn longest_runway_if(&mut self, _b: bool) {}
-
-    fn update_ui(&mut self, ui: &mut egui::Ui) {
-        if crate::steam::ENABLED {
-            let t = if self.steam.active() { "Steam keeps the game up to date" } else { "Steam is not running: no achievements on Steam this time" };
-            ui.label(RichText::new(t).size(12.0).color(Color32::from_rgb(150, 170, 190)));
-            return;
-        }
-        if cfg!(feature = "itch") {
-            ui.label(RichText::new("The itch.io app keeps the game up to date (or download the new version from the game's page)").size(12.0).color(Color32::from_rgb(150, 170, 190)));
-            return;
-        }
-        if cfg!(feature = "deb") {
-            ui.label(RichText::new("Updates come as a newer .deb package from the game's page").size(12.0).color(Color32::from_rgb(150, 170, 190)));
-            return;
-        }
-        let st = self.updater.get();
-        let (txt, col) = match &st {
-            UpState::Off => ("Automatic updates are off".to_string(), Color32::GRAY),
-            UpState::Idle | UpState::Checking => ("Looking for updates…".to_string(), Color32::from_rgb(150, 170, 190)),
-            UpState::UpToDate => ("Up to date".to_string(), Color32::from_rgb(120, 220, 150)),
-            UpState::Downloading(a, b) => (format!("Downloading an update… {:.0}%", if *b > 0 { *a as f64 / *b as f64 * 100.0 } else { 0.0 }), Color32::from_rgb(120, 190, 255)),
-            UpState::Ready(_, v) => (format!("Version {v} is ready"), Color32::from_rgb(255, 210, 90)),
-            UpState::Failed(e) => (format!("Update check: {e}"), Color32::from_rgb(230, 150, 120)),
-        };
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(txt).size(12.0).color(col));
-            if let UpState::Ready(..) = st { if ui.button("Restart and update").clicked() { if self.updater.install(true) { self.settings.save(); self.quit = true; } } }
-            if matches!(st, UpState::UpToDate | UpState::Failed(_) | UpState::Idle) && ui.small_button("Check now").clicked() { *self.updater.state.lock().unwrap() = UpState::Idle; self.updater.check(); }
-        });
-        ui.checkbox(&mut self.settings.auto_update, "Check for updates by itself");
-    }
-
-    fn pause_ui(&mut self, ctx: &egui::Context) {
-        egui::Window::new("Paused").anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).collapsible(false).resizable(false).title_bar(false).show(ctx, |ui| {
-            ui.set_min_width(300.0);
-            ui.label(RichText::new("PAUSED").size(24.0).strong());
-            let b = |t: &str| egui::Button::new(RichText::new(t).size(15.0)).min_size(vec2(280.0, 36.0));
-            if ui.add(b("Resume")).clicked() { self.screen = Screen::Fly; }
-            if self.pad.is_some() || self.steam.on_deck { ui.label(RichText::new("Controller:  A resume · Y restart · X menu").size(12.0).color(Color32::from_rgb(150, 175, 200))); }
-            if ui.add(b("Restart the flight")).clicked() { let k = self.start; self.place(k); self.screen = Screen::Fly; }
-            if ui.add(b("Back to the menu")).clicked() { self.screen = Screen::Menu; let k = StartKind::Runway; self.place(k); }
-            ui.separator();
-            ui.horizontal(|ui| { for (i, n) in ["Low", "Medium", "High", "Ultra"].iter().enumerate() { ui.selectable_value(&mut self.settings.quality, i as u8, *n); } });
-            ui.add(egui::Slider::new(&mut self.settings.fov, 45.0..=100.0).text("Field of view"));
-            ui.add(egui::Slider::new(&mut self.settings.volume, 0.0..=1.0).text("Sound volume"));
-            if ui.checkbox(&mut self.settings.invert_pitch, "Invert pitch").changed() { self.input.invert_pitch = self.settings.invert_pitch; }
-            if ui.checkbox(&mut self.settings.trigger_layout, "Triggers = throttle, bumpers = rudder").changed() { self.input.trigger_layout = self.settings.trigger_layout; }
-            self.update_ui(ui);
-            if ui.add(b("Quit")).clicked() { self.settings.save(); self.quit = true; }
-        });
-    }
-
-    fn down_ui(&mut self, ctx: &egui::Context) {
-        egui::Window::new("Down").anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).collapsible(false).resizable(false).title_bar(false).show(ctx, |ui| {
-            ui.set_min_width(360.0);
-            ui.label(RichText::new("CRASHED").size(26.0).strong().color(Color32::from_rgb(255, 110, 100)));
-            ui.label(RichText::new(&self.down_text).size(15.0));
-            ui.add_space(8.0);
-            if self.pad.is_some() || self.steam.on_deck { ui.label(RichText::new("Controller:  A or Y try again · X menu").size(12.0).color(Color32::from_rgb(150, 175, 200))); }
-            let b = |t: &str| egui::Button::new(RichText::new(t).size(15.0)).min_size(vec2(340.0, 36.0));
-            if ui.add(b("Try again")).clicked() { let k = self.start; self.place(k); self.screen = Screen::Fly; }
-            if ui.add(b("Back to the menu")).clicked() { self.screen = Screen::Menu; self.place(StartKind::Runway); }
-        });
+    /// take the picture: photo mode, or F9 at any time
+    fn take_picture(&mut self, ctx: &egui::Context) {
+        if let Some(t) = self.got.lock().unwrap().take() { self.toasts.push((t, Tone::Good, self.time + 5.0, self.time)); } if self.shoot == 0 { return; } self.shoot -= 1; if self.shoot > 0 { return; }
+        let dir = pictures(); let name = { let s = crate::career::now_secs(); format!("{}-{:02}{:02}{:02}.png", crate::career::date_key(s), s / 3600 % 24, s / 60 % 60, s % 60) }; let (path, got) = (dir.join(name), self.got.clone()); self.audio.cue(Cue::Shutter); if self.screen == Screen::Photo { self.career.unlock("PHOTOGRAPHER"); self.fetch_messages(); self.screen = Screen::Photo; }
+        ctx.request_screenshot(move |img| { let _ = std::thread::Builder::new().name("picture".into()).spawn(move || { let _ = std::fs::create_dir_all(path.parent().unwrap()); *got.lock().unwrap() = Some(if save_png(&path, &img) { format!("Picture saved: {}", path.display()) } else { format!("The picture could not be saved in {}", path.parent().unwrap().display()) }); }); });
     }
 }
-
-trait RadY { fn rad_y(&self) -> f64; }
-impl RadY for PlaneDef { fn rad_y(&self) -> f64 { self.model.rad * 0.4 } }
-impl Autopilot { pub fn int_thr_hint(&mut self, _t: f64) {} }
+pub fn pictures() -> std::path::PathBuf { let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir); home.join("Pictures").join("Flying Simulator") }
 
 impl eframe::App for App {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
-        let dt = ctx.input(|i| i.stable_dt as f64).clamp(0.001, 0.05);
-        self.time += dt; self.frames += 1;
-        self.fps += (1.0 / dt - self.fps) * 0.05;
-        if std::env::var_os("FLYSIM_DEBUG").is_some() && self.frames % 5 == 0 { eprintln!("frame {} dt {:.3} leaves {} pending {} | ias {:.0} vs {:.0} pitch {:.1} aoa {:.1} thr {:.2} n1 {:.0} flap {:.0} gear {:.2} trim {:.2} agl {:.0} spoil {:.2} ctl {:?}", self.frames, dt, self.last_leaves.len(), self.terrain.lock().unwrap().pending(), self.plane.d.ias * KT, self.plane.d.vs * FPM, self.plane.d.pitch, self.plane.d.aoa, self.plane.thr, self.plane.n1, self.plane.flap, self.plane.gear, self.plane.trim, self.plane.d.agl, self.plane.spoiler, self.plane.ctl); }
-        if self.args.selftest { if self.frames > 5 { self.quit = true; } }
-        if self.screen == Screen::Fly || self.screen == Screen::Pause || self.screen == Screen::Down { self.step_game(if self.screen == Screen::Fly { dt } else { 0.0 }, &ctx); } else {
-            let inp = self.input.poll(&ctx, dt, true);
-            self.pad = inp.pad.clone();
-            let mut nav = inp.nav.clone();
-            // a test that presses the controller's buttons: plane, airport, runway, wind, then A
-            if self.args.script.as_deref() == Some("menunav") {
-                use Nav::*;
-                if self.frames == 5 { nav.extend([Up, Up, Up, Up, Up, Up, Up, Right, Down, Right, Right, Right, Down, Right, Down, Down, Right, Right]); }
-                if self.frames == 20 { nav.push(Accept); }
-            }
-            if self.screen == Screen::Menu { if let Some(k) = self.menu_nav(&nav) { self.begin(k); } }
-            if std::env::var_os("FLYSIM_DEBUG").is_some() && self.frames == 19 { eprintln!("menu: row {} plane {} airport {} rw {} end {} wind {}", self.menu_row, self.defs[self.sel_plane].name, self.airport().ident, self.sel_rw, self.sel_end, self.settings.wind_kt); }
-        }
-        self.steam.pump(dt);
-        self.window_options(&ctx);
-
-        // the camera: in the menu the plane waits on the runway while the camera circles it
-        if self.screen == Screen::Menu { self.view = 2; self.orbit += dt * 0.05; }
-        let (cpos, cfwd, cup, fov) = self.camera(dt, &ctx);
-        self.update_audio(cpos, dt);
-        let (scale, msaa, zmax) = self.settings.gfx();
-        let leaves = self.update_terrain(cpos, zmax);
-        self.last_leaves = leaves.clone();
-        let sun = self.sun();
-        let rect = ui.max_rect();
-        let ppp = ctx.pixels_per_point();
-        let size = [(rect.width() * ppp).max(2.0) as u32, (rect.height() * ppp).max(2.0) as u32];
-        let p = &self.plane;
-        let rpm = if p.def.engine == planes::Engine::Prop { p.rpm } else { 0.0 };
-        self.prop_angle = (self.prop_angle + rpm / 60.0 * std::f64::consts::TAU * dt) % std::f64::consts::TAU;
-        let blur = smooth(500.0, 1500.0, rpm) as f32;
-        let mut planes_v = vec![];
-        if self.view != 1 || self.screen == Screen::Menu {
-            planes_v.push(PlaneInst { plane: self.sel_plane, pos: p.pos, quat: p.quat, gear: if p.gear > 0.5 { 1.0 } else { 0.0 }, prop_angle: self.prop_angle as f32, blur, tint: [1.0; 3] });
-        }
-        let agl = p.d.agl.max(0.0);
-        let shadow = if agl < 900.0 {
-            let ground = p.pos - DVec3::new(0.0, agl, 0.0);
-            let off = if sun.y > 0.1 { DVec3::new(-sun.x, 0.0, -sun.z) / sun.y * agl } else { DVec3::ZERO };
-            let off = if off.length() > agl * 2.5 { off.normalize() * agl * 2.5 } else { off };
-            let k = (0.55 * smooth(0.0, 14.0, sun.y.asin() * RAD) * (1.0 - smooth(100.0, 900.0, agl))) as f32;
-            Some((ground + off + DVec3::new(0.0, 0.0, 0.0), (p.d.hdg) * DEG, p.def.b * 0.55, k))
-        } else { None };
-        let input = SceneInput {
-            frame: self.frame, cam_pos: cpos, cam_fwd: cfwd, cam_up: cup, fov_y: fov, cam_geo: self.frame.to_geo(cpos), size, scale, msaa,
-            sun_local: sun, visibility: self.settings.visibility_km * 1000.0, time: self.time as f32, tiles: leaves, planes: planes_v, shadow,
-        };
-        let cb = egui_wgpu::Callback::new_paint_callback(rect, SceneCallback { input: Mutex::new(Some(input)) });
-        ui.painter().add(cb);
-
-        // ---- the HUD and menus
-        match self.screen {
-            Screen::Menu => self.menu_ui(ui),
-            _ => {
-                let near = self.nearest_runway();
-                let ap = self.airports.list.iter().min_by(|a, b| { let d = |x: &Airport| dist(self.plane.d.lat, self.plane.d.lon, x.lat, x.lon); d(a).partial_cmp(&d(b)).unwrap() });
-                let nearest = ap.map(|a| (format!("{} {}", a.ident, a.name), dist(self.plane.d.lat, self.plane.d.lon, a.lat, a.lon), bearing(self.plane.d.lat, self.plane.d.lon, a.lat, a.lon)));
-                let info = HudInfo { p: &self.plane, ap_on: self.ap.on, ap_hdg: self.ap.hdg, ap_alt: self.ap.alt, ap_spd: self.ap.speed, cockpit: self.view == 1, cam: (cfwd, cup, fov), time: self.time, nearest, rwy: near };
-                if self.view == 1 {
-                    // a simple dashboard along the bottom so the cockpit feels closed in
-                    let p = ui.painter_at(rect);
-                    p.rect_filled(egui::Rect::from_min_max(pos2(rect.left(), rect.bottom() - rect.height() * 0.045), rect.max), 0.0, Color32::from_rgba_unmultiplied(12, 14, 18, 235));
-                    p.line_segment([pos2(rect.left(), rect.bottom() - rect.height() * 0.045), pos2(rect.right(), rect.bottom() - rect.height() * 0.045)], Stroke::new(3.0, Color32::from_rgb(40, 44, 52)));
-                }
-                hud::draw(ui, rect, &info);
-                if let Some((t, until)) = &self.toast {
-                    if self.time < *until {
-                        let a = ((until - self.time) * 2.0).clamp(0.0, 1.0) as f32;
-                        let c = pos2(rect.center().x, rect.bottom() - 110.0);
-                        let g = ui.painter().layout(t.clone(), FontId::proportional(16.0), Color32::from_white_alpha((255.0 * a) as u8), rect.width() * 0.7);
-                        let r = egui::Rect::from_center_size(c, g.size() + vec2(28.0, 16.0));
-                        ui.painter().rect_filled(r, 10.0, Color32::from_black_alpha((170.0 * a) as u8));
-                        ui.painter().galley(r.center() - g.size() / 2.0, g, Color32::WHITE);
-                    }
-                }
-                let (nsat, npend) = { let t = self.terrain.lock().unwrap(); (t.sat.len(), t.pending()) };
-                text_small(ui, rect, &format!("{:.0} fps   {}   tiles {}/{}   loading {}", self.fps, self.gpu, self.last_leaves.len(), nsat, npend));
-                if self.screen == Screen::Pause { self.pause_ui(&ctx); }
-                if self.screen == Screen::Down { self.down_ui(&ctx); }
-            }
-        }
-        ctx.request_repaint();
-
-        // ---- test screenshots
-        if let Some(path) = self.args.shot.clone() {
-            let ready = { let t = self.terrain.lock().unwrap(); t.pending() == 0 || !self.args.wait_tiles };
-            let after = self.args.after.max(3);
-            if !self.shot_done && self.frames >= after && (ready || self.frames > after + 2400) && self.frames % 10 == 0 {
-                let done = self.shot_flag.clone();
-                eprintln!("frame {}: asking for the screenshot", self.frames);
-                ctx.request_screenshot(move |img| { eprintln!("screenshot received {:?}", img.size()); save_png(&path, &img); done.store(true, std::sync::atomic::Ordering::SeqCst); });
-                self.shot_done = true;
-            }
-            if self.shot_flag.load(std::sync::atomic::Ordering::SeqCst) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
-        }
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let menu = !matches!(self.screen, Screen::Fly | Screen::Map | Screen::Replay); let typing = ctx.memory(|m| m.focused()).is_some_and(|f| f == egui::Id::unique("search0") || f == egui::Id::unique("search1")); let mut extra = vec![];
+        // a test that presses the controller's buttons: through the menu and into a flight
+        if self.args.script.as_deref() == Some("menunav") { use Nav::*; for (n, k) in [(6, Down), (10, Down), (14, Right), (18, Accept), (26, Down), (32, Accept)] { if self.frames == n { extra.push(k); } } }
+        self.nav_keys = self.input.before(ctx, raw, menu, typing, raw.predicted_dt, extra);
+    }
+    fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = root.ctx().clone(); let dt = ctx.input(|i| i.stable_dt as f64).clamp(0.001, 0.05); self.time += dt; self.frames += 1; self.fps += (1.0 / dt - self.fps) * 0.05;
+        if std::env::var_os("FLYSIM_DEBUG").is_some() && self.frames % 5 == 0 { let p = &self.plane; eprintln!("{:?} scenery {} frame {} {:?} t {:.1} leaves {} pending {} | ias {:.0} vs {:.0} pitch {:.1} bank {:.1} thr {:.2} flap {:.0} gear {:.2} agl {:.0} alt {:.0} hdg {:.0} ap {} nav {:?} fuel {:.2} fx {}", self.stats.lock().unwrap(), self.scenery.waiting, self.frames, self.screen, self.game.t, self.last_leaves, self.terrain.lock().unwrap().pending(), p.d.ias * KT, p.d.vs * FPM, p.d.pitch, p.d.bank, p.thr, p.flap, p.gear, p.d.agl, p.d.alt, p.d.hdg, self.ap.on, self.nav, p.fuel, self.fx.len()); }
+        if self.args.selftest && self.frames > 5 { self.quit = true; }
+        let typing = ctx.egui_wants_keyboard_input() && self.screen != Screen::Fly; let menu = self.screen == Screen::Menu; let mut inp = self.input.poll(&ctx, dt, typing || menu);
+        self.input_map = (egui::vec2(inp.move_.0, -inp.move_.1), inp.zoom);
+        if !menu && !matches!(self.screen, Screen::Map) { for a in std::mem::take(&mut inp.actions) { self.act(a); } } else if self.screen == Screen::Map && ctx.input(|i| i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::M)) { self.screen = Screen::Fly; }
+        if self.loading.is_some() { if self.ground_ready() { self.ready(); } }
+        else { match self.screen {
+            Screen::Fly => { let n = if self.warp > 1 && (self.plane.d.agl > 90.0 || self.plane.on_ground && self.plane.d.gs < 3.0) { self.warp } else { 1 }; let n = self.args.warp.unwrap_or(n); for i in 0..n { if self.args.script.as_deref().is_some_and(|s| s != "menunav") { inp = Default::default(); self.scripted(&mut inp); for a in std::mem::take(&mut inp.actions) { self.act(a); } } if self.screen == Screen::Fly { self.fly(dt, &inp, i == 0); } } }
+            Screen::Replay => { let step = inp.trim; self.replay.at += step * dt * 20.0; self.replay.update(dt, &mut self.plane, &self.frame); let (w, s) = self.weather.falling(self.plane.d.alt); if self.replay.playing { self.fx.plane(&self.plane, &self.points[self.plan.plane], dt, w, s); } self.surroundings(if self.replay.playing { dt } else { 0.0 }); if let Some(nf) = self.plane.rebase(&self.frame.clone(), 6000.0) { self.replay_frame(nf); } }
+            Screen::Down | Screen::Menu => { if self.screen == Screen::Menu { self.settle(); } self.surroundings(dt); self.fetch_messages(); }
+            _ => {}
+        } }
+        self.live_weather(); if self.plan.live && self.frames % 600 == 0 { self.live.ask(self.plane.d.lat, self.plane.d.lon, self.time); } self.steam.pump(dt); self.window_options(&ctx); self.map.tidy();
+        // the camera; in the menu it circles the plane that waits on the runway, off to the side of the page
+        let turn = match self.page { Page::Home | Page::Fly => 0.34, _ => 0.0 }; self.menu_turn += (turn - self.menu_turn) * (1.0 - (-dt * 5.0).exp()); if menu { self.view = 2; }
+        let cam = self.camera(dt, &ctx, &inp); self.update_audio(cam.pos, dt);
+        let rect = root.max_rect(); let ppp = ctx.pixels_per_point(); let size = [(rect.width() * ppp).max(2.0) as u32, (rect.height() * ppp).max(2.0) as u32]; let scene = self.scene(cam, dt, size);
+        root.painter().add(egui_wgpu::Callback::new_paint_callback(rect, SceneCallback { input: Mutex::new(Some(scene)), stats: self.stats.clone() }));
+        self.pages(root, rect, &cam, dt); self.take_picture(&ctx); ctx.request_repaint(); self.test_picture(&ctx);
         // a new version is looked for every few hours while the game is open, and put in when it is closed
         if self.settings.auto_update && self.time > self.next_check { self.next_check = self.time + 3.0 * 3600.0; self.updater.check(); }
-        if ctx.input(|i| i.viewport().close_requested()) {
-            self.settings.save();
-            if self.settings.auto_update { self.updater.install(false); }
-        }
-        if self.quit { self.settings.save(); ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+        if ctx.input(|i| i.viewport().close_requested()) { self.leave(); if self.settings.auto_update { self.updater.install(false); } }
+        if self.quit { self.leave(); ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
     }
 }
-
 impl App {
-    /// the runway nearest the plane, within a few km: name, distance, bearing
-    fn nearest_runway(&self) -> Option<(String, f64, f64)> {
-        let (la, lo) = (self.plane.d.lat, self.plane.d.lon);
-        let mut best: Option<(String, f64, f64)> = None;
-        for rw in self.airports.runways_near(la, lo, 12_000.0) {
-            for (id, lat, lon) in [(&rw.id1, rw.lat1, rw.lon1), (&rw.id2, rw.lat2, rw.lon2)] {
-                let d = dist(la, lo, lat, lon);
-                if best.as_ref().map(|b| d < b.1).unwrap_or(true) { best = Some((format!("RWY {id}"), d, bearing(la, lo, lat, lon))); }
-            }
-        }
-        best
+    fn leave(&mut self) { if !self.args.selftest && self.args.shot.is_none() { let m = self.plan.mode.id(); self.career.close_flight(m); self.career.save_if_needed(); self.settings.save(); } }
+    fn test_picture(&mut self, ctx: &egui::Context) {
+        let Some(path) = self.args.shot.clone() else { return }; let ready = self.loading.is_none() && ({ let t = self.terrain.lock().unwrap(); t.pending() == 0 && self.scenery.waiting == 0 } || !self.args.wait_tiles); let after = self.args.after.max(3);
+        if let Some(s) = self.args.screen.clone() && self.frames + if s == "down" { 60 } else { 12 } >= after && self.loading.is_none() && self.screen == Screen::Fly { self.args.screen = None; match s.as_str() { "pause" => self.act(crate::input::Action::Pause), "map" => self.act(crate::input::Action::Map), "photo" => self.open_photo(), "replay" => self.open_replay(), "card" => { self.card = Some(Game::landing_card(&crate::career::Grade::on_runway(92.0, 1.6, 410.0, 0.8, 60.0, ("LSZH".into(), "CH".into())), Some(81))); self.screen = Screen::Card; self.want_focus = true; } "down" => self.plane.crash("You hit the ground at 210 kt"), _ => {} } }
+        if !self.shot_done && self.frames >= after && (ready || self.frames > after + 2400) && self.frames % 5 == 0 { let done = self.shot_flag.clone(); eprintln!("frame {}: asking for the screenshot", self.frames); ctx.request_screenshot(move |img| { eprintln!("screenshot received {:?}", img.resolution()); save_png(std::path::Path::new(&path), &img); done.store(true, SeqCst); }); self.shot_done = true; }
+        if self.shot_flag.load(SeqCst) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
     }
+    pub fn corner_note(&self, p: &egui::Painter, rect: egui::Rect) { let (nsat, npend) = { let t = self.terrain.lock().unwrap(); (t.sat.len(), t.pending()) }; p.text(pos2(rect.right() - 10.0, rect.bottom() - 6.0), Align2::RIGHT_BOTTOM, format!("{:.0} fps   {}   tiles {}/{nsat}   loading {npend}", self.fps, self.gpu, self.last_leaves), ui::reg(10.0), Color32::from_white_alpha(110)); }
 }
 
-fn text_small(ui: &egui::Ui, rect: egui::Rect, s: &str) {
-    ui.painter().text(pos2(rect.right() - 10.0, rect.top() + 8.0), Align2::RIGHT_TOP, s, FontId::monospace(10.0), Color32::from_white_alpha(120));
-}
-
-fn save_png(path: &str, img: &egui::ColorImage) {
-    let (w, h) = (img.size()[0] as u32, img.size()[1] as u32);
-    let mut data = Vec::with_capacity((w * h * 4) as usize);
-    for c in img.pixels() { data.extend_from_slice(&c.to_array()); }
-    if let Ok(f) = std::fs::File::create(path) {
-        let mut e = png::Encoder::new(std::io::BufWriter::new(f), w, h);
-        e.set_color(png::ColorType::Rgba); e.set_depth(png::BitDepth::Eight);
-        if let Ok(mut wr) = e.write_header() { let _ = wr.write_image_data(&data); }
-    }
+fn save_png(path: &std::path::Path, img: &egui::ColorImage) -> bool {
+    let (w, h) = (img.resolution()[0] as u32, img.resolution()[1] as u32); let mut data = Vec::with_capacity((w * h * 3) as usize); for c in img.pixels() { let c = c.to_array(); data.extend_from_slice(&c[..3]); }
+    let Ok(f) = std::fs::File::create(path) else { return false }; let mut e = png::Encoder::new(std::io::BufWriter::new(f), w, h); e.set_color(png::ColorType::Rgb); e.set_depth(png::BitDepth::Eight); e.write_header().and_then(|mut w| w.write_image_data(&data)).is_ok()
 }

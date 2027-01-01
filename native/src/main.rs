@@ -1,21 +1,37 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-mod achievements;
 mod airports;
 mod app;
 mod audio;
 mod autopilot;
+mod career;
+mod cockpit;
+mod crew;
 mod diag;
+mod draw2d;
+mod flight;
+mod fx;
 mod geo;
 mod hud;
 mod input;
+mod life;
+mod map;
+mod menu;
 mod model;
+mod modes;
 mod physics;
+mod osm;
 mod planes;
 mod render;
+mod scenery;
 mod settings;
+mod skins;
 mod steam;
 mod terrain;
+mod texgen;
+mod things;
+mod ui;
 mod update;
+mod weather;
 
 use eframe::egui_wgpu::{self, WgpuSetup};
 use eframe::egui_wgpu::wgpu;
@@ -30,6 +46,10 @@ Usage: flying-simulator [options]
   --plane 0-3           0 trainer, 1 aerobatic, 2 business jet, 3 airliner
   --hour H              time of day, 0-24
   --start runway|air|final
+  --mode free|landing|rings|race
+  --mission NAME        fly a mission, for example bay-tour, or daily
+  --weather clear|few|scattered|overcast|rain|storm|snow|dust|fog|live
+  --dest ICAO           where to go (press N in the air and the autopilot flies there)
   --version, --help
 
 Settings: ~/.config/FlyingSimulator/settings.json
@@ -60,6 +80,15 @@ fn parse_args() -> app::Args {
             "--version" | "-V" => { println!("flying-simulator {}", update::VERSION); std::process::exit(0); }
             "--help" | "-h" => { println!("{}", HELP); std::process::exit(0); }
             "--script" => { a.script = next(i); i += 1; }
+            "--weather" => { a.weather = next(i); i += 1; }
+            "--mode" => { a.mode = next(i); i += 1; }
+            "--mission" => { a.mission = next(i); i += 1; }
+            "--page" => { a.page = next(i); i += 1; }
+            "--dest" => { a.dest = next(i); i += 1; }
+            "--screen" => { a.screen = next(i); i += 1; }
+            "--livery" => { a.livery = next(i).and_then(|s| s.parse().ok()); i += 1; }
+            "--warp" => { a.warp = next(i).and_then(|s| s.parse().ok()); i += 1; }
+            "--hud" => { a.hud = next(i).and_then(|s| s.parse().ok()); i += 1; }
             _ => {}
         }
         i += 1;

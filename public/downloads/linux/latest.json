@@ -1,7 +1,7 @@
 {
- "version": "0.2.1",
- "file": "flying-simulator_0.2.1_amd64.deb",
- "sha256": "72807eb08194a476d98c2edc2abf31312d939a797c361b9cf3f5baf4dd98eec8",
- "size": 4838540,
- "notes": "Debian, Ubuntu and similar (64-bit PC): sudo apt install ./flying-simulator_0.2.1_amd64.deb"
+ "version": "0.3.0",
+ "file": "flying-simulator_0.3.0_amd64.deb",
+ "sha256": "17e74b7f2bbf1a934b8a40e1891064646bf3b364c65fa2b37ecabb79e2843f42",
+ "size": 5277084,
+ "notes": "Debian, Ubuntu and similar (64-bit PC): sudo apt install ./flying-simulator_0.3.0_amd64.deb"
 }

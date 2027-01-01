@@ -13,11 +13,14 @@
     <p>Four aircraft that feel different: a forgiving light trainer, a quick aerobatic plane, a business jet and a big airliner. Each has its own engine, stall, gear and flaps, and its own limits.</p>
     <ul>
       <li>Real runways: start on the runway, in the air, or straight on final approach</li>
-      <li>Pick the time of day and the wind</li>
+      <li>A pilot career with 26 missions, ranks, a daily challenge and a logbook</li>
+      <li>Roads, buildings and forests from the real map</li>
+      <li>Pick the time of day, the wind and the weather, or fly in the real weather of today</li>
       <li>Cockpit, chase, orbit and tower views, a head-up display and an autopilot</li>
-      <li>Free flight and a landing challenge that scores your touchdown</li>
-      <li>Nine achievements to earn</li>
-      <li>Keyboard or game controller, including menus you can use with only a controller</li>
+      <li>Free flight, rings, races and a landing challenge that scores your touchdown</li>
+      <li>A map, a replay and a photo mode</li>
+      <li>30 achievements to earn</li>
+      <li>Keyboard, mouse or game controller, including menus you can use with only a controller</li>
     </ul>
     <p>There are no sound files: the engines, wind, tyres, warnings and the rest are made by the program while you fly, so they follow exactly what the plane is doing.</p>
     <p>This is a game, not a trainer. Please do not use it to learn to fly, or to fly, a real aircraft.</p>
@@ -25,23 +28,23 @@
   <launchable type="desktop-id">flying-simulator.desktop</launchable>
   <screenshots>
     <screenshot type="default">
-      <caption>Final approach to Geneva</caption>
+      <caption>The Kestrel X over Innsbruck</caption>
       <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-1.png</image>
     </screenshot>
     <screenshot>
-      <caption>Climbing out of Zurich</caption>
+      <caption>The island race at Sint Maarten is about to start</caption>
       <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-2.png</image>
     </screenshot>
     <screenshot>
-      <caption>A business jet over a bay</caption>
+      <caption>Sunset approach to Geneva from the cockpit</caption>
       <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-3.png</image>
     </screenshot>
     <screenshot>
-      <caption>Aerobatics in the Alps</caption>
+      <caption>Above a sea of fog</caption>
       <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-4.png</image>
     </screenshot>
     <screenshot>
-      <caption>Approaching Innsbruck between the mountains</caption>
+      <caption>The missions of the pilot career</caption>
       <image type="source" width="1280" height="720">https://flying-simulator.onrender.com/store/screenshot-5.png</image>
     </screenshot>
   </screenshots>
@@ -73,6 +76,11 @@
     <color type="primary" scheme_preference="dark">#16355c</color>
   </branding>
   <releases>
+    <release version="0.3.0" date="2027-01-01">
+      <description>
+        <p>The big one: a pilot career with 26 missions, ranks and 30 achievements, rings and races, roads, buildings and forests, textures everywhere, nine kinds of weather, a cockpit with working instruments, a map, a photo mode, a replay, and new menus. Fixes a stop at the start with Medium graphics and hidden runways at very wide airports.</p>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-27">
       <description>
         <p>First Debian package, with a menu entry, icons and a man page. New options --version and --help.</p>

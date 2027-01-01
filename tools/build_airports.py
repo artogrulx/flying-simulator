@@ -51,7 +51,7 @@ def main(airports_csv, runways_csv):
             if abs(dlon) > 18_000_000:  # crosses the date line: skip, never happens in practice
                 continue
             length_m = ((dlat * 1.11) ** 2 + (dlon * 1.11 * max(0.05, abs(__import__("math").cos(la1 * 0.01745)))) ** 2) ** 0.5
-            if length_m < 500:
+            if length_m < 500 or length_m > 7000 or abs(la1) > 85:  # a typo in the list, or beyond the map tiles (the poles)
                 continue
             surface = "W" if WATER.search(row["surface"]) else "P" if PAVED.search(row["surface"]) else "G"
             if surface == "W":

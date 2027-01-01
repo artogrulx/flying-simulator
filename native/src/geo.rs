@@ -19,7 +19,8 @@ pub fn smooth(a: f64, b: f64, x: f64) -> f64 { let t = clamp((x - a) / (b - a), 
 pub fn wrap360(d: f64) -> f64 { ((d % 360.0) + 360.0) % 360.0 }
 pub fn wrap180(d: f64) -> f64 { let d = wrap360(d); if d > 180.0 { d - 360.0 } else { d } }
 
-fn hash2(x: i32, y: i32) -> f64 {
+/// the web version's hash of two whole numbers, 0..1 (the daily challenge depends on it being the same)
+pub fn hash2(x: i32, y: i32) -> f64 {
     let mut h = (x.wrapping_mul(374761393)) ^ (y.wrapping_mul(668265263));
     h = (h ^ ((h as u32) >> 13) as i32).wrapping_mul(1274126177);
     (((h ^ ((h as u32) >> 16) as i32) as u32) as f64) / 4294967296.0

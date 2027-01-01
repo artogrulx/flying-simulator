@@ -110,7 +110,7 @@ const WEATHER = {
   storm: { cover: 0.7, vis: 5e3, layer: true, base: 600, thick: 2500, rain: 2, turb: 1.1, gray: 0.85 },
   snow: { cover: 0.4, vis: 4.5e3, layer: true, base: 750, thick: 900, rain: 0, snow: 1, turb: 0.25, gray: 0.72 },
   dust: { cover: 0, vis: 2.6e3, layer: false, base: 1800, thick: 400, rain: 0, turb: 0.6, gray: 0.35, tint: [0.62, 0.40, 0.19] },
-  fog: { cover: 0, vis: 1.4e3, layer: false, base: 1500, thick: 300, rain: 0, turb: 0.02, gray: 0.45, fogTop: 350 },
+  fog: { cover: 0, vis: 1.4e3, layer: false, base: 1500, thick: 300, rain: 0, turb: 0.02, gray: 0.45, fogTop: 520 },
 };
 const WINDS = { calm: [0, 0], light: [4, 0.1], moderate: [9, 0.25], strong: [15, 0.45], gusty: [14, 1] };
 
@@ -370,7 +370,7 @@ function windAt(alt, agl, t, out = windTmp) {
   const from = Env.windDir * DEG;
   out.set(-Math.sin(from) * k, 0, Math.cos(from) * k); // blows from windDir toward the opposite side
   const g = Env.gust * Env.windSpeed * (Math.sin(t * 0.7) * 0.5 + Math.sin(t * 1.9 + 1) * 0.3 + Math.sin(t * 0.23 + 2) * 0.4);
-  out.x *= 1 + g / Math.max(1, Env.windSpeed) * 0.5; out.z *= 1 + g / Math.max(1, Env.windSpeed) * 0.5;
+  out.x *= 1 + g / Math.max(1, Env.windSpeed) * 0.32; out.z *= 1 + g / Math.max(1, Env.windSpeed) * 0.32;
   const tu = Env.turb * (agl < 600 ? 1 : 0.5) * (Env.whiteout > 0.3 ? 2 : 1) * 1.6;
   if (tu > 0) {
     out.x += (vnoise(t * 1.3, 3.1) - 0.5) * 2 * tu;

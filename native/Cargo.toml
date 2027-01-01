@@ -1,6 +1,6 @@
 [package]
 name = "flysim"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 
 [dependencies]
@@ -9,6 +9,7 @@ eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "de
 egui = "0.38.1"
 gilrs = "0.11.2"
 glam = "0.34.4"
+skrifa = { version = "0.49", default-features = false, features = ["std"] }
 png = "0.18.1"
 pollster = "1.0.3"
 serde = { version = "1.0.230", features = ["derive"] }
@@ -30,6 +31,15 @@ panic = "abort"
 
 [profile.dev]
 opt-level = 1
+
+# for trying things out: nearly as fast as release, much quicker to build
+[profile.quick]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+incremental = true
+strip = false
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }

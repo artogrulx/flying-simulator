@@ -25,6 +25,7 @@ const Airports = (() => {
     }
     if (!ap.runways.length) continue;
     ap.elev = ap.runways[0].elev;
+    ap.reach = Math.max(...ap.runways.map(r => Geo.dist(ap.lat, ap.lon, r.clat, r.clon) + r.len / 2));
     list.push(ap); byIdent.set(ap.ident, ap);
     const key = Math.floor(ap.lat) + ',' + Math.floor(ap.lon);
     if (!cells.has(key)) cells.set(key, []);
@@ -50,7 +51,8 @@ const Airports = (() => {
       }
     return out;
   }
-  function runwaysNear(lat, lon, radius) { const r = []; for (const ap of near(lat, lon, radius)) r.push(...ap.runways); return r; }
+  // the runways of every airport that has one within `radius`: at wide airports they end far from the airport's own point
+  function runwaysNear(lat, lon, radius) { const r = []; for (const ap of near(lat, lon, radius + 9000)) if (Geo.dist(lat, lon, ap.lat, ap.lon) < radius + ap.reach) r.push(...ap.runways); return r; }
   function nearest(lat, lon, maxDist = 3e6) {
     let best = null, bd = maxDist;
     for (let r = 50000; r <= maxDist * 2; r *= 2) {

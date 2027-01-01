@@ -102,7 +102,7 @@ def layout():
     shutil.rmtree(content, ignore_errors=True)
     dst = os.path.join(content, "linux")
     shutil.copytree(os.path.join(pre, "linux"), dst)
-    shutil.copy(os.path.join(ITCH, "credits.txt"), os.path.join(dst, "Credits.txt"))
+    open(os.path.join(dst, "Credits.txt"), "w", encoding="utf-8").write(open(os.path.join(ITCH, "credits.txt"), encoding="utf-8").read() + "\n\n" + open(os.path.join(os.path.dirname(ITCH), "native", "assets", "fonts", "OFL.txt"), encoding="utf-8").read())
     shutil.copy(os.path.join(ITCH, "README-linux.txt"), os.path.join(dst, "README.txt"))
     open(os.path.join(dst, ".itch.toml"), "w", newline="\n").write(itch_toml("FlyingSimulator"))
     os.chmod(os.path.join(dst, "FlyingSimulator"), 0o755)
@@ -156,7 +156,7 @@ def handover(v):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     import make_itch_helper  # the page with a Copy button for every field (made from itch/PAGE.md)
     make_itch_helper.main()
-    keep = ["itch/PAGE.md", "itch/credits.txt", "itch/README-linux.txt", "tools/package_itch.py", "tools/make_itch_helper.py", "itch/output/itch-page-helper.html",
+    keep = ["itch/PAGE.md", "itch/credits.txt", "native/assets/fonts/OFL.txt", "itch/README-linux.txt", "tools/package_itch.py", "tools/make_itch_helper.py", "itch/output/itch-page-helper.html",
             "itch/output/" + WEB_ZIP]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in keep:

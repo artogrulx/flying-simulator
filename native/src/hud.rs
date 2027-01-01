@@ -1,154 +1,143 @@
-//! Flight display drawn with egui on top of the 3D view.
+//! The flight display on top of the picture: heading, speed and height tapes, the round map, engine and flaps, the landing
+//! needles, the way to the next ring, sight or airport, the checklist, the radio and warnings. In the cockpit it also
+//! draws the instruments on the panel.
+use crate::app::{App, Cam, Screen};
+use crate::career::Kind;
+use crate::cockpit::{self, Extra, Proj};
+use crate::crew::checklist;
 use crate::geo::*;
-use crate::physics::Aircraft;
-use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke};
+use crate::map::View;
+use crate::modes::{clock, far, is_jet, nth, Mode};
+use crate::planes::Engine;
+use crate::ui::{self, *};
+use eframe::egui::{self, pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Ui};
+use glam::DVec3;
 
-const GREEN: Color32 = Color32::from_rgb(120, 255, 150);
-const AMBER: Color32 = Color32::from_rgb(255, 190, 60);
-const RED: Color32 = Color32::from_rgb(255, 80, 70);
-const WHITE: Color32 = Color32::from_rgb(235, 240, 245);
+/// in line with a runway: dots to the right and up that the needles show, the name, the distance to the threshold
+pub struct Ils { pub right: f64, pub up: f64, pub name: String, pub far: f64 }
+struct Goal { at: DVec3, text: String, away: f64, col: Color32, lat: f64, lon: f64 }
 
-pub struct HudInfo<'a> {
-    pub p: &'a Aircraft, pub ap_on: bool, pub ap_hdg: f64, pub ap_alt: f64, pub ap_spd: f64, pub cockpit: bool,
-    pub cam: (glam::DVec3, glam::DVec3, f64), pub time: f64, pub nearest: Option<(String, f64, f64)>, pub rwy: Option<(String, f64, f64)>, // name, distance m, bearing
-}
+fn tri(p: &Painter, a: Pos2, b: Pos2, c: Pos2, col: Color32) { p.add(Shape::convex_polygon(vec![a, b, c], col, Stroke::NONE)); }
+fn pill(p: &Painter, c: Pos2, s: &str, f: egui::FontId, col: Color32, k: f32) -> Rect { let g = p.layout_no_wrap(s.to_string(), f, fade(col, k)); let r = Rect::from_center_size(c, g.size() + vec2(24.0, 11.0)); ui::panel(p, r, r.height() / 2.0, k); p.galley(r.center() - g.size() / 2.0, g, col); r }
 
-fn text(p: &egui::Painter, pos: Pos2, a: Align2, s: impl ToString, size: f32, c: Color32) {
-    p.text(pos + vec2(1.0, 1.0), a, s.to_string(), FontId::monospace(size), Color32::from_black_alpha(160));
-    p.text(pos, a, s.to_string(), FontId::monospace(size), c);
-}
-
-pub fn draw(ui: &egui::Ui, r: Rect, h: &HudInfo) {
-    let p = ui.painter_at(r);
-    let a = h.p;
-    let d = &a.d;
-    let c = r.center();
-    let s = (r.height() / 720.0).clamp(0.7, 2.0);
-    // --- pitch ladder and horizon, drawn the way the camera really sees them (works in every view)
-    let (cf, cu, fov) = h.cam;
-    let cr = cf.cross(cu).normalize();
-    let cam_pitch = cf.y.clamp(-1.0, 1.0).asin() * RAD;
-    let cam_bank = (-cr.y).atan2(cu.y);
-    let focal = (r.height() as f64 / 2.0) / (fov / 2.0).tan();
-    let deg_px = (focal * DEG) as f32;
-    let bank = cam_bank;
-    let rot = |v: egui::Vec2| -> egui::Vec2 { let (sn, cs) = (bank.sin() as f32, bank.cos() as f32); vec2(v.x * cs + v.y * sn, -v.x * sn + v.y * cs) };
-    let horizon = c + rot(vec2(0.0, (cam_pitch as f32) * deg_px));
-    let project = |dir: glam::DVec3| -> Option<Pos2> {
-        let z = dir.dot(cf);
-        if z < 0.05 { return None; }
-        Some(c + vec2((dir.dot(cr) / z * focal) as f32, (-dir.dot(cu) / z * focal) as f32))
-    };
-    let line = |off: f32, half: f32, col: Color32, w: f32| {
-        let m = horizon + rot(vec2(0.0, -off * deg_px));
-        p.line_segment([m + rot(vec2(-half, 0.0)), m + rot(vec2(half, 0.0))], Stroke::new(w, col));
-    };
-    line(0.0, r.width() * 0.3, Color32::from_rgba_unmultiplied(235, 240, 245, 150), 1.5 * s);
-    for k in (-6..=6).filter(|k| *k != 0) {
-        let deg = k as f32 * 5.0;
-        let half = if k % 2 == 0 { 60.0 * s } else { 32.0 * s };
-        let m = horizon + rot(vec2(0.0, -deg * deg_px));
-        if (m - c).length() > r.height() * 0.42 { continue; }
-        let col = if deg > 0.0 { Color32::from_rgba_unmultiplied(120, 255, 150, 170) } else { Color32::from_rgba_unmultiplied(255, 200, 120, 170) };
-        line(deg, half, col, 1.2 * s);
-        if k % 2 == 0 { text(&p, m + rot(vec2(half + 14.0 * s, 0.0)), Align2::CENTER_CENTER, format!("{}", deg.abs() as i32), 11.0 * s, col); }
+impl App {
+    /// the landing needles for the runway ahead
+    pub fn ils(&self) -> Option<Ils> {
+        let d = &self.plane.d; if self.plane.on_ground || d.agl > 1500.0 { return None; } let far_ = if is_jet(&self.plane.def) { 24_000.0 } else { 14_000.0 }; let mut best: Option<(f64, Ils)> = None;
+        for i in self.airports.near(d.lat, d.lon, far_) { let a = &self.airports.list[i]; for r in &a.runways { let (al, cr) = r.local(d.lat, d.lon); for (s, id) in [(1.0, &r.id1), (-1.0, &r.id2)] {
+            let hdg = wrap360(r.hdg1 + if s > 0.0 { 0.0 } else { 180.0 }); if wrap180(d.track - hdg).abs() > 50.0 { continue; } let out = -(al * s + r.len / 2.0); if out < -100.0 || out > far_ { continue; }
+            let loc = (cr * s).atan2(out + r.len) * RAD; if loc.abs() > 12.0 { continue; } let gs = (d.alt - r.elev_at(-s * (r.len / 2.0 - 300.0)) - 2.0).atan2((out + 300.0).max(60.0)) * RAD; let w = out + cr.abs() * 4.0; if best.as_ref().is_none_or(|b| w < b.0) { best = Some((w, Ils { right: -loc / 1.25, up: -(gs - 3.0) / 0.35, name: format!("{} {id}", a.ident), far: out })); }
+        } } }
+        best.map(|b| b.1)
     }
-    // where the nose points
-    let w = 22.0 * s;
-    let q = a.quat;
-    let nose = project(q * glam::DVec3::new(0.0, 0.0, -1.0)).unwrap_or(c);
-    let wing = (q * glam::DVec3::X).y as f32; // keeps the wings level with the plane's own bank
-    let _ = wing;
-    let pb = d.bank * DEG - cam_bank;
-    let prot = |v: egui::Vec2| -> egui::Vec2 { let (sn, cs) = (pb.sin() as f32, pb.cos() as f32); vec2(v.x * cs + v.y * sn, -v.x * sn + v.y * cs) };
-    let nm = |x: f32, y: f32| nose + prot(vec2(x, y));
-    p.add(Shape::line(vec![nm(-w * 1.8, 0.0), nm(-w * 0.7, 0.0), nm(-w * 0.35, w * 0.35), nm(0.0, 0.0), nm(w * 0.35, w * 0.35), nm(w * 0.7, 0.0), nm(w * 1.8, 0.0)], Stroke::new(2.0 * s, GREEN)));
-    // where the plane is really going
-    if d.tas > 15.0 {
-        let vel = a.vel.normalize_or_zero();
-        if let Some(fp) = project(vel) {
-            p.circle_stroke(fp, 7.0 * s, Stroke::new(2.0 * s, WHITE));
-            p.line_segment([fp + vec2(-16.0 * s, 0.0), fp + vec2(-7.0 * s, 0.0)], Stroke::new(2.0 * s, WHITE));
-            p.line_segment([fp + vec2(7.0 * s, 0.0), fp + vec2(16.0 * s, 0.0)], Stroke::new(2.0 * s, WHITE));
-            p.line_segment([fp + vec2(0.0, -7.0 * s), fp + vec2(0.0, -14.0 * s)], Stroke::new(2.0 * s, WHITE));
+    /// what the big marker points at
+    fn goal(&self) -> Option<Goal> {
+        let d = &self.plane.d; let mk = |lat: f64, lon: f64, alt: f64, text: String, col: Color32| { let at = self.frame.from_geo(lat, lon, alt); Goal { at, text, away: (at - self.plane.pos).length(), col, lat, lon } };
+        if let Some(c) = &self.game.course { let r = c.rings.get(c.next)?; return Some(mk(r.lat, r.lon, r.alt, String::new(), if c.race { Color32::from_rgb(90, 226, 255) } else { AMBER })); }
+        if let Some(g) = self.game.goals.iter().find(|g| !g.done) { return Some(mk(g.lat, g.lon, g.alt, g.name.clone(), if self.game.kind() == Some(Kind::Drop) { GREEN } else { AMBER })); }
+        let (n, la, lo, h, _) = self.target()?; if dist(d.lat, d.lon, la, lo) < 1800.0 { return None; } Some(mk(la, lo, h + 30.0, n, PINK))
+    }
+
+    pub fn hud(&mut self, ui: &mut Ui, r: Rect, cam: &Cam, k: f32) {
+        let p = ui.painter_at(r); let s = (r.height() / 720.0).clamp(0.72, 1.9); let inside = self.view == 1; let pr = Proj::new(r, cam.fwd, cam.up, cam.fov); let ils = self.ils(); let goal = self.goal(); let level = self.settings.hud;
+        let (dx, dy) = { let d = &self.plane.d; (d.lat, d.lon) }; let m = |la: f64, lo: f64| { let (b, l) = (bearing(dx, dy, la, lo) * DEG, dist(dx, dy, la, lo)); (b.sin() * l, -b.cos() * l) };
+        if inside { // the instruments on the panel
+            let range = if is_jet(&self.plane.def) { 60_000.0 } else { 25_000.0 }; let near: Vec<(f64, f64, &str, f64, f64)> = self.airports.near(dx, dy, range * 1.3).into_iter().take(40).map(|i| { let a = &self.airports.list[i]; let q = m(a.lat, a.lon); let w = a.runways.iter().max_by(|x, y| x.len.total_cmp(&y.len)).unwrap(); (q.0, q.1, a.ident.as_str(), w.hdg1, w.len) }).collect();
+            let way = if let Some(c) = &self.game.course { c.rings.iter().filter(|r| !r.passed).take(6).map(|r| m(r.lat, r.lon)).collect() } else { goal.iter().map(|g| m(g.lat, g.lon)).collect() };
+            let x = Extra { ap: self.ap.on.then_some((self.ap.hdg, self.ap.alt, self.ap.speed, self.nav.is_some())), dark: smooth(3.0, -7.0, self.sky_el) as f32, time: self.plan.hour * 3600.0 + self.game.t, near, way, ils: ils.as_ref().map(|i| (i.right.clamp(-2.5, 2.5), i.up.clamp(-2.5, 2.5))), burn: self.game.burn, range }; cockpit::draw(&p, Proj::new(r, cam.fwd, cam.up, cam.fov), self.plane.quat, &self.plane, &x);
         }
+        if level >= 2 { self.countdown(&p, r, s); return; }
+        if self.loading.is_none() && let Some(g) = &goal { marker(&p, r, &pr, g, cam.pos, s, k); }
+        if level == 0 { if !inside { self.attitude(&p, &pr, s, k); self.tapes(&p, r, s, k); } self.heading(&p, r, s, k, goal.as_ref()); if inside { self.state(&p, r, s, k); } else { self.machine(&p, r, s, k); } self.corner(&p, r, s, k); } else if !inside { self.small(&p, r, s, k); }
+        if let Some(i) = &ils && (level == 0 || self.plan.mode == Mode::Landing) { needles(&p, r, s, k, i, inside); }
+        let mut foot = r.bottom() - 14.0 * s; if level == 0 && self.settings.minimap { let rad = 78.0 * s; let c = pos2(r.left() + rad + 16.0 * s, r.bottom() - rad - 16.0 * s); let d = self.plane.d; let v = View { lat: d.lat, lon: d.lon, zoom: if is_jet(&self.plane.def) { 10.2 } else { 11.8 } - (d.agl / 4000.0).min(1.6) + (s as f64).log2(), turn: d.hdg }; let o = self.overlay(false); self.with_map(|m, t, ap| m.round(&p, c, rad, v, t, ap, &o, k)); self.way(&p, pos2(c.x + rad + 14.0 * s, r.bottom() - 18.0 * s), s, k); } else if level == 0 { self.way(&p, pos2(r.left() + 20.0 * s, r.bottom() - 18.0 * s), s, k); }
+        self.task(&p, r, s, k); if level == 0 && self.settings.checklist && self.loading.is_none() && k > 0.9 { self.checks(&p, r, s); }
+        if let Some((who, text, until)) = &self.radio.line && *until > 0.0 && k > 0.9 { let w = (r.width() * 0.46).min(620.0 * s); let mut j = egui::text::LayoutJob::default(); j.wrap.max_width = w; j.append(who, 0.0, egui::TextFormat::simple(bold(13.0 * s), GREEN)); j.append(&format!("  {text}"), 0.0, egui::TextFormat::simple(reg(13.0 * s), TEXT)); let g = p.layout_job(j); foot -= if inside { 0.0 } else { 6.0 * s }; let b = Rect::from_center_size(pos2(r.center().x, foot - g.size().y / 2.0 - 8.0 * s), g.size() + vec2(28.0, 15.0) * s); ui::panel(&p, b, 9.0 * s, 1.0); p.galley(b.center() - g.size() / 2.0, g, TEXT); }
+        if k > 0.9 { self.warnings(&p, r, s); } self.countdown(&p, r, s); if std::env::var_os("FLYSIM_DEBUG").is_some() { self.corner_note(&p, r); }
     }
-    // --- speed (left) and altitude (right)
-    let ias = d.ias * KT;
-    let box_w = 92.0 * s;
-    let sx = r.left() + r.width() * 0.2;
-    let ay = c.y;
-    let warn = a.stall_warn;
-    p.rect_filled(Rect::from_center_size(pos2(sx, ay), vec2(box_w, 36.0 * s)), 6.0, Color32::from_black_alpha(130));
-    text(&p, pos2(sx, ay), Align2::CENTER_CENTER, format!("{:.0}", ias), 26.0 * s, if warn { RED } else { GREEN });
-    text(&p, pos2(sx, ay - 30.0 * s), Align2::CENTER_CENTER, "IAS kt", 11.0 * s, WHITE);
-    text(&p, pos2(sx, ay + 34.0 * s), Align2::CENTER_CENTER, format!("GS {:.0}   M {:.2}", d.gs * KT, d.mach), 12.0 * s, WHITE);
-    if h.ap_on { text(&p, pos2(sx, ay + 50.0 * s), Align2::CENTER_CENTER, format!("SEL {:.0}", h.ap_spd * KT), 12.0 * s, Color32::from_rgb(255, 120, 255)); }
-    // speed marks
-    let df = &a.def;
-    for (v, name, col) in [(df.vs0, "Vs0", AMBER), (df.vfe, "Vfe", AMBER), (df.vne, "Vne", RED)] {
-        let dy = ((ias - v) as f32 * 2.0 * s).clamp(-130.0 * s, 130.0 * s);
-        if dy.abs() < 128.0 * s { p.line_segment([pos2(sx + box_w / 2.0, ay + dy), pos2(sx + box_w / 2.0 + 12.0 * s, ay + dy)], Stroke::new(2.0, col)); text(&p, pos2(sx + box_w / 2.0 + 16.0 * s, ay + dy), Align2::LEFT_CENTER, name, 10.0 * s, col); }
+
+    fn countdown(&self, p: &Painter, r: Rect, s: f32) { if self.loading.is_some() || self.screen != Screen::Fly { return; } if let Some(c) = &self.game.course { let t = if c.count > 0.0 { format!("{:.0}", c.count.ceil()) } else if c.time < 0.9 && c.next == 0 { "GO!".into() } else { return }; hud(p, r.center() - vec2(0.0, r.height() * 0.13), Align2::CENTER_CENTER, t, heavy(104.0 * s), AMBER); } }
+
+    /// horizon, pitch lines and where the plane is really going, as the camera sees them
+    fn attitude(&self, p: &Painter, pr: &Proj, s: f32, k: f32) {
+        if self.view != 0 { return; } let a = &self.plane; let d = &a.d; let (c, white) = (pr.c, fade(Color32::from_white_alpha(150), k)); let yaw = pr.d.x.atan2(-pr.d.z); let dir = |az: f64, el: f64| { let (e, z) = (el * DEG, yaw + az * DEG); pr.at(DVec3::new(z.sin() * e.cos(), e.sin(), -z.cos() * e.cos())) };
+        for deg in (-30i32..=30).step_by(5) { let (i, o) = if deg == 0 { (13.0, 24.0) } else if deg % 10 == 0 { (13.5, 17.5) } else { (13.5, 15.5) }; for side in [-1.0, 1.0] { if let (Some(x), Some(y)) = (dir(side * i, deg as f64), dir(side * o, deg as f64)) { if (x.y - c.y).abs() > 200.0 * s { continue; } p.line_segment([x, y], Stroke::new(if deg == 0 { 1.8 } else { 1.2 } * s, if deg == 0 { white } else { fade(white, 0.7) })); if deg != 0 && deg % 10 == 0 { hud(p, y + (y - x).normalized() * 11.0 * s, Align2::CENTER_CENTER, deg.abs(), reg(10.0 * s), white); } } } }
+        if d.tas > 15.0 && let Some(f) = pr.at(a.vel.normalize_or_zero()) { let w = Stroke::new(1.8 * s, fade(GREEN, k)); p.circle_stroke(f, 6.5 * s, w); for (x, y, l) in [(1.0, 0.0, 9.0), (-1.0, 0.0, 9.0), (0.0, -1.0, 6.0)] { let v = vec2(x, y); p.line_segment([f + v * 6.5 * s, f + v * (6.5 + l) * s], w); } }
     }
-    let ax = r.right() - r.width() * 0.2;
-    let alt_ft = d.alt * FT;
-    p.rect_filled(Rect::from_center_size(pos2(ax, ay), vec2(box_w + 10.0 * s, 36.0 * s)), 6.0, Color32::from_black_alpha(130));
-    text(&p, pos2(ax, ay), Align2::CENTER_CENTER, format!("{:.0}", alt_ft), 26.0 * s, GREEN);
-    text(&p, pos2(ax, ay - 30.0 * s), Align2::CENTER_CENTER, "ALT ft", 11.0 * s, WHITE);
-    let vs = d.vs * FPM;
-    text(&p, pos2(ax, ay + 34.0 * s), Align2::CENTER_CENTER, format!("VS {:+.0} fpm", vs), 13.0 * s, if vs < -1500.0 && d.agl < 300.0 { RED } else { WHITE });
-    if d.agl < 800.0 { text(&p, pos2(ax, ay + 52.0 * s), Align2::CENTER_CENTER, format!("AGL {:.0} ft", d.agl * FT), 13.0 * s, AMBER); }
-    if h.ap_on { text(&p, pos2(ax, ay + 68.0 * s), Align2::CENTER_CENTER, format!("SEL {:.0}", h.ap_alt * FT), 12.0 * s, Color32::from_rgb(255, 120, 255)); }
-    // --- heading
-    let hx = c.x;
-    let hy = r.top() + 38.0 * s;
-    p.rect_filled(Rect::from_center_size(pos2(hx, hy), vec2(300.0 * s, 28.0 * s)), 6.0, Color32::from_black_alpha(120));
-    for k in -6..=6 {
-        let base = (d.hdg / 5.0).round() * 5.0 + k as f64 * 5.0;
-        let off = ((base - d.hdg) * 5.0 * s as f64) as f32;
-        if off.abs() > 145.0 * s { continue; }
-        let hh = wrap360(base);
-        let big = (hh % 10.0).abs() < 0.1;
-        p.line_segment([pos2(hx + off, hy + 14.0 * s), pos2(hx + off, hy + (if big { 6.0 } else { 9.0 }) * s)], Stroke::new(1.0, WHITE));
-        if (hh % 30.0).abs() < 0.1 { let lab = match hh as i32 { 0 => "N".to_string(), 90 => "E".to_string(), 180 => "S".to_string(), 270 => "W".to_string(), v => format!("{}", v / 10) }; text(&p, pos2(hx + off, hy - 4.0 * s), Align2::CENTER_CENTER, lab, 12.0 * s, WHITE); }
+    /// speed on the left, height on the right, as moving tapes
+    fn tapes(&self, p: &Painter, r: Rect, s: f32, k: f32) {
+        let a = &self.plane; let d = &a.d; let df = &a.def; let c = r.center() + vec2(0.0, 6.0 * s); let off = (r.width() * 0.29).min(360.0 * s); let (w, h) = (66.0 * s, 250.0 * s); let ias = d.ias * KT; let alt = d.alt * FT; let quiet = fade(GLASS, 0.62 * k);
+        let tape = |x: f32, left: bool, v: f64, step: f64, big: i64, px: f32, lo: f64| { let b = Rect::from_center_size(pos2(x, c.y), vec2(w, h)); p.rect_filled(b, 9.0 * s, quiet); let q = p.with_clip_rect(b.shrink(1.0)); let n = (h as f64 / 2.0 / px as f64 / step).ceil() as i64 + 1; let m = (v / step).round() as i64; for i in m - n..=m + n { let t = i as f64 * step; if t < lo { continue; } let y = c.y - ((t - v) * px as f64) as f32; let e = if left { b.right() } else { b.left() }; let g = if left { -1.0 } else { 1.0 }; let major = i.rem_euclid(big) == 0; q.line_segment([pos2(e, y), pos2(e + g * if major { 10.0 } else { 6.0 } * s, y)], Stroke::new(1.2 * s, fade(DIM, k))); if major { q.text(pos2(e + g * 15.0 * s, y), if left { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER }, format!("{t:.0}"), reg(11.5 * s), fade(TEXT, k * 0.85)); } } b };
+        let px = if df.vne > 250.0 { 1.35 } else { 2.1 } * s; let b = tape(c.x - off, true, ias, if df.vne > 250.0 { 10.0 } else { 5.0 }, 4, px, 0.0); let q = p.with_clip_rect(b); let y = |v: f64| c.y - ((v - ias) * px as f64) as f32;
+        // white: flaps, green: normal, amber: careful, red: never
+        for (lo, hi, col, x0) in [(df.vs1, df.vno, GREEN, 0.0), (df.vno, df.vne, AMBER, 0.0), (df.vne, df.vne + 400.0, RED, 0.0), (df.vs0, df.vfe, TEXT, 4.5)] { q.rect_filled(Rect::from_min_max(pos2(b.right() + (-3.5 - x0) * s, y(hi)), pos2(b.right() - (x0 + 0.5) * s, y(lo))), 0.0, fade(col, k * 0.9)); }
+        let show = |b: Rect, left: bool, t: String, col: Color32| { let z = Rect::from_center_size(pos2(b.center().x, c.y), vec2(w + 6.0 * s, 31.0 * s)); p.rect(z, 6.0 * s, fade(Color32::from_rgb(6, 12, 22), k), Stroke::new(1.4 * s, fade(col, k)), StrokeKind::Inside); p.text(z.center(), Align2::CENTER_CENTER, t, bold(20.0 * s), fade(col, k)); let _ = left; };
+        show(b, true, format!("{ias:.0}"), if a.stall_warn || ias > df.vne { RED } else { TEXT }); hud(p, b.center_top() - vec2(0.0, 11.0 * s), Align2::CENTER_CENTER, "KNOTS", bold(10.0 * s), fade(TEXT, k)); hud(p, b.center_bottom() + vec2(0.0, 12.0 * s), Align2::CENTER_CENTER, if is_jet(df) { format!("M {:.2}   GS {:.0}", d.mach, d.gs * KT) } else { format!("GS {:.0}", d.gs * KT) }, bold(11.5 * s), fade(TEXT, k));
+        let px = 0.11 * s; let e = tape(c.x + off, false, alt, 100.0, 5, px, -2000.0); show(e, false, format!("{alt:.0}"), TEXT); hud(p, e.center_top() - vec2(0.0, 11.0 * s), Align2::CENTER_CENTER, "FEET", bold(10.0 * s), fade(TEXT, k)); let gy = c.y + ((d.agl * FT) * px as f64) as f32; if gy < e.bottom() { p.with_clip_rect(e).rect_filled(Rect::from_min_max(pos2(e.left(), gy), e.max), 0.0, fade(Color32::from_rgb(150, 96, 44), 0.55 * k)); } hud(p, e.center_bottom() + vec2(0.0, 12.0 * s), Align2::CENTER_CENTER, if a.on_ground { "on the ground".into() } else if d.agl < 760.0 { format!("{:.0} ft above ground", (d.agl + df.main[1]).max(0.0) * FT) } else { format!("{:.0} ft above ground", (d.agl * FT / 100.0).round() * 100.0) }, bold(11.5 * s), fade(if d.agl < 760.0 { AMBER } else { TEXT }, k));
+        // climbing and sinking, beside the height
+        let vs = d.vs * FPM; let vx = e.right() + 8.0 * s; let top = (vs / 2000.0).clamp(-1.0, 1.0) as f32 * h * 0.46; p.rect_filled(Rect::from_center_size(pos2(vx + 3.0 * s, c.y), vec2(6.0 * s, h * 0.92)), 3.0 * s, quiet); p.rect_filled(Rect::from_two_pos(pos2(vx, c.y), pos2(vx + 6.0 * s, c.y - top)), 2.0 * s, fade(if vs < -1500.0 && d.agl < 300.0 { RED } else { BLUE }, k)); hud(p, pos2(vx + 13.0 * s, c.y - top), Align2::LEFT_CENTER, format!("{:+.0}", (vs / 10.0).round() * 10.0 + 0.0), bold(11.5 * s), fade(TEXT, k));
+        if self.ap.on { let m = |b: Rect, left: bool, v: f64, now: f64, px: f32| { let y = (c.y - ((v - now) * px as f64) as f32).clamp(b.top() + 5.0, b.bottom() - 5.0); let x = if left { b.right() } else { b.left() }; let g = if left { 1.0 } else { -1.0 }; tri(p, pos2(x, y), pos2(x + g * 10.0 * s, y - 6.0 * s), pos2(x + g * 10.0 * s, y + 6.0 * s), fade(PINK, k)); }; let set = self.ap.speed * KT * (d.ias / d.tas.max(1.0)); m(b, true, set, ias, if df.vne > 250.0 { 1.35 } else { 2.1 } * s); m(e, false, self.ap.alt * FT, alt, px); hud(p, b.center_bottom() + vec2(0.0, 28.0 * s), Align2::CENTER_CENTER, format!("AP {set:.0} kt"), bold(11.5 * s), fade(PINK, k)); hud(p, e.center_bottom() + vec2(0.0, 28.0 * s), Align2::CENTER_CENTER, format!("AP {:.0} ft", (self.ap.alt * FT / 10.0).round() * 10.0), bold(11.5 * s), fade(PINK, k)); }
     }
-    p.add(Shape::convex_polygon(vec![pos2(hx, hy + 15.0 * s), pos2(hx - 5.0 * s, hy + 23.0 * s), pos2(hx + 5.0 * s, hy + 23.0 * s)], GREEN, Stroke::NONE));
-    text(&p, pos2(hx, hy + 38.0 * s), Align2::CENTER_CENTER, format!("{:03.0}°", d.hdg), 16.0 * s, GREEN);
-    if h.ap_on {
-        let off = (wrap180(h.ap_hdg - d.hdg) as f32 * 5.0 * s).clamp(-145.0 * s, 145.0 * s);
-        p.add(Shape::convex_polygon(vec![pos2(hx + off, hy + 14.0 * s), pos2(hx + off - 5.0 * s, hy + 4.0 * s), pos2(hx + off + 5.0 * s, hy + 4.0 * s)], Color32::from_rgb(255, 120, 255), Stroke::NONE));
+    fn small(&self, p: &Painter, r: Rect, s: f32, k: f32) { let d = &self.plane.d; let y = r.bottom() - 34.0 * s; for (x, v, u) in [(-150.0, format!("{:.0}", d.ias * KT), "knots"), (0.0, format!("{:03.0}°", d.hdg), "heading"), (150.0, format!("{:.0}", d.alt * FT), "feet")] { let c = pos2(r.center().x + x * s, y); hud(p, c, Align2::CENTER_CENTER, v, heavy(24.0 * s), fade(if self.plane.stall_warn && x < 0.0 { RED } else { TEXT }, k)); hud(p, c + vec2(0.0, 19.0 * s), Align2::CENTER_CENTER, u, reg(10.5 * s), fade(DIM, k)); } }
+    fn heading(&self, p: &Painter, r: Rect, s: f32, k: f32, goal: Option<&Goal>) {
+        let d = &self.plane.d; let b = Rect::from_center_size(pos2(r.center().x, r.top() + 31.0 * s), vec2((r.width() * 0.36).min(430.0 * s), 34.0 * s)); p.rect_filled(b, 9.0 * s, fade(GLASS, 0.72 * k)); let q = p.with_clip_rect(b.expand2(vec2(0.0, 12.0 * s))); let px = 4.6 * s; let n = (b.width() / 2.0 / px / 5.0) as i32;
+        for i in -n..=n { let t = (d.hdg / 5.0).round() * 5.0 + i as f64 * 5.0; let x = b.center().x + (wrap180(t - d.hdg) as f32) * px; if (x - b.center().x).abs() > b.width() / 2.0 - 8.0 { continue; } let t = wrap360(t).round() as i32 % 360; let big = t % 30 == 0; q.line_segment([pos2(x, b.bottom()), pos2(x, b.bottom() - if t % 10 == 0 { 8.0 } else { 5.0 } * s)], Stroke::new(1.2 * s, fade(DIM, k))); if big { let l = match t { 0 => "N".into(), 90 => "E".into(), 180 => "S".into(), 270 => "W".into(), v => format!("{v:03}") }; let c = if t % 90 == 0 { AMBER } else { TEXT }; q.text(pos2(x, b.top() + 12.0 * s), Align2::CENTER_CENTER, l, bold(if t % 90 == 0 { 14.0 } else { 11.0 } * s), fade(c, k)); } }
+        let bug = |h: f64, c: Color32, up: bool| { let x = b.center().x + ((wrap180(h - d.hdg) as f32) * px).clamp(-b.width() / 2.0 + 8.0, b.width() / 2.0 - 8.0); let y = if up { b.top() } else { b.bottom() }; let g = if up { -1.0 } else { 1.0 }; tri(p, pos2(x, y), pos2(x - 6.0 * s, y + g * 9.0 * s), pos2(x + 6.0 * s, y + g * 9.0 * s), fade(c, k)); };
+        if let Some(g) = goal { bug(bearing(d.lat, d.lon, g.lat, g.lon), g.col, true); } if self.ap.on { bug(self.ap.hdg, PINK, false); } let z = Rect::from_center_size(pos2(b.center().x, b.bottom() + 9.0 * s), vec2(52.0, 22.0) * s); p.rect(z, 5.0 * s, fade(Color32::from_rgb(6, 12, 22), k), Stroke::new(1.3 * s, fade(TEXT, k)), StrokeKind::Inside); p.text(z.center(), Align2::CENTER_CENTER, format!("{:03.0}°", if d.hdg >= 359.5 { 0.0 } else { d.hdg }), bold(13.5 * s), fade(TEXT, k));
     }
-    // --- bottom row: engine, flaps, gear and so on
-    let by = r.bottom() - 46.0 * s;
-    let thr = a.thr;
-    let bw = 160.0 * s;
-    let bx = r.left() + 26.0 * s;
-    p.rect_filled(Rect::from_min_size(pos2(bx, by), vec2(bw, 12.0 * s)), 4.0, Color32::from_black_alpha(130));
-    p.rect_filled(Rect::from_min_size(pos2(bx, by), vec2(bw * thr as f32, 12.0 * s)), 4.0, if thr > 0.95 { AMBER } else { GREEN });
-    text(&p, pos2(bx, by - 8.0 * s), Align2::LEFT_BOTTOM, format!("THR {:.0}%", thr * 100.0), 12.0 * s, WHITE);
-    let rpm = if a.def.engine == crate::planes::Engine::Prop { format!("RPM {:.0}", a.rpm) } else { format!("N1 {:.0}%", a.n1) };
-    text(&p, pos2(bx + bw + 14.0 * s, by + 6.0 * s), Align2::LEFT_CENTER, rpm, 12.0 * s, WHITE);
-    let mut st = vec![format!("FLAPS {}", a.def.flap_names[a.flap_idx])];
-    if a.def.gear_retract { st.push(if a.gear > 0.98 { "GEAR DOWN".into() } else if a.gear < 0.02 { "GEAR UP".into() } else { "GEAR…".into() }); }
-    if a.spoiler > 0.05 { st.push("SPOILERS".into()); }
-    if a.park { st.push("PARK BRAKE".into()); } else if a.brake > 0.1 { st.push("BRAKES".into()); }
-    if a.reverse { st.push("REVERSE".into()); }
-    text(&p, pos2(bx, by + 24.0 * s), Align2::LEFT_CENTER, st.join("  ·  "), 13.0 * s, WHITE);
-    text(&p, pos2(r.right() - 26.0 * s, by + 6.0 * s), Align2::RIGHT_CENTER, format!("G {:.1}   AOA {}   TRIM {:+.2}", d.g, if a.on_ground { "–".to_string() } else { format!("{:.0}°", d.aoa) }, a.trim), 13.0 * s, WHITE);
-    if h.ap_on { text(&p, pos2(r.right() - 26.0 * s, by + 24.0 * s), Align2::RIGHT_CENTER, "AUTOPILOT   (A/D heading · W/S altitude · +/- speed · Z off)", 12.0 * s, Color32::from_rgb(255, 120, 255)); }
-    // --- nearest runway
-    if let Some((n, dist, brg)) = &h.rwy {
-        text(&p, pos2(r.left() + 26.0 * s, r.top() + 26.0 * s), Align2::LEFT_CENTER, format!("{}   {:.1} km   brg {:03.0}°", n, dist / 1000.0, brg), 13.0 * s, WHITE);
-    } else if let Some((n, dist, brg)) = &h.nearest {
-        text(&p, pos2(r.left() + 26.0 * s, r.top() + 26.0 * s), Align2::LEFT_CENTER, format!("{}   {:.0} km   brg {:03.0}°", n, dist / 1000.0, brg), 13.0 * s, WHITE);
+    /// engine, flaps, wheels, fuel: bottom right
+    fn machine(&self, p: &Painter, r: Rect, s: f32, k: f32) {
+        let a = &self.plane; let df = &a.def; let b = Rect::from_min_size(pos2(r.right() - 256.0 * s, r.bottom() - 132.0 * s), vec2(240.0, 116.0) * s); p.rect(b, 12.0 * s, fade(GLASS, 0.8 * k), Stroke::new(1.0, fade(LINE, k)), StrokeKind::Inside); let at = |x: f32, y: f32| b.min + vec2(x, y) * s; let up = |x: f32, f: f32, c: Color32, t: &str, v: String| { let q = Rect::from_min_size(at(x, 24.0), vec2(13.0, 58.0) * s); p.rect_filled(q, 4.0 * s, fade(Color32::from_rgb(6, 12, 22), k)); let h = q.height() * f.clamp(0.0, 1.0); p.rect_filled(Rect::from_min_max(pos2(q.left(), q.bottom() - h), q.max), 4.0 * s, fade(c, k)); p.text(at(x + 6.5, 14.0), Align2::CENTER_CENTER, t, bold(9.0 * s), fade(DIM, k)); p.text(at(x + 6.5, 97.0), Align2::CENTER_CENTER, v, bold(11.5 * s), fade(TEXT, k)); };
+        up(18.0, a.thr as f32, if a.reverse { PINK } else if a.engine_on { AMBER } else { FAINT }, if a.reverse { "REV" } else { "POWER" }, format!("{:.0}%", a.thr * 100.0)); let (v, t) = if df.engine == Engine::Jet { (a.n1 as f32 / 100.0, format!("{:.0}%", a.n1)) } else { ((a.rpm / 2700.0) as f32, format!("{:.0}", a.rpm)) }; up(64.0, v, if a.engine_on { GREEN } else { RED }, if df.engine == Engine::Jet { "N1" } else { "RPM" }, t); up(108.0, a.fuel as f32, if a.fuel < 0.12 { RED } else { BLUE }, "FUEL", if self.game.burn { format!("{:.0}%", a.fuel * 100.0) } else { "∞".into() });
+        // flaps as a row of steps, the wheels as three lamps
+        p.text(at(150.0, 14.0), Align2::LEFT_CENTER, "FLAPS", bold(9.0 * s), fade(DIM, k)); let n = df.flaps.len(); let w = 78.0 / n as f32; for i in 0..n { let q = Rect::from_min_size(at(146.0 + i as f32 * w, 23.0), vec2(w - 3.0, 9.0) * s); p.rect_filled(q, 2.5 * s, fade(if i <= a.flap_idx { if a.fail.flaps { RED } else { AMBER } } else { Color32::from_rgb(6, 12, 22) }, k)); } p.text(at(222.0, 14.0), Align2::RIGHT_CENTER, df.flap_names[a.flap_idx], bold(11.0 * s), fade(TEXT, k));
+        p.text(at(150.0, 47.0), Align2::LEFT_CENTER, "GEAR", bold(9.0 * s), fade(DIM, k)); let c = if !df.gear_retract || a.gear > 0.98 { GREEN } else if a.gear < 0.02 { Color32::from_rgb(40, 56, 80) } else { AMBER }; let c = if a.fail.gear { RED } else { c }; for (x, y) in [(206.0, 42.0), (197.0, 54.0), (215.0, 54.0)] { p.circle_filled(at(x, y), 4.4 * s, fade(c, k)); }
+        let mut x = 146.0; let mut y = 76.0; for (t, on, c) in [("AUTO", self.ap.on, PINK), ("ROUTE", self.nav.is_some(), PINK), ("PARK", a.park, RED), ("SPOILER", a.spoiler > 0.05 || a.armed, AMBER), ("SMOKE", a.smoke, TEXT)] { if !on { continue; } let g = p.layout_no_wrap(t.into(), bold(8.5 * s), fade(c, k)); let w = g.size().x / s + 9.0; if x + w > 232.0 { x = 146.0; y += 17.0; } let q = Rect::from_min_size(at(x, y - 7.0), vec2(w, 14.0) * s); p.rect(q, 4.0 * s, fade(c, 0.16 * k), Stroke::new(1.0, fade(c, 0.7 * k)), StrokeKind::Inside); p.galley(q.center() - g.size() / 2.0, g, c); x += w + 4.0; }
     }
-    // --- warnings
-    let flash = (h.time * 5.0).sin() > 0.0;
-    let mut y = c.y - r.height() * 0.30;
-    let mut warn_line = |t: &str, col: Color32, blink: bool| { if !blink || flash { text(&p, pos2(c.x, y), Align2::CENTER_CENTER, t, 30.0 * s, col); } y += 34.0 * s; };
-    if a.stall_warn { warn_line("STALL", RED, true); }
-    if d.agl < 150.0 && d.vs < -3.0 && !a.on_ground && d.agl > 6.0 && (d.agl / -d.vs) < 6.0 { warn_line("PULL UP", RED, true); }
-    if a.def.gear_retract && a.gear < 0.9 && d.agl < 250.0 && ias < a.def.vfe && !a.on_ground && d.vs < 0.0 && a.thr < 0.5 { warn_line("GEAR", AMBER, true); }
-    if ias > a.def.vne * 0.98 { warn_line("OVERSPEED", RED, true); }
-    if a.def.has_spoilers && !a.engine_on { warn_line("ENGINE OUT", AMBER, false); }
+    /// the same in one line, when the instruments are in view
+    fn state(&self, p: &Painter, r: Rect, s: f32, k: f32) {
+        let a = &self.plane; let mut l = vec![(format!("POWER {:.0}%", a.thr * 100.0), TEXT), (format!("FLAPS {}", a.def.flap_names[a.flap_idx].to_uppercase()), if a.flap_idx > 0 { AMBER } else { DIM })]; if a.def.gear_retract { l.push(if a.gear > 0.98 { ("GEAR DOWN".into(), GREEN) } else if a.gear < 0.02 { ("GEAR UP".into(), DIM) } else { ("GEAR".into(), AMBER) }); } for (t, on, c) in [("AUTO", self.ap.on, PINK), ("ROUTE", self.nav.is_some(), PINK), ("PARK", a.park, RED), ("SPOILER", a.spoiler > 0.05 || a.armed, AMBER), ("REVERSE", a.reverse, PINK)] { if on { l.push((t.into(), c)); } }
+        let g: Vec<_> = l.into_iter().map(|(t, c)| (p.layout_no_wrap(t, bold(10.5 * s), fade(c, k)), c)).collect(); let w = g.iter().map(|g| g.0.size().x + 14.0 * s).sum::<f32>() + 10.0 * s; let b = Rect::from_min_size(pos2(r.right() - w - 16.0 * s, r.bottom() - 40.0 * s), vec2(w, 26.0 * s)); p.rect(b, 8.0 * s, fade(GLASS, 0.85 * k), Stroke::new(1.0, fade(LINE, k)), StrokeKind::Inside); let mut x = b.left() + 12.0 * s; for (g, c) in g { let z = g.size(); p.galley(pos2(x, b.center().y - z.y / 2.0), g, c); x += z.x + 14.0 * s; }
+    }
+    /// wind, G and the time: top right
+    fn corner(&self, p: &Painter, r: Rect, s: f32, k: f32) {
+        let d = &self.plane.d; let w = self.plane.env.wind_at(d.alt, d.agl.max(10.0), self.time); let (ms, from) = (w.x.hypot(w.z), wrap360((-w.x).atan2(w.z) * RAD)); let b = Rect::from_min_size(pos2(r.right() - 176.0 * s, r.top() + 14.0 * s), vec2(160.0, 44.0) * s); p.rect(b, 10.0 * s, fade(GLASS, 0.72 * k), Stroke::new(1.0, fade(LINE, k)), StrokeKind::Inside); let c = b.left_center() + vec2(23.0 * s, 0.0); let a = ((from + 180.0 - d.hdg) * DEG) as f32; let v = vec2(a.sin(), -a.cos()); let n = vec2(-v.y, v.x); if ms > 0.3 { let st = Stroke::new(2.0 * s, fade(BLUE, k)); p.line_segment([c - v * 11.0 * s, c + v * 6.0 * s], st); tri(p, c + v * 12.0 * s, c + (v * 3.0 + n * 5.5) * s, c + (v * 3.0 - n * 5.5) * s, fade(BLUE, k)); } else { p.circle_stroke(c, 6.0 * s, Stroke::new(1.5 * s, fade(DIM, k))); }
+        p.text(b.min + vec2(44.0, 14.0) * s, Align2::LEFT_CENTER, if ms > 0.3 { format!("{:03.0}° {:.0} kt", from, ms * KT) } else { "No wind".into() }, bold(12.0 * s), fade(TEXT, k)); let h = self.plan.hour + self.game.t / 3600.0; p.text(b.min + vec2(44.0, 30.0) * s, Align2::LEFT_CENTER, format!("{:02}:{:02}   {:.1} G{}", h as i32 % 24, (h * 60.0) as i32 % 60, d.g, if self.warp > 1 { format!("   ×{}", self.warp) } else { String::new() }), reg(11.5 * s), fade(if d.g > 4.0 || d.g < -1.5 { AMBER } else { DIM }, k));
+    }
+    /// the place to go, or the nearest airport
+    fn way(&self, p: &Painter, at: Pos2, s: f32, k: f32) {
+        let d = &self.plane.d; let (name, la, lo, c) = match self.target() { Some(t) => (t.0, t.1, t.2, PINK), None => { let Some(i) = self.airports.near(d.lat, d.lon, 120_000.0).into_iter().next() else { return }; let a = &self.airports.list[i]; (format!("{} {}", a.ident, a.city), a.lat, a.lon, TEXT) } }; let m = dist(d.lat, d.lon, la, lo); let min = m / d.gs.max(1.0) / 60.0;
+        hud(p, at - vec2(0.0, 16.0 * s), Align2::LEFT_BOTTOM, name, bold(13.5 * s), fade(c, k)); hud(p, at, Align2::LEFT_BOTTOM, format!("{}   {:03.0}°{}", far(m), bearing(d.lat, d.lon, la, lo), if d.gs > 20.0 && min < 600.0 { format!("   {min:.0} min") } else { String::new() }), reg(12.0 * s), fade(TEXT, k));
+    }
+    /// what to do now, or the ring, the clock and the place in the race
+    fn task(&self, p: &Painter, r: Rect, s: f32, k: f32) {
+        let at = pos2(r.center().x, r.top() + if self.settings.hud == 0 { 88.0 } else { 30.0 } * s); if let Some(c) = &self.game.course {
+            let t = format!("{} {} of {}", if c.race { "Gate" } else { "Ring" }, (c.next + 1).min(c.rings.len()), c.rings.len()); let q = Rect::from_center_size(at, vec2(if c.race { 330.0 } else { 250.0 }, 38.0) * s); ui::panel(p, q, 19.0 * s, k); p.text(q.left_center() + vec2(18.0 * s, 0.0), Align2::LEFT_CENTER, t, bold(14.0 * s), fade(TEXT, k)); let m = clock(c.time.max(0.0)); if c.race { p.text(q.center() + vec2(12.0 * s, 0.0), Align2::CENTER_CENTER, m, bold(17.0 * s), fade(AMBER, k)); let n = c.place(self.frame.to_ecef(self.plane.pos)); p.text(q.right_center() - vec2(18.0 * s, 0.0), Align2::RIGHT_CENTER, format!("{} of {}", nth(n), c.racers.len() + 1), heavy(15.0 * s), fade(if n == 1 { GREEN } else { TEXT }, k)); } else { p.text(q.right_center() - vec2(18.0 * s, 0.0), Align2::RIGHT_CENTER, m, bold(17.0 * s), fade(AMBER, k)); } return;
+        }
+        if let Some(t) = self.game.task(&self.airports, true) { pill(p, at, &t, bold(14.0 * s), TEXT, k); } else if self.plan.mode == Mode::Landing && !self.game.over { pill(p, at, "Land softly in the middle of the runway, then stop", bold(14.0 * s), TEXT, k); }
+    }
+    fn checks(&self, p: &Painter, r: Rect, s: f32) {
+        let near = self.ils().is_some_and(|i| i.far < 12_000.0); let (name, l) = checklist(&self.plane, self.plan.mode, near, self.flown, self.ap.on); let f = reg(12.0 * s); let w = l.iter().map(|t| p.layout_no_wrap(t.1.clone(), f.clone(), TEXT).size().x).fold(130.0 * s, f32::max) + 46.0 * s; let b = Rect::from_min_size(r.min + vec2(16.0, 14.0) * s, vec2(w, (36.0 + l.len() as f32 * 19.0) * s)); p.rect(b, 11.0 * s, fade(GLASS, 0.72), Stroke::new(1.0, LINE), StrokeKind::Inside); p.text(b.min + vec2(13.0, 17.0) * s, Align2::LEFT_CENTER, name, bold(12.5 * s), AMBER);
+        for (i, (ok, t)) in l.iter().enumerate() { let c = b.min + vec2(20.0, 39.0 + i as f32 * 19.0) * s; if *ok { p.circle_filled(c, 5.8 * s, fade(GREEN, 0.9)); let st = Stroke::new(1.6 * s, INK); p.line_segment([c + vec2(-2.8, 0.2) * s, c + vec2(-0.8, 2.3) * s], st); p.line_segment([c + vec2(-0.8, 2.3) * s, c + vec2(3.0, -2.2) * s], st); } else { p.circle_stroke(c, 5.3 * s, Stroke::new(1.3 * s, DIM)); } p.text(c + vec2(13.0 * s, 0.0), Align2::LEFT_CENTER, t, f.clone(), if *ok { DIM } else { TEXT }); }
+    }
+    fn warnings(&self, p: &Painter, r: Rect, s: f32) {
+        let a = &self.plane; let d = &a.d; let df = &a.def; let blink = (self.time * 3.0).fract() < 0.65; let ias = d.ias * KT; let low = d.agl < 230.0 && d.vs < -1.0 && self.ils().is_some_and(|i| i.far < 4500.0); let mut l: Vec<(&str, Color32)> = vec![];
+        if !a.on_ground { if a.stall_warn { l.push(("STALL", RED)); } if d.vs < -9.0 && d.agl < -d.vs * 9.0 && !low { l.push(("PULL UP", RED)); } if ias > df.vne * 0.98 { l.push(("TOO FAST", RED)); } if low && df.gear_retract && a.gear < 0.9 { l.push(("GEAR IS UP", RED)); } if a.flap_idx > 0 && ias > df.vfe + 4.0 { l.push(("FLAPS: TOO FAST", AMBER)); } }
+        if a.fail.engine && self.plan.at != crate::app::StartKind::Glide { l.push(("ENGINE FAILED", RED)); } else if a.fuel <= 0.0 { l.push(("NO FUEL", RED)); } else if a.fuel < 0.1 && self.game.burn { l.push(("FUEL IS LOW", AMBER)); } if a.park && a.thr > 0.3 && a.on_ground { l.push(("PARKING BRAKE IS ON", AMBER)); }
+        for (i, (t, c)) in l.iter().take(3).enumerate() { if *c == RED && !blink { continue; } let q = pos2(r.center().x, r.center().y + (112.0 + i as f32 * 34.0) * s); let g = p.layout_no_wrap(t.to_string(), heavy(17.0 * s), *c); let b = Rect::from_center_size(q, g.size() + vec2(26.0, 10.0) * s); p.rect(b, 6.0 * s, Color32::from_rgba_unmultiplied(10, 6, 8, 200), Stroke::new(1.8 * s, *c), StrokeKind::Inside); p.galley(b.center() - g.size() / 2.0, g, *c); }
+    }
+}
+/// the next ring, sight or airport: a frame with the distance, or an arrow at the edge of the picture
+fn marker(p: &Painter, r: Rect, pr: &Proj, g: &Goal, cam: DVec3, s: f32, k: f32) {
+    let v = g.at - cam; let safe = r.shrink2(vec2(r.width() * 0.33, r.height() * 0.27)); let col = fade(g.col, k); let text = if g.text.is_empty() { far(g.away) } else { format!("{}  {}", g.text, far(g.away)) };
+    match pr.at(v).filter(|q| r.shrink(24.0 * s).contains(*q)) {
+        Some(q) => { let e = 9.0 * s; let st = Stroke::new(2.0 * s, col); for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] { let c = q + vec2(x, y) * e * 1.25; p.line_segment([c, c - vec2(x * e * 0.7, 0.0)], st); p.line_segment([c, c - vec2(0.0, y * e * 0.7)], st); } hud(p, q + vec2(0.0, 22.0 * s), Align2::CENTER_CENTER, text, bold(12.5 * s), col); }
+        None => { let d = vec2(v.dot(pr.r) as f32, -v.dot(pr.u) as f32); let d = if d.length() > 1e-3 { d.normalized() } else { vec2(0.0, 1.0) }; let t = (safe.width() / 2.0 / d.x.abs().max(1e-4)).min(safe.height() / 2.0 / d.y.abs().max(1e-4)); let c = r.center() + d * t; let n = vec2(-d.y, d.x); tri(p, c + d * 17.0 * s, c + n * 11.0 * s, c - n * 11.0 * s, col); hud(p, c - d * if d.y.abs() > 0.5 { 18.0 } else { 15.0 } * s + vec2(0.0, if d.y.abs() > 0.5 { 0.0 } else { 20.0 * s }), Align2::CENTER_CENTER, text, bold(12.5 * s), col); }
+    }
+}
+/// left and right, high and low: how the plane is placed for the runway
+fn needles(p: &Painter, r: Rect, s: f32, k: f32, i: &Ils, inside: bool) {
+    if inside { return; } let c = r.center() + vec2(0.0, 6.0 * s); let l = pos2(c.x, c.y + 158.0 * s); let v = pos2(c.x + (r.width() * 0.29).min(360.0 * s) - 54.0 * s, c.y); let w = 23.0 * s; let back = fade(GLASS, 0.6 * k); p.rect_filled(Rect::from_center_size(l, vec2(w * 5.0, 20.0 * s)), 6.0 * s, back); p.rect_filled(Rect::from_center_size(v, vec2(20.0 * s, w * 5.0)), 6.0 * s, back);
+    for d in [-2.0, -1.0, 1.0, 2.0] { p.circle_stroke(l + vec2(d * w, 0.0), 2.8 * s, Stroke::new(1.2 * s, fade(TEXT, k))); p.circle_stroke(v + vec2(0.0, d * w), 2.8 * s, Stroke::new(1.2 * s, fade(TEXT, k))); } p.line_segment([l - vec2(0.0, 8.0 * s), l + vec2(0.0, 8.0 * s)], Stroke::new(1.2 * s, fade(TEXT, k))); p.line_segment([v - vec2(8.0 * s, 0.0), v + vec2(8.0 * s, 0.0)], Stroke::new(1.2 * s, fade(TEXT, k)));
+    let dia = |q: Pos2| { let e = 7.0 * s; p.add(Shape::convex_polygon(vec![q - vec2(e, 0.0), q - vec2(0.0, e), q + vec2(e, 0.0), q + vec2(0.0, e)], fade(PINK, k), Stroke::NONE)); }; dia(l + vec2(i.right.clamp(-2.4, 2.4) as f32 * w, 0.0)); dia(v - vec2(0.0, i.up.clamp(-2.4, 2.4) as f32 * w)); hud(p, l + vec2(0.0, 20.0 * s), Align2::CENTER_CENTER, format!("{}   {}", i.name, far(i.far.max(0.0))), bold(11.5 * s), fade(TEXT, k));
 }

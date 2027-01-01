@@ -281,9 +281,11 @@ class SteamVersion(unittest.TestCase):
     NATIVE = ROOT / "native"
 
     def test_achievements_in_the_guide_match_the_code(self):
-        code = re.findall(r'Def \{ id: "([A-Z_]+)", title: "([^"]+)", text: "([^"]+)" \}', (self.NATIVE / "src" / "achievements.rs").read_text(encoding="utf-8"))
+        career = (self.NATIVE.parent / "src" / "career.txt").read_text(encoding="utf-8")
+        code = re.findall(r"(?m)^award;([A-Z0-9_]+);([^;]+);([^;\n]+)", career)
         guide = (self.STEAM / "ACHIEVEMENTS.md").read_text(encoding="utf-8")
-        self.assertEqual(len(code), 9)
+        self.assertEqual(len(code), 30)
+        self.assertIn("career.txt", (self.NATIVE / "src" / "career.rs").read_text(encoding="utf-8"))
         for ident, title, text in code:
             self.assertIn(f"| `{ident}` | {title} | {text} |", guide)
 
@@ -356,9 +358,11 @@ class Sound(unittest.TestCase):
         self.assertRegex(cargo, r"(?s)\[target\.'cfg\(target_os = \"linux\"\)'\.dependencies\]\s*libloading")
 
     def test_there_is_a_volume_setting_that_the_menu_and_pause_window_show(self):
-        app = (self.NATIVE / "src" / "app.rs").read_text(encoding="utf-8")
+        menu = (self.NATIVE / "src" / "menu.rs").read_text(encoding="utf-8")
         self.assertIn("volume", (self.NATIVE / "src" / "settings.rs").read_text(encoding="utf-8"))
-        self.assertEqual(app.count('"Sound volume"'), 2)
+        self.assertIn('slide(ui, "Volume", &mut v', menu)
+        pause = menu[menu.index("fn pause_page"):]
+        self.assertIn("volume", pause[:pause.index("\n    }\n")])
 
     def test_sound_is_off_in_automatic_test_runs(self):
         app = (self.NATIVE / "src" / "app.rs").read_text(encoding="utf-8")

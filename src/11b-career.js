@@ -51,7 +51,7 @@ const Career = (() => {
   // ---- this flight ----
   const F = { on: false };
   function newFlight() {
-    Object.assign(F, { on: true, plane: Game.plane.def.id, from: Game.ap, air: 0, dist: 0, top: 0, airborne: false, left: false, grade: null, stopT: 0, loop: 0, loopInv: false, roll: 0, inv: 0, low: 0, done: false, crashed: false, landed: 0 });
+    Object.assign(F, { on: true, plane: Game.plane.def.id, from: Game.ap, air: 0, dist: 0, top: 0, airborne: false, rolled: false, left: false, grade: null, stopT: 0, loop: 0, loopInv: false, roll: 0, inv: 0, low: 0, done: false, crashed: false, landed: 0 });
   }
   function log(extra) {
     S.log.unshift({ d: new Date().toISOString().slice(0, 10), p: F.plane, f: F.from.ident, s: Math.round(F.air), m: Math.round(F.dist), ...extra });
@@ -61,10 +61,10 @@ const Career = (() => {
   // every frame of the flight (dt is flight time)
   function tick(dt) {
     const p = Game.plane; if (!F.on || !p || p.crashed) return;
-    const d = p.d, up = !p.onGround;
+    const d = p.d, up = !p.onGround; if (!up) F.rolled = true;
     if (up && d.agl > 15 && d.gs > 25 && !F.airborne) {
-      F.airborne = true; F.grade = null; unlock('FIRST_FLIGHT');
-      if (!S.flown.includes(F.plane)) { S.flown.push(F.plane); save(); }
+      F.airborne = true; F.grade = null; if (F.rolled) unlock('FIRST_FLIGHT'); // a start in the air is no take-off
+      if (F.rolled && !S.flown.includes(F.plane)) { S.flown.push(F.plane); save(); }
       if (PLANES.every(q => S.flown.includes(q.id))) unlock('ALL_AIRCRAFT');
     }
     if (F.airborne) {

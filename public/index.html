@@ -1813,7 +1813,7 @@ HUSO;Soroti Airport;Soroti;UG;1.7277;33.6228;3697;M;05,23,1.72244,33.6163,1050,1
 ID-0277;Dhoho International Airport;Kediri;ID;-7.7495;111.947;380;M;14,32,-7.73736,111.9382,-2441,1722,148,346,308,P
 ID-0340;Tabing Airport;Padang;ID;-0.875;100.352;9;M;16,34,-0.86585,100.349,-1828,600,148,9,9,P
 ID-0341;Susilo Airport;Sintang;ID;0.0639;111.474;98;M;08,26,0.06279,111.468,166,1100,98,102,102,P
-IN-0065;Amravati  Airport;Amravati;IN;20.8146;77.7178;1125;M;08,26,20.81205,77.01274,427,71718,148,1127,1132,P
+IN-0065;Amravati Airport;Amravati;IN;20.8146;77.7178;1125;M;08,26,20.81205,77.71274,427,1818,148,1127,1132,P
 IN-0107;Sindhudurg Airport;Chipi;IN;16.0026;73.5298;203;M;09,27,16.00164,73.51794,181,2329,148,181,226,P
 IN-0276;Navi Mumbai International Airport;Navi Mumbai;IN;18.9846;73.0653;184;L;08,26,18.9824,73.0479,444,3480,148,32,30,P
 IN-0392;Noida International Airport;Gautam Buddha Nagar;IN;28.1799;77.6118;644;L;10,28,28.18347,77.59244,-716,3886,148,653,650,P
@@ -3398,7 +3398,6 @@ NZPM;Palmerston North Airport;Palmerston North;NZ;-40.3206;175.617;151;M;07L,25R
 NZPP;Paraparaumu Airport;;NZ;-40.9047;174.989;22;M;11L,29R,-40.8986,174.985,-630,900,98,15,19,P|16R,34L,-40.8974,174.98801,-1250,99,148,17,15,P
 NZQN;Queenstown Airport;Queenstown;NZ;-45.0192;168.746;1171;L;05,23,-45.02012,168.73492,368,2344,148,1160,1171,P|14,32,-45.01718,168.74091,-759,366,33,1168,1159,P
 NZRO;Rotorua Regional Airport;Rotorua;NZ;-38.1092;176.317;935;M;18,36,-38.09923,176.32107,-1725,-1022,98,935,935,G|18L,36R,-38.1017,176.321,-660,-501,164,935,935,G|18R,36L,-38.1004,176.32001,-1280,-701,98,935,935,P
-NZSP;Amundsen–Scott South Pole Station Airport;Amundsen-Scott South Pole Station;AQ;-90;-1;9300;M;02T,20T,-89.96594,-150.05927,-2904,7298999,220,9301,9301,G
 NZTG;Tauranga Airport;Tauranga;NZ;-37.6719;176.196;13;M;04,22,-37.6731,176.188,370,600,197,13,13,G|07L,25R,-37.6733,176.19501,-90,898,180,13,13,G|07R,25L,-37.6738,176.188,-180,2100,148,13,13,P|16,34,-37.6711,176.19501,-630,-101,148,13,6,G
 NZTU;Timaru Airport;;NZ;-44.3028;171.225;89;M;02,20,-44.3031,171.22099,860,1001,148,86,85,P|02L,20R,-44.3014,171.22099,800,1001,197,86,85,G|11,29,-44.30034,171.22546,-666,954,295,88,75,G
 NZUK;Pukaki Airport;Twitzel;NZ;-44.235;170.118;1575;M;15,33,-44.2336,170.118,-992,223,51,1575,1522,P
@@ -5490,6 +5489,7 @@ const Airports = (() => {
     }
     if (!ap.runways.length) continue;
     ap.elev = ap.runways[0].elev;
+    ap.reach = Math.max(...ap.runways.map(r => Geo.dist(ap.lat, ap.lon, r.clat, r.clon) + r.len / 2));
     list.push(ap); byIdent.set(ap.ident, ap);
     const key = Math.floor(ap.lat) + ',' + Math.floor(ap.lon);
     if (!cells.has(key)) cells.set(key, []);
@@ -5515,7 +5515,8 @@ const Airports = (() => {
       }
     return out;
   }
-  function runwaysNear(lat, lon, radius) { const r = []; for (const ap of near(lat, lon, radius)) r.push(...ap.runways); return r; }
+  // the runways of every airport that has one within `radius`: at wide airports they end far from the airport's own point
+  function runwaysNear(lat, lon, radius) { const r = []; for (const ap of near(lat, lon, radius + 9000)) if (Geo.dist(lat, lon, ap.lat, ap.lon) < radius + ap.reach) r.push(...ap.runways); return r; }
   function nearest(lat, lon, maxDist = 3e6) {
     let best = null, bd = maxDist;
     for (let r = 50000; r <= maxDist * 2; r *= 2) {
@@ -7045,7 +7046,7 @@ const WEATHER = {
   storm: { cover: 0.7, vis: 5e3, layer: true, base: 600, thick: 2500, rain: 2, turb: 1.1, gray: 0.85 },
   snow: { cover: 0.4, vis: 4.5e3, layer: true, base: 750, thick: 900, rain: 0, snow: 1, turb: 0.25, gray: 0.72 },
   dust: { cover: 0, vis: 2.6e3, layer: false, base: 1800, thick: 400, rain: 0, turb: 0.6, gray: 0.35, tint: [0.62, 0.40, 0.19] },
-  fog: { cover: 0, vis: 1.4e3, layer: false, base: 1500, thick: 300, rain: 0, turb: 0.02, gray: 0.45, fogTop: 350 },
+  fog: { cover: 0, vis: 1.4e3, layer: false, base: 1500, thick: 300, rain: 0, turb: 0.02, gray: 0.45, fogTop: 520 },
 };
 const WINDS = { calm: [0, 0], light: [4, 0.1], moderate: [9, 0.25], strong: [15, 0.45], gusty: [14, 1] };
 
@@ -7305,7 +7306,7 @@ function windAt(alt, agl, t, out = windTmp) {
   const from = Env.windDir * DEG;
   out.set(-Math.sin(from) * k, 0, Math.cos(from) * k); // blows from windDir toward the opposite side
   const g = Env.gust * Env.windSpeed * (Math.sin(t * 0.7) * 0.5 + Math.sin(t * 1.9 + 1) * 0.3 + Math.sin(t * 0.23 + 2) * 0.4);
-  out.x *= 1 + g / Math.max(1, Env.windSpeed) * 0.5; out.z *= 1 + g / Math.max(1, Env.windSpeed) * 0.5;
+  out.x *= 1 + g / Math.max(1, Env.windSpeed) * 0.32; out.z *= 1 + g / Math.max(1, Env.windSpeed) * 0.32;
   const tu = Env.turb * (agl < 600 ? 1 : 0.5) * (Env.whiteout > 0.3 ? 2 : 1) * 1.6;
   if (tu > 0) {
     out.x += (vnoise(t * 1.3, 3.1) - 0.5) * 2 * tu;
@@ -10210,7 +10211,7 @@ const Career = (() => {
   // ---- this flight ----
   const F = { on: false };
   function newFlight() {
-    Object.assign(F, { on: true, plane: Game.plane.def.id, from: Game.ap, air: 0, dist: 0, top: 0, airborne: false, left: false, grade: null, stopT: 0, loop: 0, loopInv: false, roll: 0, inv: 0, low: 0, done: false, crashed: false, landed: 0 });
+    Object.assign(F, { on: true, plane: Game.plane.def.id, from: Game.ap, air: 0, dist: 0, top: 0, airborne: false, rolled: false, left: false, grade: null, stopT: 0, loop: 0, loopInv: false, roll: 0, inv: 0, low: 0, done: false, crashed: false, landed: 0 });
   }
   function log(extra) {
     S.log.unshift({ d: new Date().toISOString().slice(0, 10), p: F.plane, f: F.from.ident, s: Math.round(F.air), m: Math.round(F.dist), ...extra });
@@ -10220,10 +10221,10 @@ const Career = (() => {
   // every frame of the flight (dt is flight time)
   function tick(dt) {
     const p = Game.plane; if (!F.on || !p || p.crashed) return;
-    const d = p.d, up = !p.onGround;
+    const d = p.d, up = !p.onGround; if (!up) F.rolled = true;
     if (up && d.agl > 15 && d.gs > 25 && !F.airborne) {
-      F.airborne = true; F.grade = null; unlock('FIRST_FLIGHT');
-      if (!S.flown.includes(F.plane)) { S.flown.push(F.plane); save(); }
+      F.airborne = true; F.grade = null; if (F.rolled) unlock('FIRST_FLIGHT'); // a start in the air is no take-off
+      if (F.rolled && !S.flown.includes(F.plane)) { S.flown.push(F.plane); save(); }
       if (PLANES.every(q => S.flown.includes(q.id))) unlock('ALL_AIRCRAFT');
     }
     if (F.airborne) {

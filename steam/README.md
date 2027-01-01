@@ -30,7 +30,7 @@ This lays out a **test build** (from the programs in `steam/prebuilt/`) with App
 1. **Create the app** in Steamworks. You get an App ID (a number, here `N`).
 2. **Depots**: SteamPipe > Depots: add one for Windows and one for Linux (set the operating system on each). By default they are `N+1` and `N+2`; if Steamworks gives other numbers pass them with `--windows-depot` and `--linux-depot`. Put both in the package.
 3. **Launch options** (Installation > General): Windows 64-bit: `FlyingSimulator.exe`; Linux: `FlyingSimulator`.
-4. **Achievements**: create the nine in `ACHIEVEMENTS.md`, with icons.
+4. **Achievements**: create the 30 in `ACHIEVEMENTS.md`, with icons.
 5. **Store page**: the text, tags, 5 or more screenshots, capsule art, trailer (optional), system requirements, the content survey and the age rating questionnaire, price. Art sizes change from time to time; use the sizes the Steamworks page shows. At the time of writing: header capsule 460x215, small capsule 231x87, main capsule 616x353, vertical capsule 374x448, library capsule 600x900, library hero 3840x1240, library logo up to 1280x720, screenshots 1920x1080. The package zip has five real 1920x1080 gameplay screenshots in `steam/store/screenshots/` (made with the game itself, under software rendering, so they run at a low frame rate but show the real look); you still need to make the capsule art and write the text.
 6. **Lay out the package** with your App ID (it is written to `app_id.txt`; no compiling is needed because the programs are already built in `steam/prebuilt/`, or in the package zip):
 
@@ -56,6 +56,6 @@ The Linux depot runs natively. I have **not** run it on a Deck or on Steam at al
 
 ## Before you charge money, think about
 
-- **Sound is new and was not heard on real speakers** (it is made by the program; it was checked as a recording and through PulseAudio on Linux, not on Windows hardware), no rings or race modes, no buildings or roads. The web version and the Electron exe have those. Steam players will notice; "Early Access" or a free release may fit better.
+- **Sound is new and was not heard on real speakers** (it is made by the program; it was checked as a recording and through PulseAudio on Linux, not on Windows hardware). "Early Access" or a free release may fit better until people with real graphics cards have tried it.
 - **The world comes from free public servers** (EOX satellite photos, AWS heights). That is fine for a few testers. Thousands of players would be a lot of traffic for EOX's free server, and their terms apply (the 2016 layer is credited CC BY 4.0, and the credits are in `Credits.txt`). For a real release, host a copy of the tiles you pay for, or agree it with EOX. The tile addresses are in `native/src/terrain.rs`.
 - The game says it is not for real flying; keep that on the store page.

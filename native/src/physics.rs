@@ -28,7 +28,7 @@ impl Env {
         let from = self.wind_dir * DEG;
         let mut out = DVec3::new(-from.sin() * k, 0.0, from.cos() * k);
         let g = self.gust * self.wind_speed * ((t * 0.7).sin() * 0.5 + (t * 1.9 + 1.0).sin() * 0.3 + (t * 0.23 + 2.0).sin() * 0.4);
-        let f = 1.0 + g / self.wind_speed.max(1.0) * 0.5;
+        let f = 1.0 + g / self.wind_speed.max(1.0) * 0.32;
         out.x *= f; out.z *= f;
         let tu = self.turb * if agl < 600.0 { 1.0 } else { 0.5 } * 1.6;
         if tu > 0.0 {
@@ -44,8 +44,11 @@ impl Env {
 pub enum Event {
     Touchdown { vs: f64, bank: f64, pitch: f64, speed: f64 },
     Crash(String),
-    Scrape,
+    Scrape(DVec3), // where on the plane
 }
+/// things that can break
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Fail { pub engine: bool, pub flaps: bool, pub gear: bool, pub ap: bool }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Contact { pub r: DVec3, pub gy: f64, pub water: bool, pub on_runway: bool, pub pen: f64, pub vy: f64 }
@@ -64,13 +67,14 @@ pub struct Readouts {
     pub water: bool, pub track: f64, pub runway: bool,
 }
 
+#[derive(Clone)]
 pub struct Aircraft {
     pub def: PlaneDef,
     pub pos: DVec3, pub vel: DVec3, pub quat: DQuat, pub omega: DVec3,
     pub thr: f64, pub rpm: f64, pub n1: f64, pub thrust: f64, pub engine_on: bool, pub reverse: bool,
     pub flap_idx: usize, pub flap: f64, pub gear_cmd: f64, pub gear: f64, pub spoiler_cmd: f64, pub spoiler: f64, pub auto_spoiler: bool,
     pub trim: f64, pub brake: f64, pub park: bool, pub lights: bool, pub armed: bool,
-    pub ctl: Controls,
+    pub ctl: Controls, pub fuel: f64, pub smoke: bool, pub fail: Fail, // fuel 0..1
     pub env: Env, pub crashes_on: bool,
     k_ind: f64, k_stick_e: f64, k_stick_a: f64,
     pub wheels: Vec<Wheel>, pub hard: Vec<Hard>,
@@ -115,7 +119,7 @@ impl Aircraft {
             thr: 0.0, rpm: 0.0, n1: 0.0, thrust: 0.0, engine_on: true, reverse: false,
             flap_idx: 0, flap: 0.0, gear_cmd: 1.0, gear: 1.0, spoiler_cmd: 0.0, spoiler: 0.0, auto_spoiler: false,
             trim: 0.0, brake: 0.0, park: false, lights: true, armed: def.has_spoilers,
-            ctl: Controls::default(), env: Env::default(), crashes_on: true, k_ind, k_stick_e, k_stick_a, wheels, hard,
+            ctl: Controls::default(), fuel: 1.0, smoke: false, fail: Fail::default(), env: Env::default(), crashes_on: true, k_ind, k_stick_e, k_stick_a, wheels, hard,
             crashed: None, on_ground: true, air_time: 0.0, ground_time: 0.0, events: vec![], t: 0.0, stall: 0.0, buffet: 0.0, stall_warn: false,
             d: Readouts { g: 1.0, ..Default::default() }, qbar: 0.0, alpha: 0.0, beta: 0.0, a_s: 0.25, specific: DVec3::ZERO, y0: 0.0, last_hdg: None,
             def,
@@ -342,7 +346,7 @@ impl Aircraft {
                 if h.c.water { self.crash("You flew into the water."); return; }
                 if !gear_down && speed > 3.0 { self.crash("Belly landing: the landing gear was up. Press G to lower it before landing."); return; }
                 if h.c.pen > 0.45 || h.c.vy < -3.0 || speed > 120.0 { self.crash("You hit the ground."); return; }
-                if !h.scraped { self.events.push(Event::Scrape); }
+                if !h.scraped || (speed > 4.0 && (self.t * 20.0).fract() < 0.1) { let r = h.c.r; self.events.push(Event::Scrape(r)); }
             }
             self.hard[i].scraped = true;
             contact = true;

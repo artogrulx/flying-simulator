@@ -29,15 +29,15 @@ Whatever you choose, the world data the game loads comes from free public server
 
 **Fly anywhere on Earth.** Take off from any of more than 4,000 real airports and fly over the real world: satellite photos for the ground, real mountain heights, and real runways. Cross a mountain range, follow a coast, land in a valley. The world is loaded while you fly, so it is never the same place twice.
 
-**Play it right here, or download it.** The version on this page runs in your browser: free flight, rings, a landing challenge, races, and 3D buildings and roads on the ground. The downloads are a separate native program (Windows installer, Linux .deb and tar.gz): no browser inside, menus that work with only a game controller, and nine achievements. It does not have rings, races or buildings yet.
+**Play it right here, or download it.** The version on this page runs in your browser. The downloads are a separate native program (Windows installer, Linux .deb and tar.gz): no browser inside, full use of your graphics card, and menus that work with only a game controller. Both have the same planes, the same 26 missions, ranks and achievements, free flight, rings, landings and races. Only a few extras are in one of them; they are marked below.
 
 **Free to play. No ads, no accounts, no sign-up.** Press play, pick a plane and an airport, and go.
 
 ### The world
 - **Real satellite photos** cover the ground, with **real mountain heights**, coasts and oceans, so a valley or a mountain range is where it is in real life.
-- **Roads, place names, 3D buildings, trees and forests** are drawn on the ground from the real map (browser version; you can switch each one off for speed).
-- **More than 4,000 real airports**, with runways, markings, threshold and runway-end lights, approach lights at the bigger airports, and PAPI lights that tell you if you are too high or too low on approach (browser version).
-- **Find an airport the fast way:** search by name, city, country or code (KSFO, London...), click it on the **world map**, press **Random**, or pick one of the featured airports.
+- **Roads, place names, 3D buildings, trees and forests** are drawn on the ground from the real map (you can switch them off or down for speed).
+- **More than 4,000 real airports**, with runways, markings, threshold and runway-end lights, approach lights at the bigger airports, and PAPI lights that tell you if you are too high or too low on approach.
+- **Find an airport the fast way:** search by name, city, country or code (KSFO, London...), click it on the **world map**, or pick one of the featured airports.
 - **Choose your runway** and start **on the runway**, **on approach**, or **in the air**.
 - **Fly somewhere:** pick a destination and the game tells you when you have arrived, with your flight time.
 
@@ -50,21 +50,20 @@ Whatever you choose, the world data the game loads comes from free public server
 | **Albatross Liner** | Airliner, two engines | A big passenger jet. Heavy and slow to turn: fly it smoothly. |
 
 - Each one has its own engine, stall, gear and flaps, and its own limits. Land them gently or break them.
-- **19 paint schemes** across the four planes, from a yellow flight-school checker to a black-and-gold executive jet (browser version). Turn the plane around in the preview before you fly.
+- **19 paint schemes** across the four planes, from a yellow flight-school checker to a black-and-gold executive jet. Turn the plane around in the preview before you fly.
 
-### A pilot career (browser version)
+### A pilot career
 - **26 missions** in four chapters, from your first take-off to storms, engine failures and a runway on a cliff. Fly circuits, sightseeing tours, supply drops with parachutes, races and night landings. Each mission has up to **three stars**.
 - **9 ranks** from Student pilot to Legend of the skies. You earn XP for missions, landings and long flights.
 - **30 achievements** to find, some easy, some very hard.
 - **A daily challenge:** a new one every day, the same for everybody in the world.
 - **A logbook** that writes down every flight, and a page of **statistics**.
 
-### Four ways to play (browser version)
+### Four ways to play
 - **Free flight:** take off anywhere on Earth. Pick a destination and fly there, or just explore.
 - **Rings:** fly through the rings in order, as fast as you can.
 - **Landing challenge:** you start on final approach. You are scored on how **soft** the touchdown was, how close to the **centre line**, where on the runway you landed, and how **level** your wings were. You get a grade and up to **five stars**.
 - **Race:** race **three computer pilots** through the gates, with a results table of times.
-- The downloads have **Free flight** and the **Landing challenge** for now.
 
 ### Weather, time and sky
 - **Any time of day** with a slider: sunrise, noon, sunset, night. There is a **moon** at night and a bright **sun glare** when you fly into the light.
@@ -72,24 +71,25 @@ Whatever you choose, the world data the game loads comes from free public server
 - **Real weather now:** the game can fetch today's real weather and wind for your airport (from MET Norway).
 - **Wind** from calm to light, moderate, strong and strong and gusty. Try a crosswind landing.
 - **Change the time and weather while you fly**, from the pause menu.
-- **Speed up time** to 2x, 4x or 8x for the long trips (browser version).
+- **Speed up time** to 2x, 4x or 8x for the long trips.
 
 ### In the cockpit
-- **Instruments:** classic gauges (speed, horizon, altitude, turn, heading, climb rate, engine), a compact display, or hide them all for a clean view. Read-outs for **G-force** and **wind**. Aviation units (knots, feet) or metric.
+- **Instruments:** classic gauges in the cockpit (speed, horizon, altitude, turn, heading, climb rate, engine), a flight display over the picture, or hide them all for a clean view. Read-outs for **G-force** and **wind**. Aviation units (knots, feet), or metric in the browser version.
 - **Everything a pilot touches:** flaps, landing gear, spoilers, **reverse thrust**, wheel brakes, parking brake, elevator trim, lights, engine start and stop, and airshow **smoke**.
-- **Autopilot:** heading hold, altitude hold, following your route to the destination, and an **auto-throttle** that holds the speed you choose (browser version).
-- **Four views:** cockpit, chase, orbit around the plane, and a tower or fly-by camera. Drag to look around and use the wheel to zoom.
-- **A moving map**, and a small round map in the corner (browser version).
-- **Fuel** that runs out, and engine, flap and gear **failures** if you want them (browser version).
-- **A tower on the radio**, checklists that tick themselves, **replay** of your last five minutes, and a **photo mode** with filters (browser version).
-- **Choose how forgiving it is:** crashes can be switched to a bounce, and the rudder can steer for you.
+- **Autopilot:** heading hold, altitude hold, following your route to the destination, and an **auto-throttle** that holds the speed you choose. In the downloads it also **lines you up with the runway** and then gives you the plane for the landing.
+- **Many views:** cockpit, chase, orbit around the plane, and a tower or fly-by camera; the downloads add one on the **wing** and one on the **tail**. Drag to look around and use the wheel to zoom.
+- **A moving map**, and a small round map in the corner.
+- **Fuel** that runs out, and engine, flap and gear **failures** if you want them.
+- **A tower on the radio**, checklists that tick themselves, **replay** of your last five minutes, and a **photo mode** with filters.
+- **Choose how forgiving it is:** crashes can be switched to a bounce, and the rudder can steer for you (browser version). In both, fuel and failures can be switched on and off.
 
-### Looks and effects (browser version)
+### Looks and effects
 - **Waves and sun glitter** on the water, grass and rock close up, cracked **asphalt with tyre marks**, brick walls, tiled roofs and lit windows.
 - **Hot-air balloons, flocks of birds, other planes** in the circuit, **windsocks** that show the wind, and lights that run towards the runway at night.
 - **Wingtip vapour** in hard turns, **sparks** if you scrape the belly, **dust** kicked up off the grass, **spray** off the water, and your plane's **shadow** on the ground.
-- Pick **photo ground** or a **painted** ground coloured by height, and three graphics levels for slower computers.
-- **Optional real 3D cities:** if you have your own Google Maps key you can turn on Google's 3D city models. Google may charge your own account for that, so it is off by default and nothing is sent without your key.
+- **Fog you can fly above:** it lies over the land like a white sea, with the hills sticking out (downloads).
+- **Graphics levels** for slower computers. The browser version also has a **painted** ground coloured by height.
+- **Optional real 3D cities (browser version):** if you have your own Google Maps key you can turn on Google's 3D city models. Google may charge your own account for that, so it is off by default and nothing is sent without your key.
 
 ### Sound that is made while you fly
 - There are **no sound files**. The program makes the sound as you fly, so it follows what the plane does exactly.
@@ -98,7 +98,7 @@ Whatever you choose, the world data the game loads comes from free public server
 - A **sound volume** slider in the settings.
 
 ### Play it your way
-- **Keyboard**, or a **mouse yoke** (browser version).
+- **Keyboard**, or fly with the **mouse**.
 - **Game controllers:** PlayStation (PS5, PS4) and Xbox pads, and Steam Deck style pads. Use the menus with the D-pad. You can swap the triggers and bumpers in the settings.
 - **Touch screens** with an on-screen stick and levers, or **steer by tilting your phone** (browser version).
 - **Full screen** with F11, and settings for the size of the interface and for graphics from Low to Ultra (downloads).
@@ -118,6 +118,11 @@ Whatever you choose, the world data the game loads comes from free public server
 | Autopilot | Z |
 | Lights | L |
 | Change view | C |
+| Map | M |
+| Autopilot to your destination | N |
+| Photo mode | K |
+| Replay | V |
+| Drop a crate (missions) | X |
 | Pause | P or Esc |
 
 ### Things to try
@@ -136,14 +141,15 @@ Whatever you choose, the world data the game loads comes from free public server
 ### In the downloads
 - A **Windows installer** that asks where to install, adds shortcuts, and **updates itself** after that.
 - A real native program for your graphics card (DirectX 12 or Vulkan), not a web page in disguise.
-- **Nine achievements** to earn (smooth landing, night landing, a 100 km trip, 30,000 ft and more).
+- **The whole game:** career, missions, daily challenge, rings, races, map, photo mode and replay, all usable with only a game controller.
+- **Take a picture at any time** with F9. It is saved in your Pictures folder.
 - **Linux:** a **.deb** for Debian and Ubuntu (menu entry and icon included) and a **tar.gz** for any other Linux. The tar.gz should also run on a Steam Deck in Desktop Mode, but I have not tried it on a real Deck.
 
 **What you need**
 - To play on this page: a recent Chrome, Edge or Opera on a computer with WebGL (most have it). Firefox should work too, but I have not tested it
 - For the downloads: Windows 10 or 11, or a 64-bit Linux, with a graphics card that supports DirectX 12 or Vulkan
 - An internet connection while you play (for the satellite photos and heights)
-- A little under 15 MB of space for the downloads, plus room for the picture cache (it grows as you fly, and you can delete it any time)
+- About 20 MB of space for the downloads, plus room for the picture cache (it grows as you fly, and you can delete it any time)
 
 **A game, not a trainer.** Please do not use this to learn to fly, or to fly, a real aircraft.
 

@@ -72,6 +72,20 @@ pub enum Cue {
     Click,
     /// autopilot switched off: three beeps
     ApOff,
+    /// something is wrong: two low notes
+    Warn,
+    /// the countdown, and its end
+    Beep,
+    Go,
+    /// a mission done: a small fanfare
+    Win,
+    /// the radio opens
+    Squelch,
+    Thunder,
+    /// a firework bursts
+    Boom,
+    /// the camera of photo mode
+    Shutter,
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -196,6 +210,35 @@ impl Voice {
                 let g = if on { ((t % 0.24) * 400.0).min(1.0) * (((0.12 - t % 0.24) * 400.0).min(1.0)) } else { 0.0 };
                 (TAU * 1000.0 * t).sin() * g * 0.22
             }
+            Cue::Warn => {
+                if t > 0.62 { return None; }
+                let (f, u) = if t < 0.3 { (523.0, t) } else { (392.0, t - 0.3) };
+                let w = (TAU * f * u).sin() + 0.4 * (TAU * f * 2.0 * u).sin() + 0.25 * (TAU * f * 3.0 * u).sin();
+                w * (u * 90.0).min(1.0) * (-u * 7.0).exp() * 0.2
+            }
+            Cue::Beep => { if t > 0.16 { return None; } (TAU * 660.0 * t).sin() * (t * 200.0).min(1.0) * ((0.16 - t) * 60.0).min(1.0) * 0.24 }
+            Cue::Go => { if t > 0.6 { return None; } ((TAU * 1320.0 * t).sin() + 0.3 * (TAU * 2640.0 * t).sin()) * (t * 200.0).min(1.0) * ((0.6 - t) * 6.0).min(1.0) * 0.22 }
+            Cue::Win => {
+                if t > 2.4 { return None; }
+                let mut s = 0.0; // c e g c, and the chord stays
+                for (i, f) in [523.25f32, 659.25, 783.99, 1046.5].iter().enumerate() { let u = t - i as f32 * 0.13; if u > 0.0 { let b = (TAU * f * u).sin() + 0.45 * (TAU * f * 2.0 * u).sin() + 0.2 * (TAU * f * 3.0 * u).sin(); s += b * (u * 120.0).min(1.0) * (-u * 2.1).exp(); } }
+                s * 0.1
+            }
+            Cue::Squelch => { if t > 0.17 { return None; } let b = self.a.run(n, coef(3200.0, fs)) - self.b.run(n, coef(900.0, fs)); b * (t * 300.0).min(1.0) * if t < 0.1 { 1.0 } else { (0.17 - t) / 0.07 } * 0.5 }
+            Cue::Thunder => {
+                if t > 6.0 { return None; }
+                let u = (t - 0.4).max(0.0); let roll = 0.6 + 0.4 * (t * 9.0 + (t * 2.3).sin() * 3.0).sin();
+                let low = self.a.norm(n, coef(60.0 + 260.0 * (-u * 1.1).exp(), fs)) * (u * 6.0).min(1.0) * (-u * 0.75).exp() * roll;
+                let crack = (n - self.b.run(n, coef(900.0, fs))) * (-(t - 0.4).abs() * 14.0).exp() * 0.25;
+                low * 0.75 + crack
+            }
+            Cue::Boom => {
+                if t > 1.4 { return None; }
+                let thud = self.a.norm(n, coef(90.0 + 700.0 * (-t * 12.0).exp(), fs)) * (-t * 4.5).exp() * 0.42;
+                let fizz = if t > 0.18 && rng.noise() > 0.93 { n * 0.4 * (-(t - 0.18) * 3.0).exp() } else { 0.0 };
+                thud + fizz
+            }
+            Cue::Shutter => { if t > 0.16 { return None; } let u = if t < 0.07 { t } else { t - 0.07 }; let hp = n - self.a.run(n, coef(1800.0, fs)); hp * (-u * 160.0).exp() * 0.5 }
         };
         Some(s)
     }
